@@ -773,6 +773,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
+
+        if (adminRegistrationsTableBody) {
+            adminRegistrationsTableBody.addEventListener('click', (e) => {
+                const delStudentBtn = e.target.closest('.delete-student-btn');
+                if (!delStudentBtn || !window.UseasStore) return;
+
+                const studentId = delStudentBtn.getAttribute('data-student-id') || '';
+                const registrationId = delStudentBtn.getAttribute('data-reg-id') || '';
+                const sucCode = delStudentBtn.getAttribute('data-suc') || '';
+                const email = delStudentBtn.getAttribute('data-email') || '';
+                const studentName = delStudentBtn.getAttribute('data-name') || 'this student';
+
+                if (!confirm(`Are you sure you want to delete student account "${studentName}"? This will remove the student account and course registrations.`)) {
+                    return;
+                }
+
+                window.UseasStore.deleteStudentAccount({ studentId, registrationId, sucCode, email });
+                renderAdminRegistrations();
+                showToast(`Student account "${studentName}" deleted.`, 'danger');
+            });
+        }
     }
 
     function renderAdminDashboard() {
@@ -875,6 +896,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
             if (!alreadyInRegs) {
                 combinedRows.push({
+                    studentId: st.id,
                     fullName: st.fullName,
                     sucCode: st.sucCode,
                     collegeName: st.collegeName || 'Portal Account',
@@ -908,7 +930,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filteredRegs.length === 0) {
             adminRegistrationsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="empty-state" style="padding: 2rem; text-align: center;">
+                    <td colspan="8" class="empty-state" style="padding: 2rem; text-align: center;">
                         <i class="fa-solid fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-dim);"></i>
                         <p>No student users or course registrations found yet.</p>
                     </td>
@@ -916,6 +938,10 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             return;
         }
+
+        const esc = (val) => String(val || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
 
         adminRegistrationsTableBody.innerHTML = filteredRegs.map(reg => {
             const dateStr = reg.registeredAt ? new Date(reg.registeredAt).toLocaleDateString(undefined, {
@@ -925,20 +951,32 @@ document.addEventListener('DOMContentLoaded', () => {
             return `
                 <tr>
                     <td>
-                        <strong style="color: var(--text-main); font-weight: 700;">${reg.fullName || 'N/A'}</strong>
+                        <strong style="color: var(--text-main); font-weight: 700;">${esc(reg.fullName || 'N/A')}</strong>
                     </td>
                     <td>
                         <span style="background: rgba(99, 102, 241, 0.12); color: var(--primary-dark); font-weight: 700; padding: 0.25rem 0.65rem; border-radius: var(--radius-full); font-size: 0.82rem;">
-                            ${reg.sucCode || 'N/A'}
+                            ${esc(reg.sucCode || 'N/A')}
                         </span>
                     </td>
-                    <td>${reg.collegeName || 'N/A'}</td>
-                    <td><a href="mailto:${reg.email}" style="color: var(--primary); font-weight: 600; text-decoration: none;">${reg.email || 'N/A'}</a></td>
-                    <td><span style="font-size: 0.85rem; color: var(--text-muted);">${reg.presentStudy || 'N/A'}</span></td>
+                    <td>${esc(reg.collegeName || 'N/A')}</td>
+                    <td><a href="mailto:${esc(reg.email)}" style="color: var(--primary); font-weight: 600; text-decoration: none;">${esc(reg.email || 'N/A')}</a></td>
+                    <td><span style="font-size: 0.85rem; color: var(--text-muted);">${esc(reg.presentStudy || 'N/A')}</span></td>
                     <td>
-                        <strong style="color: var(--primary-dark);">${reg.courseTitle || 'Course'}</strong>
+                        <strong style="color: var(--primary-dark);">${esc(reg.courseTitle || 'Course')}</strong>
                     </td>
                     <td style="font-size: 0.8rem; color: var(--text-dim);">${dateStr}</td>
+                    <td>
+                        <button type="button"
+                            class="btn btn-danger btn-sm delete-student-btn"
+                            data-student-id="${esc(reg.studentId || '')}"
+                            data-reg-id="${esc(reg.id || '')}"
+                            data-suc="${esc(reg.sucCode || '')}"
+                            data-email="${esc(reg.email || '')}"
+                            data-name="${esc(reg.fullName || 'this student')}"
+                            title="Delete Student Account">
+                            <i class="fa-solid fa-trash-can"></i> Delete
+                        </button>
+                    </td>
                 </tr>
             `;
         }).join('');
