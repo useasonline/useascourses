@@ -27,68 +27,76 @@ app.get('/api/firebase-config', (req, res) => {
 });
 
 app.get('/api/abhyas/student/:sucCode', async (req, res) => {
-  const sucCode = String(req.params.sucCode || '').trim();
-  if (!/^\d{10}$/.test(sucCode)) {
+  const rawInput = String(req.params.sucCode || '').trim();
+  const digitsOnly = rawInput.replace(/\D/g, '');
+  if (digitsOnly.length < 10) {
     return res.status(400).json({
       status: 'error',
-      message: 'Please enter a valid 10-digit numeric Abhyas SUC code.'
+      message: 'Please enter a valid 10-digit Abhyas SUC number.'
     });
   }
+  const sucCode = digitsOnly.slice(-10);
 
   const headers = {
     'User-Agent': 'Mozilla/5.0',
     'Accept': 'application/json'
   };
 
-  try {
-    let studentData = null;
-
-    // Primary source: studentreg/getbyid (contains name, suc, email, section_name/group)
+  const fetchJsonWithTimeout = async (url) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const regRes = await fetch(`https://analysis.aditya.ac.in/aep/api/studentreg/getbyid/${encodeURIComponent(sucCode)}`, {
+      const resp = await fetch(url, {
         method: 'GET',
-        headers
+        headers,
+        signal: controller.signal
       });
-      if (regRes.ok) {
-        const regList = await regRes.json();
-        if (Array.isArray(regList) && regList.length > 0 && regList[0]) {
-          const rec = regList[0];
-          const info = Array.isArray(rec.studentinfo) && rec.studentinfo[0] ? rec.studentinfo[0] : {};
-          const name = String(info.student_name || rec.studentname || '').trim();
-          const suc = String(info.student_no || rec.suc || sucCode).trim();
-          const email = String(info.email || rec.studentemail || '').trim().toLowerCase();
-          const group = String(info.section_name || info.section || info.course_name || '').trim();
-          if (name || suc) {
-            studentData = { sucCode: suc, name, email, group };
-          }
-        }
-      }
-    } catch (e) {}
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-    // Fallback source: touchstoneapi/milestones (contains studentname, suc, section)
-    if (!studentData) {
-      const msRes = await fetch(`https://touchstone.aditya.ac.in/degree/v23/touchstoneapi/milestones/${encodeURIComponent(sucCode)}`, {
-        method: 'GET',
-        headers
-      });
-      if (msRes.ok) {
-        const msList = await msRes.json();
-        if (Array.isArray(msList) && msList.length > 0 && msList[0]) {
-          const rec = msList[0];
-          const name = String(rec.studentname || '').trim();
-          const suc = String(rec.suc || sucCode).trim();
-          const group = String(rec.section || '').trim();
-          if (name || suc) {
-            studentData = { sucCode: suc, name, email: '', group };
-          }
-        }
-      }
+  try {
+    const [regPayload, msPayload] = await Promise.all([
+      fetchJsonWithTimeout(`https://analysis.aditya.ac.in/aep/api/studentreg/getbyid/${encodeURIComponent(sucCode)}`),
+      fetchJsonWithTimeout(`https://touchstone.aditya.ac.in/degree/v23/touchstoneapi/milestones/${encodeURIComponent(sucCode)}`)
+    ]);
+
+    let name = '';
+    let suc = '';
+    let email = '';
+    let group = '';
+
+    const regRec = Array.isArray(regPayload) ? regPayload[0] : (regPayload && typeof regPayload === 'object' ? regPayload : null);
+    if (regRec) {
+      const info = Array.isArray(regRec.studentinfo) && regRec.studentinfo[0] ? regRec.studentinfo[0] : {};
+      name = String(info.student_name || regRec.studentname || regRec.student_name || regRec.name || '').trim();
+      suc = String(info.student_no || regRec.suc || regRec.student_no || '').trim();
+      email = String(info.email || regRec.studentemail || regRec.email || '').trim().toLowerCase();
+      group = String(info.section_name || info.section || regRec.section_name || regRec.section || info.group || regRec.group || info.course_name || '').trim();
     }
 
-    if (studentData) {
+    const msRec = Array.isArray(msPayload) ? msPayload[0] : (msPayload && typeof msPayload === 'object' ? msPayload : null);
+    if (msRec) {
+      if (!name) name = String(msRec.studentname || msRec.student_name || msRec.name || '').trim();
+      if (!suc) suc = String(msRec.suc || msRec.student_no || '').trim();
+      if (!email) email = String(msRec.studentemail || msRec.email || '').trim().toLowerCase();
+      if (!group) group = String(msRec.section || msRec.section_name || msRec.group || '').trim();
+    }
+
+    if (name || suc || email || group) {
       return res.json({
         status: 'success',
-        data: studentData
+        data: {
+          name,
+          sucCode: suc || sucCode,
+          email,
+          group
+        }
       });
     }
 

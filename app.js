@@ -2372,6 +2372,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (signupForm) signupForm.style.display = 'none';
                 if (abhyasFormContainer) abhyasFormContainer.style.display = 'flex';
                 if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
+                const detailsCardEl = document.getElementById('abhyasDetailsCard');
+                if (detailsCardEl) detailsCardEl.style.display = 'none';
 
                 if (authModalTitle) authModalTitle.textContent = 'Abhyas SUC Login';
                 if (authSwitchPrompt) {
@@ -2467,66 +2469,179 @@ document.addEventListener('DOMContentLoaded', () => {
 
         rebindSwitchLink();
 
-        // ABHYAS FLOW HANDLER (Verifies 10-digit SUC, sends details to Admin/Store without exposing details card to user)
+        // ABHYAS FLOW HANDLER (Extracts last 10 digits, fetches Name, SUC Code, Email ID, Group from APIs, and displays all 4)
+        const abhyasDetailsCard = document.getElementById('abhyasDetailsCard');
+        const abhyasStudentName = document.getElementById('abhyasStudentName');
+        const abhyasStudentSuc = document.getElementById('abhyasStudentSuc');
+        const abhyasStudentEmail = document.getElementById('abhyasStudentEmail');
+        const abhyasStudentGroup = document.getElementById('abhyasStudentGroup');
+        const abhyasBackBtn = document.getElementById('abhyasBackBtn');
+        const abhyasConfirmLoginBtn = document.getElementById('abhyasConfirmLoginBtn');
+        let verifiedAbhyasStudent = null;
+
+        async function fetchAbhyasStudentClient(sucCode) {
+            try {
+                const resp = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
+                const contentType = resp.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const json = await resp.json();
+                    if (resp.ok && json.status === 'success' && json.data) {
+                        return { ok: true, data: json.data };
+                    }
+                    if (resp.status === 404 || resp.status === 400) {
+                        return { ok: false, message: json.message };
+                    }
+                }
+            } catch (e) {}
+
+            // Direct CORS fallback to Aditya APIs (extracting ONLY name, sucCode, email, group/section)
+            const fetchDirect = async (url) => {
+                try {
+                    const r = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' } });
+                    if (!r.ok) return null;
+                    return await r.json();
+                } catch (e) {
+                    return null;
+                }
+            };
+
+            const [regPayload, msPayload] = await Promise.all([
+                fetchDirect(`https://analysis.aditya.ac.in/aep/api/studentreg/getbyid/${encodeURIComponent(sucCode)}`),
+                fetchDirect(`https://touchstone.aditya.ac.in/degree/v23/touchstoneapi/milestones/${encodeURIComponent(sucCode)}`)
+            ]);
+
+            let name = '';
+            let suc = '';
+            let email = '';
+            let group = '';
+
+            const regRec = Array.isArray(regPayload) ? regPayload[0] : (regPayload && typeof regPayload === 'object' ? regPayload : null);
+            if (regRec) {
+                const info = Array.isArray(regRec.studentinfo) && regRec.studentinfo[0] ? regRec.studentinfo[0] : {};
+                name = String(info.student_name || regRec.studentname || regRec.student_name || regRec.name || '').trim();
+                suc = String(info.student_no || regRec.suc || regRec.student_no || '').trim();
+                email = String(info.email || regRec.studentemail || regRec.email || '').trim().toLowerCase();
+                group = String(info.section_name || info.section || regRec.section_name || regRec.section || info.group || regRec.group || info.course_name || '').trim();
+            }
+
+            const msRec = Array.isArray(msPayload) ? msPayload[0] : (msPayload && typeof msPayload === 'object' ? msPayload : null);
+            if (msRec) {
+                if (!name) name = String(msRec.studentname || msRec.student_name || msRec.name || '').trim();
+                if (!suc) suc = String(msRec.suc || msRec.student_no || '').trim();
+                if (!email) email = String(msRec.studentemail || msRec.email || '').trim().toLowerCase();
+                if (!group) group = String(msRec.section || msRec.section_name || msRec.group || '').trim();
+            }
+
+            if (name || suc || email || group) {
+                return {
+                    ok: true,
+                    data: {
+                        name,
+                        sucCode: suc || sucCode,
+                        email,
+                        group
+                    }
+                };
+            }
+
+            return {
+                ok: false,
+                message: `No student records found for SUC Code: ${sucCode}. Please check your code.`
+            };
+        }
+
         if (abhyasSucForm) {
             abhyasSucForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 hideAuthError();
 
-                const sucCode = abhyasSucInput.value.trim();
-                if (!/^\d{10}$/.test(sucCode)) {
-                    showAuthError('Please enter a valid 10-digit numeric Abhyas SUC code.');
+                const digitsOnly = (abhyasSucInput ? abhyasSucInput.value : '').replace(/\D/g, '');
+                if (digitsOnly.length < 10) {
+                    showAuthError('Please enter a valid 10-digit Abhyas SUC number.');
                     return;
                 }
+                const sucCode = digitsOnly.slice(-10);
+                if (abhyasSucInput) abhyasSucInput.value = sucCode;
 
                 if (abhyasSucSubmitBtn) {
                     abhyasSucSubmitBtn.disabled = true;
-                    abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying Abhyas SUC...`;
+                    abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Fetching Details...`;
                 }
 
                 try {
-                    const response = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
-                    const json = await response.json();
-
-                    if (response.ok && json.status === 'success' && json.data) {
-                        const sData = json.data;
+                    const result = await fetchAbhyasStudentClient(sucCode);
+                    if (result.ok && result.data) {
+                        const sData = result.data;
                         const normSuc = (sData.sucCode || sucCode).trim().toUpperCase();
                         const apiEmail = (sData.email || '').trim().toLowerCase();
                         const existingStudent = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(normSuc, apiEmail) : null;
 
                         const resolvedName = (sData.name || (existingStudent && existingStudent.fullName) || 'Abhyas Student').trim();
                         const resolvedEmail = (apiEmail || (existingStudent && existingStudent.email) || '').trim().toLowerCase();
-                        const resolvedGroup = (sData.group || (existingStudent && existingStudent.group) || 'Student').trim();
+                        const resolvedGroup = (sData.group || (existingStudent && existingStudent.group) || 'N/A').trim();
 
-                        if (window.UseasStore) {
-                            window.UseasStore.loginOrRegisterAbhyasStudent({
-                                name: resolvedName,
-                                email: resolvedEmail,
-                                group: resolvedGroup,
-                                sucCode: normSuc
-                            });
-                        }
+                        verifiedAbhyasStudent = {
+                            name: resolvedName,
+                            sucCode: normSuc,
+                            email: resolvedEmail,
+                            group: resolvedGroup
+                        };
 
-                        closeAuthModal();
-                        abhyasSucInput.value = '';
-                        updateStudentHeaderUI();
-                        showToast('Abhyas SUC verified! Access to published courses unlocked.', 'success');
+                        if (abhyasStudentName) abhyasStudentName.textContent = resolvedName || 'N/A';
+                        if (abhyasStudentSuc) abhyasStudentSuc.textContent = normSuc;
+                        if (abhyasStudentEmail) abhyasStudentEmail.textContent = resolvedEmail || 'Not provided';
+                        if (abhyasStudentGroup) abhyasStudentGroup.textContent = resolvedGroup || 'N/A';
 
-                        if (pendingCourseIdAfterAuth) {
-                            const targetId = pendingCourseIdAfterAuth;
-                            pendingCourseIdAfterAuth = null;
-                            handleCourseSelect(targetId);
-                        }
+                        if (abhyasSucForm) abhyasSucForm.style.display = 'none';
+                        if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'flex';
                     } else {
-                        showAuthError(json.message || `No student records found for SUC Code: ${sucCode}. Please check your code.`);
+                        showAuthError(result.message || `No student records found for SUC Code: ${sucCode}. Please check your code.`);
                     }
                 } catch (err) {
                     showAuthError('Unable to verify Abhyas SUC code right now. Please try again.');
                 } finally {
                     if (abhyasSucSubmitBtn) {
                         abhyasSucSubmitBtn.disabled = false;
-                        abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Verify &amp; Access Courses`;
+                        abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> Fetch Student Details`;
                     }
+                }
+            });
+        }
+
+        if (abhyasBackBtn) {
+            abhyasBackBtn.addEventListener('click', () => {
+                hideAuthError();
+                verifiedAbhyasStudent = null;
+                if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
+                if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
+                if (abhyasSucInput) abhyasSucInput.focus();
+            });
+        }
+
+        if (abhyasConfirmLoginBtn) {
+            abhyasConfirmLoginBtn.addEventListener('click', () => {
+                if (!verifiedAbhyasStudent) return;
+                if (window.UseasStore) {
+                    window.UseasStore.loginOrRegisterAbhyasStudent({
+                        name: verifiedAbhyasStudent.name,
+                        email: verifiedAbhyasStudent.email,
+                        group: verifiedAbhyasStudent.group,
+                        sucCode: verifiedAbhyasStudent.sucCode
+                    });
+                }
+
+                verifiedAbhyasStudent = null;
+                closeAuthModal();
+                if (abhyasSucInput) abhyasSucInput.value = '';
+                if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
+                if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
+                updateStudentHeaderUI();
+                showToast('Abhyas SUC verified! Access to published courses unlocked.', 'success');
+
+                if (pendingCourseIdAfterAuth) {
+                    const targetId = pendingCourseIdAfterAuth;
+                    pendingCourseIdAfterAuth = null;
+                    handleCourseSelect(targetId);
                 }
             });
         }

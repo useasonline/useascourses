@@ -503,7 +503,7 @@
                 </div>
             </form>
 
-            <!-- Abhyas Flow Container (10-digit SUC login without exposing user details card) -->
+            <!-- Abhyas Flow Container (10-digit SUC lookup showing Name, SUC Code, Email ID, Group) -->
             <div id="abhyasFormContainer" class="auth-form" style="display: none;">
                 <div class="abhyas-header-card">
                     <img src="abhyas-logo.png" alt="Abhyas Portal" class="abhyas-card-logo">
@@ -515,18 +515,49 @@
                     <div class="form-group">
                         <label class="form-label"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code</label>
                         <input type="text" id="abhyasSucInput" class="form-input abhyas-suc-input" 
-                               placeholder="e.g. 2546640001" 
-                               maxlength="10" 
-                               pattern="[0-9]{10}"
+                               placeholder="Enter 10-digit number (e.g. 2546640496)" 
                                inputmode="numeric"
                                required>
-                        <span class="input-help-text">Enter your exact 10-digit Abhyas SUC code to verify and access published courses.</span>
+                        <span class="input-help-text">Enter your 10-digit Abhyas SUC number (last 10 digits used) to fetch your details.</span>
                     </div>
 
                     <button type="submit" id="abhyasSucSubmitBtn" class="btn btn-abhyas-primary">
-                        <i class="fa-solid fa-right-to-bracket"></i> Verify &amp; Access Courses
+                        <i class="fa-solid fa-magnifying-glass"></i> Fetch Student Details
                     </button>
                 </form>
+
+                <!-- Fetched 4 Student Details Card (Name, SUC Code, Email ID, Group) -->
+                <div id="abhyasDetailsCard" class="abhyas-details-card" style="display: none;">
+                    <div class="abhyas-details-header">
+                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+                        <span>Verified Student Details</span>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Name</span>
+                        <strong id="abhyasStudentName" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">SUC Code</span>
+                        <strong id="abhyasStudentSuc" class="detail-value-highlight">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Email ID</span>
+                        <strong id="abhyasStudentEmail" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Group</span>
+                        <strong id="abhyasStudentGroup" class="detail-value">-</strong>
+                    </div>
+
+                    <div class="abhyas-actions-row">
+                        <button type="button" id="abhyasBackBtn" class="btn btn-secondary" style="flex: 1;">
+                            <i class="fa-solid fa-arrow-left"></i> Change
+                        </button>
+                        <button type="button" id="abhyasConfirmLoginBtn" class="btn btn-abhyas-primary" style="flex: 2; margin-top: 0;">
+                            <i class="fa-solid fa-right-to-bracket"></i> Confirm &amp; Access Courses
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div class="auth-footer">

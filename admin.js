@@ -520,14 +520,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     adminAbhyasErrorBox.style.display = 'none';
                     adminAbhyasErrorBox.textContent = '';
                 }
-                const sucCode = adminAbhyasSucInput ? adminAbhyasSucInput.value.trim() : '';
-                if (!/^\d{10}$/.test(sucCode)) {
+                const digitsOnly = (adminAbhyasSucInput ? adminAbhyasSucInput.value : '').replace(/\D/g, '');
+                if (digitsOnly.length < 10) {
                     if (adminAbhyasErrorBox) {
-                        adminAbhyasErrorBox.textContent = 'Please enter an exact 10-digit numeric Abhyas SUC code.';
+                        adminAbhyasErrorBox.textContent = 'Please enter a valid 10-digit Abhyas SUC number.';
                         adminAbhyasErrorBox.style.display = 'block';
                     }
                     return;
                 }
+                const sucCode = digitsOnly.slice(-10);
+                if (adminAbhyasSucInput) adminAbhyasSucInput.value = sucCode;
 
                 if (adminAbhyasFetchBtn) {
                     adminAbhyasFetchBtn.disabled = true;
@@ -535,10 +537,65 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 try {
-                    const response = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
-                    const json = await response.json();
-                    if (response.ok && json.status === 'success' && json.data) {
-                        const s = json.data;
+                    let s = null;
+                    let errorMsg = '';
+
+                    try {
+                        const response = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
+                        const contentType = response.headers.get('content-type') || '';
+                        if (contentType.includes('application/json')) {
+                            const json = await response.json();
+                            if (response.ok && json.status === 'success' && json.data) {
+                                s = json.data;
+                            } else if (response.status === 404 || response.status === 400) {
+                                errorMsg = json.message || '';
+                            }
+                        }
+                    } catch (proxyErr) {}
+
+                    if (!s && !errorMsg) {
+                        const fetchDirect = async (url) => {
+                            try {
+                                const r = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' } });
+                                if (!r.ok) return null;
+                                return await r.json();
+                            } catch (err) {
+                                return null;
+                            }
+                        };
+                        const [regPayload, msPayload] = await Promise.all([
+                            fetchDirect(`https://analysis.aditya.ac.in/aep/api/studentreg/getbyid/${encodeURIComponent(sucCode)}`),
+                            fetchDirect(`https://touchstone.aditya.ac.in/degree/v23/touchstoneapi/milestones/${encodeURIComponent(sucCode)}`)
+                        ]);
+
+                        let name = '';
+                        let suc = '';
+                        let email = '';
+                        let group = '';
+
+                        const regRec = Array.isArray(regPayload) ? regPayload[0] : (regPayload && typeof regPayload === 'object' ? regPayload : null);
+                        if (regRec) {
+                            const info = Array.isArray(regRec.studentinfo) && regRec.studentinfo[0] ? regRec.studentinfo[0] : {};
+                            name = String(info.student_name || regRec.studentname || regRec.student_name || regRec.name || '').trim();
+                            suc = String(info.student_no || regRec.suc || regRec.student_no || '').trim();
+                            email = String(info.email || regRec.studentemail || regRec.email || '').trim().toLowerCase();
+                            group = String(info.section_name || info.section || regRec.section_name || regRec.section || info.group || regRec.group || info.course_name || '').trim();
+                        }
+
+                        const msRec = Array.isArray(msPayload) ? msPayload[0] : (msPayload && typeof msPayload === 'object' ? msPayload : null);
+                        if (msRec) {
+                            if (!name) name = String(msRec.studentname || msRec.student_name || msRec.name || '').trim();
+                            if (!suc) suc = String(msRec.suc || msRec.student_no || '').trim();
+                            if (!email) email = String(msRec.studentemail || msRec.email || '').trim().toLowerCase();
+                            if (!group) group = String(msRec.section || msRec.section_name || msRec.group || '').trim();
+                        }
+
+                        if (name || suc || email || group) {
+                            s = { name, sucCode: suc || sucCode, email, group };
+                        }
+                    }
+
+                    if (s) {
                         if (adminAbhyasName) adminAbhyasName.textContent = s.name || 'N/A';
                         if (adminAbhyasSuc) adminAbhyasSuc.textContent = s.sucCode || sucCode;
                         if (adminAbhyasEmail) adminAbhyasEmail.textContent = s.email || 'Not provided';
@@ -567,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else {
                         if (adminAbhyasResultCard) adminAbhyasResultCard.style.display = 'none';
                         if (adminAbhyasErrorBox) {
-                            adminAbhyasErrorBox.textContent = json.message || `No student record found for SUC Code ${sucCode}.`;
+                            adminAbhyasErrorBox.textContent = errorMsg || `No student record found for SUC Code ${sucCode}.`;
                             adminAbhyasErrorBox.style.display = 'block';
                         }
                     }
