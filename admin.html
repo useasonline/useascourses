@@ -148,6 +148,41 @@
             </div>
         </section>
 
+        <!-- Customer Abhyas Login & Student SUC Code Visibility Controls -->
+        <section class="admin-abhyas-publish-bar">
+            <div class="admin-abhyas-publish-info">
+                <div class="admin-abhyas-publish-icon">
+                    <i class="fa-solid fa-id-badge"></i>
+                </div>
+                <div>
+                    <div class="admin-abhyas-publish-title">Customer Portal — Login with Abhyas SUC Button</div>
+                    <div id="adminAbhyasLoginStatusText" class="admin-abhyas-publish-sub">
+                        Hidden from customer login &amp; sign up screens. Click Publish to show it to customers.
+                    </div>
+                </div>
+            </div>
+            <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-globe"></i> Publish to Customer
+            </button>
+        </section>
+
+        <section class="admin-abhyas-publish-bar">
+            <div class="admin-abhyas-publish-info">
+                <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
+                    <i class="fa-solid fa-id-card"></i>
+                </div>
+                <div>
+                    <div class="admin-abhyas-publish-title">Login &amp; Sign Up Page — Student SUC Code Field</div>
+                    <div id="adminSucFieldStatusText" class="admin-abhyas-publish-sub">
+                        Hidden — Students log in with Email or Student Name &amp; Password. Click Show to enable SUC Code input.
+                    </div>
+                </div>
+            </div>
+            <button type="button" id="adminToggleSucFieldBtn" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-eye"></i> Show SUC Code on Login
+            </button>
+        </section>
+
         <!-- Admin Section Switcher (All Courses | Student Course Registrations) -->
         <section class="admin-view-switcher" role="tablist" aria-label="Admin Workspace Sections">
             <button id="tabAllCoursesBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="courses">
@@ -189,6 +224,7 @@
                             <th>Category</th>
                             <th>Level</th>
                             <th>Videos</th>
+                            <th>Display Setup</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -199,17 +235,58 @@
             </div>
         </section>
 
-        <!-- Student Course Registrations Table Card -->
+        <!-- Student Course Registrations & Abhyas Lookup Card -->
         <section id="adminRegistrationsSection" class="admin-card" style="display: none;">
-            <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem;">
+            <!-- Admin Abhyas Student Lookup (Name, SUC Code, Email ID, Group) -->
+            <div class="admin-abhyas-lookup-card">
+                <div class="admin-abhyas-lookup-head">
+                    <div>
+                        <h3 style="font-family: var(--font-heading); font-size: 1.1rem; margin: 0;">
+                            <i class="fa-solid fa-magnifying-glass" style="color: var(--primary);"></i> Abhyas Student Details Lookup
+                        </h3>
+                        <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.2rem 0 0;">
+                            Enter a 10-digit Abhyas SUC code to fetch Name, SUC Code, Email ID, and Group.
+                        </p>
+                    </div>
+                    <form id="adminAbhyasLookupForm" class="admin-abhyas-lookup-form">
+                        <input type="text" id="adminAbhyasSucInput" class="form-control" maxlength="10" pattern="[0-9]{10}" inputmode="numeric" placeholder="10-digit SUC code (e.g. 2546640496)" required>
+                        <button type="submit" id="adminAbhyasFetchBtn" class="btn btn-primary btn-sm" style="white-space: nowrap;">
+                            <i class="fa-solid fa-search"></i> Fetch Details
+                        </button>
+                    </form>
+                </div>
+
+                <div id="adminAbhyasErrorBox" class="auth-error-box" style="display: none; margin-top: 0.85rem; margin-bottom: 0;"></div>
+
+                <div id="adminAbhyasResultCard" class="admin-abhyas-result-grid" style="display: none;">
+                    <div class="admin-abhyas-field">
+                        <span class="detail-label">Name</span>
+                        <strong id="adminAbhyasName" class="detail-value">-</strong>
+                    </div>
+                    <div class="admin-abhyas-field">
+                        <span class="detail-label">SUC Code</span>
+                        <strong id="adminAbhyasSuc" class="detail-value-highlight">-</strong>
+                    </div>
+                    <div class="admin-abhyas-field">
+                        <span class="detail-label">Email ID</span>
+                        <strong id="adminAbhyasEmail" class="detail-value">-</strong>
+                    </div>
+                    <div class="admin-abhyas-field">
+                        <span class="detail-label">Group</span>
+                        <strong id="adminAbhyasGroup" class="detail-value">-</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem;">
                 <div>
                     <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">
-                        <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Course Registrations
+                        <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Course Registrations & Abhyas Users
                     </h2>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">View registration details submitted by students for each course.</p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">View student details (Name, SUC Code, Email ID, Group) and course registrations.</p>
                 </div>
                 <div style="max-width: 280px; width: 100%;">
-                    <input type="text" id="adminRegSearchInput" class="form-control" placeholder="Search by Name, SUC, College...">
+                    <input type="text" id="adminRegSearchInput" class="form-control" placeholder="Search by Name, SUC, Email, Group...">
                 </div>
             </div>
 
@@ -221,8 +298,8 @@
                             <th>Student Name</th>
                             <th>SUC Code</th>
                             <th>College Name</th>
-                            <th>Email</th>
-                            <th>Present Study</th>
+                            <th>Email ID</th>
+                            <th>Group / Present Study</th>
                             <th>Registered Course</th>
                             <th>Date</th>
                         </tr>
@@ -344,6 +421,33 @@
                 <div class="form-group">
                     <label for="courseDescInput">Course Description *</label>
                     <textarea id="courseDescInput" class="form-control" placeholder="Provide a brief summary of what students will learn..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fa-solid fa-sliders"></i> Homepage Display Setup</label>
+                    <div class="admin-modal-toggles">
+                        <label class="admin-toggle-option" for="courseIsTopInput">
+                            <input type="checkbox" id="courseIsTopInput">
+                            <div>
+                                <span class="admin-toggle-title"><i class="fa-solid fa-fire"></i> Set as Top Course</span>
+                                <span class="admin-toggle-sub">Pins this course first in the Top Courses catalog</span>
+                            </div>
+                        </label>
+                        <label class="admin-toggle-option" for="courseIsScrollingInput">
+                            <input type="checkbox" id="courseIsScrollingInput" checked>
+                            <div>
+                                <span class="admin-toggle-title"><i class="fa-solid fa-film"></i> Show in Scrolling Banner</span>
+                                <span class="admin-toggle-sub">Includes this course in the top auto-scrolling strip</span>
+                            </div>
+                        </label>
+                        <label class="admin-toggle-option" for="courseIsPublishedInput" style="grid-column: 1 / -1;">
+                            <input type="checkbox" id="courseIsPublishedInput" checked>
+                            <div>
+                                <span class="admin-toggle-title"><i class="fa-solid fa-globe"></i> Publish Course to Users (Abhyas Login)</span>
+                                <span class="admin-toggle-sub">Makes this course live on the student portal with Abhyas SUC access</span>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form-group" id="initialVideoGroup" style="background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.25); padding: 1rem; border-radius: var(--radius-md); margin-top: 1rem;">
