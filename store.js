@@ -660,16 +660,98 @@ class StoreManager {
 
         try {
             localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-        } catch (e) {}
+        } catch (e) {
+            console.warn('LocalStorage saveLesson quota warning:', e);
+        }
 
         if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveCourseToCloud(course);
+            try {
+                window.UseasFirebase.saveCourseToCloud(course);
+            } catch (e) {}
         }
 
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('courses-updated'));
         }
         return lessonPayload;
+    }
+
+    saveLessonsBulk(courseId, rawItems = []) {
+        const currentCourses = this.getCourses();
+        const course = currentCourses.find(c => c.id === courseId);
+        if (!course || !Array.isArray(rawItems) || rawItems.length === 0) {
+            return { addedCount: 0, skippedCount: 0, storageWarning: false };
+        }
+
+        if (!Array.isArray(course.lessons)) course.lessons = [];
+        const baseCount = course.lessons.length;
+        const baseStamp = Date.now();
+        let addedCount = 0;
+        let skippedCount = 0;
+        const newLessons = [];
+
+        for (let i = 0; i < rawItems.length; i++) {
+            const item = rawItems[i];
+            if (!item) {
+                skippedCount++;
+                continue;
+            }
+            const rawUrl = typeof item === 'string' ? item : (item.videoUrl || item.videoId || '');
+            const parsedVideo = this.parseVideoInput(rawUrl);
+            if (!parsedVideo || !parsedVideo.source) {
+                skippedCount++;
+                continue;
+            }
+
+            const stepNum = baseCount + addedCount + 1;
+            const title = (typeof item === 'object' && item.title && item.title.trim())
+                ? item.title.trim()
+                : `${stepNum}. ${(item.titlePrefix || 'Video Lesson').trim()} ${stepNum}`;
+
+            newLessons.push({
+                id: `les-${baseStamp}-${i}`,
+                type: 'video',
+                title,
+                videoSource: parsedVideo.source,
+                videoUrl: parsedVideo.videoUrl,
+                videoId: parsedVideo.videoId,
+                duration: (typeof item === 'object' && item.duration) ? item.duration : '10 mins',
+                description: (typeof item === 'object' && item.description) ? item.description : '',
+                textContent: '',
+                examData: null
+            });
+            addedCount++;
+        }
+
+        if (addedCount === 0) {
+            return { addedCount: 0, skippedCount, storageWarning: false };
+        }
+
+        course.lessons = course.lessons.concat(newLessons);
+        course.updatedAt = Date.now();
+        this.courses = currentCourses;
+
+        let storageWarning = false;
+        try {
+            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
+        } catch (e) {
+            storageWarning = true;
+            console.warn('LocalStorage quota reached while saving bulk lessons; full list kept in active memory.', e);
+        }
+
+        if (typeof window !== 'undefined' && window.UseasFirebase) {
+            try {
+                window.UseasFirebase.saveCourseToCloud(course);
+            } catch (e) {
+                console.warn('Firebase sync skipped for oversized course payload:', e);
+            }
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('courses-updated'));
+        }
+
+        return { addedCount, skippedCount, storageWarning, totalLessons: course.lessons.length };
     }
 
     deleteLesson(courseId, lessonId) {
@@ -774,7 +856,8 @@ class StoreManager {
         }
 
         const totalLessons = course.lessons.length;
-        const validCompleted = (courseProgress.completedLessons || []).filter(id => course.lessons.some(l => l.id === id));
+        const lessonIdSet = new Set(course.lessons.map(l => l.id));
+        const validCompleted = (courseProgress.completedLessons || []).filter(id => lessonIdSet.has(id));
         const completedCount = validCompleted.length;
         const percentage = Math.round((completedCount / totalLessons) * 100);
 
