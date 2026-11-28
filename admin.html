@@ -25,22 +25,27 @@
 
             <div id="adminLoginError" class="auth-error-box" style="display: none; text-align: left;"></div>
 
-            <form id="adminLoginForm" class="auth-form" style="text-align: left;">
+            <form id="adminLoginForm" class="auth-form" style="text-align: left;" novalidate>
                 <div class="form-group">
                     <label class="form-label" for="adminLoginEmailInput">
                         <i class="fa-solid fa-envelope"></i> Admin Email / Name
                     </label>
-                    <input type="text" id="adminLoginEmailInput" class="form-input" placeholder="ssrdevelopers@gmail.com" required>
+                    <input type="text" id="adminLoginEmailInput" class="form-input" placeholder="ssrdevelopers@gmail.com" autocomplete="username" required>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="adminLoginPasswordInput">
                         <i class="fa-solid fa-lock"></i> Admin Password
                     </label>
-                    <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Enter admin password" required>
+                    <div style="position: relative; display: flex; align-items: center;">
+                        <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Enter admin password" autocomplete="current-password" style="padding-right: 2.6rem;" required>
+                        <button type="button" id="adminLoginPasswordToggle" title="Show / Hide Password" aria-label="Show or hide password" style="position: absolute; right: 0.65rem; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem;">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                <button type="submit" id="adminLoginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
                     <i class="fa-solid fa-right-to-bracket"></i> Unlock Admin Console
                 </button>
             </form>
@@ -452,11 +457,11 @@
 
                 <div class="form-group" id="initialVideoGroup" style="background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.25); padding: 1rem; border-radius: var(--radius-md); margin-top: 1rem;">
                     <label for="initialVideoUrlInput" style="color: var(--primary-dark);">
-                        <i class="fa-solid fa-video"></i> First YouTube Video URL / Video ID (Optional)
+                        <i class="fa-solid fa-video"></i> First Course Video URL (Direct MP4/WebM, Vimeo, or YouTube — Optional)
                     </label>
-                    <input type="text" id="initialVideoUrlInput" class="form-control" placeholder="https://www.youtube.com/watch?v=... (Optional)">
+                    <input type="text" id="initialVideoUrlInput" class="form-control" placeholder="https://.../lesson.mp4 or Vimeo / YouTube URL (Optional)">
                     <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem;">
-                        You can add your first video now, or manage videos anytime using the "Videos" button.
+                        For 100% ad-free playback, use a Direct MP4/WebM URL or Vimeo link. YouTube links may show YouTube's own ads.
                     </div>
                 </div>
 
@@ -489,7 +494,7 @@
                 <!-- Lesson Type Selector Tabs -->
                 <div class="lesson-type-tabs" style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; background: rgba(0,0,0,0.04); padding: 0.35rem; border-radius: var(--radius-sm);">
                     <button type="button" class="lesson-type-btn active" data-type="video" style="flex: 1; padding: 0.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: var(--transition);">
-                        <i class="fa-solid fa-video"></i> YouTube Video
+                        <i class="fa-solid fa-video"></i> Course Video
                     </button>
                     <button type="button" class="lesson-type-btn" data-type="text" style="flex: 1; padding: 0.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: var(--transition);">
                         <i class="fa-solid fa-file-lines"></i> Plain Text Page
@@ -518,8 +523,12 @@
                     <!-- Type Specific: VIDEO -->
                     <div id="videoFieldsGroup">
                         <div class="form-group">
-                            <label for="lessonUrlInput">YouTube Video URL or Video ID *</label>
-                            <input type="text" id="lessonUrlInput" class="form-control" placeholder="https://www.youtube.com/watch?v=...">
+                            <label for="lessonUrlInput">Video URL (Direct MP4/WebM for Ad-Free, Vimeo, or YouTube) *</label>
+                            <input type="text" id="lessonUrlInput" class="form-control" placeholder="https://.../video.mp4 or https://vimeo.com/... or YouTube URL">
+                            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.3rem;">
+                                <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
+                                Use a <strong>Direct MP4 / WebM URL</strong> or <strong>Vimeo</strong> link for 100% ad-free playback (YouTube links may play YouTube's own ads).
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="lessonDescInput">Video Summary / Student Notes</label>
@@ -527,11 +536,12 @@
                         </div>
                         <!-- Video Live Preview -->
                         <div id="videoPreviewWrap" style="display: none; margin: 0 auto 1rem auto; max-width: 480px;">
-                            <label style="font-size: 0.8rem; color: var(--accent-cyan); display: block; margin-bottom: 0.4rem;">
-                                <i class="fa-solid fa-eye"></i> YouTube Embed Preview:
+                            <label id="videoPreviewLabel" style="font-size: 0.8rem; color: var(--accent-cyan); display: block; margin-bottom: 0.4rem;">
+                                <i class="fa-solid fa-eye"></i> Video Preview:
                             </label>
                             <div class="video-wrapper" style="border-radius: var(--radius-md); overflow: hidden;">
                                 <iframe id="previewIframe" src="" allowfullscreen></iframe>
+                                <video id="previewDirectVideo" controls playsinline style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000;"></video>
                             </div>
                         </div>
                     </div>
