@@ -249,17 +249,8 @@
                                 <span id="customRemainingDisplay" class="custom-remaining-display" title="Remaining video time">0:00 left</span>
                             </div>
 
-                            <!-- Right Group: Skip Lock Badge, Notes & Fullscreen -->
+                            <!-- Right Group: Notes & Fullscreen -->
                             <div class="controls-right-group">
-                                <span id="skipLockedBadge" class="skip-locked-badge" title="Forward skipping is disabled">
-                                    <i class="fa-solid fa-lock"></i> Skip Blocked
-                                </span>
-
-                                <button id="ytSkipAdInteractBtn" type="button" class="ctrl-btn-text yt-skip-ad-btn" style="display: none;" title="Allow direct clicks inside the YouTube player so you can click Skip Ad">
-                                    <i class="fa-solid fa-forward-step"></i>
-                                    <span>Skip Ad</span>
-                                </button>
-
                                 <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                     <span>Notes</span>
@@ -419,12 +410,6 @@
                 <div class="sidebar-head">
                     <div class="sidebar-title">Course Content</div>
                     <div id="sidebarProgressCount" style="font-size: 0.8rem; color: var(--text-muted);">0 / 0 Lessons Completed</div>
-                    <div class="sidebar-search-row">
-                        <input type="search" id="lessonPlaylistSearch" class="sidebar-search-input" placeholder="Search lessons or step #...">
-                        <button type="button" id="jumpActiveLessonBtn" class="sidebar-jump-btn" title="Scroll to active lesson">
-                            <i class="fa-solid fa-crosshairs"></i>
-                        </button>
-                    </div>
                 </div>
                 <ul id="lessonsList" class="lessons-list">
                     <!-- Lessons items rendered dynamically -->
