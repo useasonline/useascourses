@@ -586,10 +586,34 @@
                 </form>
             </div>
 
+            <!-- Bulk Upload Multiple Video Links -->
+            <div style="background: rgba(16, 185, 129, 0.05); border: 1px dashed rgba(16, 185, 129, 0.35); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                    <h4 style="font-size: 0.96rem; margin: 0; color: #047857; display: flex; align-items: center; gap: 0.45rem;">
+                        <i class="fa-solid fa-layer-group"></i> Bulk Upload Video Links (100+ Links at Once)
+                    </h4>
+                    <span style="font-size: 0.76rem; color: var(--text-muted);">Paste one URL per line or <code>Title | URL</code></span>
+                </div>
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <input type="text" id="bulkTitlePrefixInput" class="form-control" placeholder="Default title prefix (e.g. Video Lesson)" value="Video Lesson">
+                    <input type="text" id="bulkDurationInput" class="form-control" placeholder="Default duration (e.g. 10 mins)" value="10 mins">
+                </div>
+                <textarea id="bulkVideoLinksInput" class="form-control" style="min-height: 92px; font-family: monospace; font-size: 0.82rem;" placeholder="https://example.com/lesson1.mp4&#10;Day 2 Arrays | https://vimeo.com/123456789&#10;https://www.youtube.com/watch?v=..."></textarea>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.65rem;">
+                    <span id="bulkUploadCountHint" style="font-size: 0.78rem; color: var(--text-muted);">Supports Direct MP4/WebM, Vimeo &amp; YouTube links</span>
+                    <button type="button" id="bulkAddLinksBtn" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-bolt"></i> Add All Video Links
+                    </button>
+                </div>
+            </div>
+
             <!-- Existing Lessons List -->
             <div>
-                <h4 style="font-size: 1rem; margin-bottom: 0.75rem;">Course Lessons & Steps Sequence</h4>
-                <div id="lessonsTableContainer">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                    <h4 id="lessonsSequenceHeading" style="font-size: 1rem; margin: 0;">Course Lessons & Steps Sequence</h4>
+                    <input type="search" id="adminLessonSearchInput" class="form-control" style="max-width: 250px; padding: 0.42rem 0.75rem; font-size: 0.82rem;" placeholder="Filter lessons...">
+                </div>
+                <div id="lessonsTableContainer" class="admin-lessons-scroll-wrap">
                     <!-- Populated dynamically -->
                 </div>
             </div>
