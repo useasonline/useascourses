@@ -552,6 +552,23 @@ document.addEventListener('DOMContentLoaded', () => {
             previewBtn.addEventListener('click', handleVideoPreview);
         }
 
+        const bulkAddLinksBtn = document.getElementById('bulkAddLinksBtn');
+        if (bulkAddLinksBtn) {
+            bulkAddLinksBtn.addEventListener('click', handleBulkVideoLinksUpload);
+        }
+
+        const adminLessonSearchInput = document.getElementById('adminLessonSearchInput');
+        if (adminLessonSearchInput) {
+            adminLessonSearchInput.addEventListener('input', (e) => {
+                adminLessonSearchQuery = (e.target.value || '').trim().toLowerCase();
+                adminLessonRenderLimit = ADMIN_LESSON_BATCH_SIZE;
+                if (activeManagingCourseId && window.UseasStore) {
+                    const course = window.UseasStore.getCourseById(activeManagingCourseId);
+                    if (course) renderLessonsTable(course);
+                }
+            });
+        }
+
         if (adminAbhyasLookupForm) {
             adminAbhyasLookupForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -1183,6 +1200,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    let adminLessonSearchQuery = '';
+    let adminLessonRenderLimit = 100;
+    const ADMIN_LESSON_BATCH_SIZE = 100;
+
     function openManageVideosModal(courseId) {
         activeManagingCourseId = courseId;
         const course = window.UseasStore.getCourseById(courseId);
@@ -1196,6 +1217,13 @@ document.addEventListener('DOMContentLoaded', () => {
         currentExamQuestions = [];
         setLessonType('video');
         renderQuestionsBuilder();
+
+        adminLessonSearchQuery = '';
+        adminLessonRenderLimit = ADMIN_LESSON_BATCH_SIZE;
+        const adminLessonSearchEl = document.getElementById('adminLessonSearchInput');
+        if (adminLessonSearchEl) adminLessonSearchEl.value = '';
+        const bulkInputEl = document.getElementById('bulkVideoLinksInput');
+        if (bulkInputEl) bulkInputEl.value = '';
 
         if (videoPreviewWrap) videoPreviewWrap.style.display = 'none';
         if (previewIframe) previewIframe.src = '';
@@ -1213,10 +1241,56 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAdminDashboard();
     }
 
+    function handleBulkVideoLinksUpload() {
+        if (!activeManagingCourseId || !window.UseasStore) return;
+        const bulkInput = document.getElementById('bulkVideoLinksInput');
+        const prefixInput = document.getElementById('bulkTitlePrefixInput');
+        const durationInput = document.getElementById('bulkDurationInput');
+        const rawText = bulkInput ? bulkInput.value : '';
+
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length === 0) {
+            showToast('Paste at least one video URL (one per line).', 'warning');
+            return;
+        }
+
+        const titlePrefix = (prefixInput && prefixInput.value.trim()) || 'Video Lesson';
+        const duration = (durationInput && durationInput.value.trim()) || '10 mins';
+
+        const items = lines.map(line => {
+            const pipeIdx = line.indexOf('|');
+            if (pipeIdx > 0) {
+                const maybeTitle = line.slice(0, pipeIdx).trim();
+                const maybeUrl = line.slice(pipeIdx + 1).trim();
+                return { title: maybeTitle, videoUrl: maybeUrl, duration, titlePrefix };
+            }
+            return { videoUrl: line, duration, titlePrefix };
+        });
+
+        const result = window.UseasStore.saveLessonsBulk(activeManagingCourseId, items);
+        if (result.addedCount === 0) {
+            showToast('No valid video URLs found. Check link formatting.', 'danger');
+            return;
+        }
+
+        if (bulkInput) bulkInput.value = '';
+        const updatedCourse = window.UseasStore.getCourseById(activeManagingCourseId);
+        renderLessonsTable(updatedCourse);
+
+        let msg = `Added ${result.addedCount} video lesson${result.addedCount > 1 ? 's' : ''}!`;
+        if (result.skippedCount > 0) msg += ` (${result.skippedCount} invalid skipped)`;
+        if (result.storageWarning) msg += ' Note: Browser localStorage limit reached; reload may truncate oversized lists.';
+        showToast(msg, result.storageWarning ? 'warning' : 'success');
+    }
+
     function renderLessonsTable(course) {
         if (!lessonsTableContainer) return;
 
         const lessons = course.lessons || [];
+        const headingEl = document.getElementById('lessonsSequenceHeading');
+        if (headingEl) {
+            headingEl.textContent = `Course Lessons & Steps Sequence (${lessons.length})`;
+        }
 
         if (lessons.length === 0) {
             lessonsTableContainer.innerHTML = `
@@ -1226,6 +1300,29 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             return;
         }
+
+        const filteredEntries = [];
+        for (let i = 0; i < lessons.length; i++) {
+            const les = lessons[i];
+            if (!adminLessonSearchQuery || String(les.title || '').toLowerCase().includes(adminLessonSearchQuery) || String(i + 1) === adminLessonSearchQuery) {
+                filteredEntries.push({ les, idx: i });
+            }
+        }
+
+        if (filteredEntries.length === 0) {
+            const safeQuery = String(adminLessonSearchQuery || '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+            lessonsTableContainer.innerHTML = `
+                <div style="text-align: center; padding: 1.5rem; color: var(--text-dim);">
+                    No lessons match "${safeQuery}".
+                </div>
+            `;
+            return;
+        }
+
+        const visibleEntries = filteredEntries.slice(0, adminLessonRenderLimit);
+        const remainingCount = filteredEntries.length - visibleEntries.length;
 
         lessonsTableContainer.innerHTML = `
             <table class="custom-table" style="font-size: 0.85rem;">
@@ -1240,7 +1337,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </tr>
                 </thead>
                 <tbody>
-                    ${lessons.map((les, idx) => {
+                    ${visibleEntries.map(({ les, idx }) => {
                         const type = les.type || 'video';
                         let typeBadge = '';
                         let detailsHtml = '';
@@ -1290,11 +1387,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     }).join('')}
                 </tbody>
             </table>
+            ${remainingCount > 0 ? `
+                <div style="padding: 0.85rem; text-align: center; border-top: 1px solid #f1f5f9; background: #f8fafc;">
+                    <button type="button" id="adminLoadMoreLessonsBtn" class="btn btn-secondary btn-sm">
+                        Showing ${visibleEntries.length} of ${filteredEntries.length} · Load Next ${Math.min(ADMIN_LESSON_BATCH_SIZE, remainingCount)}
+                    </button>
+                </div>
+            ` : ''}
         `;
     }
 
     if (lessonsTableContainer) {
         lessonsTableContainer.addEventListener('click', (e) => {
+            const loadMoreBtn = e.target.closest('#adminLoadMoreLessonsBtn');
+            if (loadMoreBtn) {
+                adminLessonRenderLimit += ADMIN_LESSON_BATCH_SIZE;
+                const course = window.UseasStore.getCourseById(activeManagingCourseId);
+                if (course) renderLessonsTable(course);
+                return;
+            }
             const editBtn = e.target.closest('.edit-lesson-btn');
             if (editBtn) {
                 const lessonId = editBtn.getAttribute('data-lesson-id');
