@@ -122,8 +122,16 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
+app.get('/admin/', (req, res) => {
+  res.redirect('/admin');
+});
+
 app.get('/exam', (req, res) => {
   res.sendFile(path.join(__dirname, 'exam.html'));
+});
+
+app.get('/exam/', (req, res) => {
+  res.redirect('/exam');
 });
 
 app.listen(PORT, HOST, () => {
