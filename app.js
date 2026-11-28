@@ -64,25 +64,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let hasPlayerError = false;
     let currentVideoId = '';
 
-    // Proctored Watch-Time, Camera Attention, Screen Share & Background Guard State
-    let lessonCameraStream = null;
-    let lessonScreenStream = null;
-    let attentionMonitorInterval = null;
-    let attentionCanvas = null;
-    let attentionCtx = null;
-    let prevFrameBytes = null;
-    let awayStreakSeconds = 0;
-    let faceDetectorInstance = null;
-    let faceLandmarkerInstance = null;
-    let faceLandmarkerLoading = false;
+    // Watch-Time & Background Guard State
     let actualWatchedSeconds = 0;
     let lastWatchTickMs = 0;
     let skipViolationCount = 0;
     let lastSkipBlockedAlertMs = 0;
     let backgroundViolationCount = 0;
-    let notListeningCount = 0;
     let isLessonVideoCompleted = false;
-    let isRequestingMediaPermission = false;
     let proctorGateActive = false;
     let proctorGateMode = '';
     let maskHideTimeout = null;
@@ -269,12 +257,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function isLessonCameraLive() {
-        if (!lessonCameraStream) return false;
-        const tracks = lessonCameraStream.getVideoTracks();
-        return tracks.length > 0 && tracks[0].readyState === 'live';
-    }
-
     function showProctorGate(mode, title, desc, actionLabel) {
         proctorGateActive = true;
         proctorGateMode = mode;
@@ -292,14 +274,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (titleEl) titleEl.textContent = title;
         if (descEl) descEl.textContent = desc;
         if (iconWrap) {
-            iconWrap.className = mode === 'camera' ? 'proctor-gate-icon info' : 'proctor-gate-icon';
-            iconWrap.innerHTML = mode === 'camera'
-                ? '<i class="fa-solid fa-camera"></i>'
-                : mode === 'background'
-                ? '<i class="fa-solid fa-ban"></i>'
-                : mode === 'incomplete'
+            iconWrap.className = 'proctor-gate-icon';
+            iconWrap.innerHTML = mode === 'incomplete'
                 ? '<i class="fa-solid fa-lock"></i>'
-                : '<i class="fa-solid fa-eye-slash"></i>';
+                : '<i class="fa-solid fa-ban"></i>';
         }
         if (actionBtn) {
             actionBtn.innerHTML = `<i class="fa-solid fa-play"></i> ${actionLabel || 'Resume Video'}`;
@@ -312,152 +290,6 @@ document.addEventListener('DOMContentLoaded', () => {
         proctorGateMode = '';
         const overlay = document.getElementById('proctorGateOverlay');
         if (overlay) overlay.style.display = 'none';
-    }
-
-    function updateCamBadgeUI(state, text, faceStatText = '') {
-        const badge = document.getElementById('camAttentionBadge');
-        const btn = document.getElementById('toggleProctorCamBtn');
-        const faceStatEl = document.getElementById('analysisFaceStatus');
-        if (badge) {
-            badge.className = `cam-attention-badge ${state}`;
-            badge.innerHTML = state === 'ok'
-                ? `<i class="fa-solid fa-circle-check"></i> ${text}`
-                : `<i class="fa-solid fa-triangle-exclamation"></i> ${text}`;
-        }
-        if (faceStatEl) {
-            faceStatEl.textContent = faceStatText || text;
-            faceStatEl.style.color = state === 'ok' ? '#059669' : '#dc2626';
-        }
-        if (btn) {
-            btn.innerHTML = isLessonCameraLive()
-                ? '<i class="fa-solid fa-video"></i> <span>Camera Active</span>'
-                : '<i class="fa-solid fa-video"></i> <span>Enable Camera</span>';
-            btn.classList.toggle('active-share', isLessonCameraLive());
-        }
-    }
-
-    async function requestLessonCamera(andPlay = false) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showToast('⚠️ Camera API is not supported in this browser.', 'warning');
-            return false;
-        }
-        if (isLessonCameraLive()) {
-            if (andPlay) {
-                hideProctorGate();
-                awayStreakSeconds = 0;
-                lastWatchTickMs = Date.now();
-                isCurrentlyPlaying = true;
-                sendYTCommand('playVideo');
-                updatePlayPauseUI(true);
-            }
-            return true;
-        }
-
-        isRequestingMediaPermission = true;
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
-                audio: false
-            });
-            lessonCameraStream = stream;
-            const camEl = document.getElementById('lessonProctorCam');
-            if (camEl) {
-                camEl.srcObject = stream;
-                try { await camEl.play(); } catch (e) {}
-            }
-            const track = stream.getVideoTracks()[0];
-            if (track) {
-                track.onended = () => {
-                    updateCamBadgeUI('warn', 'Cam Stopped');
-                    if (playerModal && playerModal.classList.contains('active') && activeLesson && (activeLesson.type || 'video') === 'video') {
-                        showProctorGate(
-                            'camera',
-                            'Camera Disconnected',
-                            'Camera access was turned off. Re-enable camera access to continue watching.',
-                            'Enable Camera & Resume'
-                        );
-                    }
-                };
-            }
-            updateCamBadgeUI('ok', 'Listening ✓');
-            startAttentionMonitor();
-            if (andPlay) {
-                hideProctorGate();
-                awayStreakSeconds = 0;
-                lastWatchTickMs = Date.now();
-                isCurrentlyPlaying = true;
-                sendYTCommand('playVideo');
-                updatePlayPauseUI(true);
-            }
-            return true;
-        } catch (err) {
-            updateCamBadgeUI('warn', 'Cam Denied');
-            showProctorGate(
-                'camera',
-                'Camera Access Required',
-                'Please allow camera permission in your browser to watch this course video.',
-                'Allow Camera & Play'
-            );
-            showToast('📷 Camera access is required to play course videos.', 'warning');
-            return false;
-        } finally {
-            setTimeout(() => { isRequestingMediaPermission = false; }, 400);
-        }
-    }
-
-    async function requestLessonScreenShare() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-            showToast('⚠️ Screen sharing is not supported in this browser.', 'warning');
-            return;
-        }
-        const labelEl = document.getElementById('shareScreenLabel');
-        const btnEl = document.getElementById('shareScreenBtn');
-
-        if (lessonScreenStream) {
-            lessonScreenStream.getTracks().forEach(t => t.stop());
-            lessonScreenStream = null;
-            if (labelEl) labelEl.textContent = 'Share Screen';
-            if (btnEl) btnEl.classList.remove('active-share');
-            showToast('🖥️ Screen share stopped.', 'info');
-            return;
-        }
-
-        isRequestingMediaPermission = true;
-        try {
-            const stream = await navigator.mediaDevices.getDisplayMedia({
-                video: { displaySurface: 'monitor' },
-                audio: false
-            });
-            lessonScreenStream = stream;
-            const track = stream.getVideoTracks()[0];
-            const settings = track && track.getSettings ? track.getSettings() : {};
-            if (labelEl) labelEl.textContent = 'Screen Shared ✓';
-            if (btnEl) btnEl.classList.add('active-share');
-
-            if (settings.displaySurface && settings.displaySurface !== 'monitor') {
-                showToast('🖥️ Screen share active (tip: share Entire Screen for full proctoring).', 'info');
-            } else {
-                showToast('🖥️ Screen sharing active!', 'success');
-            }
-
-            if (track) {
-                track.onended = () => {
-                    lessonScreenStream = null;
-                    if (labelEl) labelEl.textContent = 'Share Screen';
-                    if (btnEl) btnEl.classList.remove('active-share');
-                    if (playerModal && playerModal.classList.contains('active') && isCurrentlyPlaying) {
-                        sendYTCommand('pauseVideo');
-                        isCurrentlyPlaying = false;
-                        updatePlayPauseUI(false);
-                        showToast('⚠️ Screen share ended. Video paused.', 'warning');
-                    }
-                };
-            }
-        } catch (err) {
-            showToast('🖥️ Screen share cancelled or blocked by browser.', 'info');
-        } finally {
-            setTimeout(() => { isRequestingMediaPermission = false; }, 500);
-        }
     }
 
     function playAttentionAlertTone() {
@@ -482,144 +314,12 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     }
 
-    function updateLiveAlertBanner(show, message = '') {
-        const banner = document.getElementById('proctorLiveAlertBanner');
-        const textEl = document.getElementById('proctorLiveAlertText');
-        if (!banner) return;
-        if (show && !proctorGateActive) {
-            if (textEl && message) textEl.textContent = message;
-            banner.style.display = 'flex';
-        } else {
-            banner.style.display = 'none';
-        }
-    }
-
-    function drawProctorFaceBox(boxNorm, statusKind = 'ok') {
-        const overlayCanvas = document.getElementById('proctorFaceOverlay');
-        if (!overlayCanvas) return;
-        const ctx = overlayCanvas.getContext('2d');
-        if (!ctx) return;
-        const W = overlayCanvas.width;
-        const H = overlayCanvas.height;
-        ctx.clearRect(0, 0, W, H);
-
-        if (!boxNorm) return;
-
-        const color = statusKind === 'ok' ? '#10b981' : statusKind === 'warn' ? '#f59e0b' : '#ef4444';
-        const x = Math.max(4, Math.min(W - 12, boxNorm.x * W));
-        const y = Math.max(4, Math.min(H - 12, boxNorm.y * H));
-        const w = Math.max(18, Math.min(W - x - 4, boxNorm.w * W));
-        const h = Math.max(18, Math.min(H - y - 4, boxNorm.h * H));
-        const cLen = Math.min(10, w * 0.25, h * 0.25);
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        // Top-left
-        ctx.moveTo(x, y + cLen); ctx.lineTo(x, y); ctx.lineTo(x + cLen, y);
-        // Top-right
-        ctx.moveTo(x + w - cLen, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + cLen);
-        // Bottom-left
-        ctx.moveTo(x, y + h - cLen); ctx.lineTo(x, y + h); ctx.lineTo(x + cLen, y + h);
-        // Bottom-right
-        ctx.moveTo(x + w - cLen, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - cLen);
-        ctx.stroke();
-
-        // Subtle center reticle point
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x + w / 2, y + h * 0.42, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    async function initMediaPipeFaceLandmarker() {
-        if (faceLandmarkerInstance || faceLandmarkerLoading) return;
-        faceLandmarkerLoading = true;
-        try {
-            const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
-            if (!vision || !vision.FilesetResolver || !vision.FaceLandmarker) return;
-            const filesetResolver = await vision.FilesetResolver.forVisionTasks(
-                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-            );
-            faceLandmarkerInstance = await vision.FaceLandmarker.createFromOptions(filesetResolver, {
-                baseOptions: {
-                    modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-                    delegate: 'GPU'
-                },
-                outputFaceBlendshapes: true,
-                runningMode: 'VIDEO',
-                numFaces: 1
-            });
-        } catch (e) {
-            // Fallback seamlessly to built-in geometric computer-vision gaze analyzer
-        } finally {
-            faceLandmarkerLoading = false;
-        }
-    }
-
-    function stopAttentionMonitor() {
-        if (attentionMonitorInterval) {
-            clearInterval(attentionMonitorInterval);
-            attentionMonitorInterval = null;
-        }
-        prevFrameBytes = null;
-        awayStreakSeconds = 0;
-        updateLiveAlertBanner(false);
-        drawProctorFaceBox(null);
-    }
-
-    function stopLessonProctoringStreams() {
-        stopAttentionMonitor();
-        if (lessonCameraStream) {
-            lessonCameraStream.getTracks().forEach(t => t.stop());
-            lessonCameraStream = null;
-        }
-        if (lessonScreenStream) {
-            lessonScreenStream.getTracks().forEach(t => t.stop());
-            lessonScreenStream = null;
-        }
-        const camEl = document.getElementById('lessonProctorCam');
-        if (camEl) camEl.srcObject = null;
-        const labelEl = document.getElementById('shareScreenLabel');
-        const btnEl = document.getElementById('shareScreenBtn');
-        if (labelEl) labelEl.textContent = 'Share Screen';
-        if (btnEl) btnEl.classList.remove('active-share');
-        updateCamBadgeUI('warn', 'Cam Off', 'Cam Off');
-        hideProctorGate();
-    }
-
-    function handleNotListeningViolation(reasonText) {
-        notListeningCount += 1;
-        awayStreakSeconds = 0;
-        updateLiveAlertBanner(false);
-        playAttentionAlertTone();
-
-        const curr = getYTCurrentTime();
-        const repeatTarget = Math.max(0, curr - 10);
-        maxWatchedTime = Math.min(maxWatchedTime, repeatTarget);
-        actualWatchedSeconds = Math.max(0, actualWatchedSeconds - 10);
-        latestYtCurrentTime = repeatTarget;
-        sendYTCommand('seekTo', [repeatTarget, true]);
-        triggerTopBarShield(4200);
-        updateVideoAnalysisUI(repeatTarget, getYTDuration());
-
-        updateCamBadgeUI('warn', 'Looking Away!', 'Paused (Away)');
-        showProctorGate(
-            'not_listening',
-            'Attention Alert: Face Not Looking at Screen',
-            `${reasonText} Video has been paused and rewound 10 seconds. Face the camera and look at the screen to continue.`,
-            'I Am Looking — Resume'
-        );
-        showToast('👀 Alert: You were not looking at the screen! Video paused.', 'warning');
-    }
-
     function handleBackgroundSwitchViolation(reasonText) {
         if (!playerModal || !playerModal.classList.contains('active')) return;
         if (!activeLesson || (activeLesson.type || 'video') !== 'video' || hasPlayerError) return;
         if (proctorGateActive && proctorGateMode === 'background') return;
 
         backgroundViolationCount += 1;
-        updateLiveAlertBanner(false);
         playAttentionAlertTone();
 
         const curr = getYTCurrentTime();
@@ -639,293 +339,10 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('🚫 Another website / app switch blocked! Video paused.', 'danger');
     }
 
-    function startAttentionMonitor() {
-        stopAttentionMonitor();
-        if (!attentionCanvas) {
-            attentionCanvas = document.createElement('canvas');
-            attentionCanvas.width = 96;
-            attentionCanvas.height = 72;
-            attentionCtx = attentionCanvas.getContext('2d', { willReadFrequently: true });
-        }
-        if ('FaceDetector' in window && !faceDetectorInstance) {
-            try { faceDetectorInstance = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch (e) {}
-        }
-        initMediaPipeFaceLandmarker();
-
-        attentionMonitorInterval = setInterval(async () => {
-            if (!playerModal || !playerModal.classList.contains('active')) return;
-            if (!activeLesson || (activeLesson.type || 'video') !== 'video') return;
-            if (hasPlayerError) return;
-
-            if (!isLessonCameraLive()) {
-                drawProctorFaceBox(null);
-                updateLiveAlertBanner(false);
-                updateCamBadgeUI('warn', 'Cam Off', 'Cam Off');
-                if (!proctorGateActive) {
-                    showProctorGate(
-                        'camera',
-                        'Camera Required to Watch',
-                        'Enable your camera to verify you are facing and looking at the lesson.',
-                        'Enable Camera & Play'
-                    );
-                }
-                return;
-            }
-
-            const camEl = document.getElementById('lessonProctorCam');
-            if (!camEl || camEl.readyState < 2 || !attentionCtx) return;
-
-            const state = getYTPlayerState();
-            const isVideoActive = (state === 1 || isCurrentlyPlaying) && !proctorGateActive;
-            const isNotLookingGate = proctorGateActive && proctorGateMode === 'not_listening';
-            if (!isVideoActive && !isNotLookingGate) return;
-
-            try {
-                const W = 96;
-                const H = 72;
-                attentionCtx.drawImage(camEl, 0, 0, W, H);
-                const frame = attentionCtx.getImageData(0, 0, W, H).data;
-                const pixelCount = W * H;
-                let sum = 0;
-                let sumSq = 0;
-                let diffSum = 0;
-                let skinCount = 0;
-                let skinSumX = 0;
-                let skinSumY = 0;
-                let minSX = W, maxSX = 0, minSY = H, maxSY = 0;
-                const gray = new Uint8Array(pixelCount);
-
-                for (let y = 0, p = 0; y < H; y++) {
-                    for (let x = 0; x < W; x++, p++) {
-                        const i = p * 4;
-                        const r = frame[i];
-                        const g = frame[i + 1];
-                        const b = frame[i + 2];
-                        const lum = r * 0.299 + g * 0.587 + b * 0.114;
-                        gray[p] = lum;
-                        sum += lum;
-                        sumSq += lum * lum;
-                        if (prevFrameBytes) {
-                            diffSum += Math.abs(lum - prevFrameBytes[p]);
-                        }
-
-                        if (x >= 12 && x <= W - 12 && y >= 4 && y <= H - 4) {
-                            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-                            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                            if (lum > 35 && cb >= 72 && cb <= 132 && cr >= 130 && cr <= 178) {
-                                skinCount++;
-                                skinSumX += x;
-                                skinSumY += y;
-                                if (x < minSX) minSX = x;
-                                if (x > maxSX) maxSX = x;
-                                if (y < minSY) minSY = y;
-                                if (y > maxSY) maxSY = y;
-                            }
-                        }
-                    }
-                }
-
-                const mean = sum / pixelCount;
-                const variance = (sumSq / pixelCount) - (mean * mean);
-                const avgDiff = prevFrameBytes ? (diffSum / pixelCount) : 5;
-                prevFrameBytes = gray;
-
-                const lensBlocked = mean < 12 || variance < 7;
-
-                let statusKind = 'ok';
-                let badgeText = 'Looking ✓';
-                let statText = 'Looking ✓';
-                let awayReason = '';
-                let trackedBox = null;
-
-                if (lensBlocked) {
-                    statusKind = 'danger';
-                    badgeText = 'Cam Covered';
-                    statText = 'Cam Covered';
-                    awayReason = 'Your camera appears covered or too dark.';
-                } else if (faceLandmarkerInstance) {
-                    try {
-                        const result = faceLandmarkerInstance.detectForVideo(camEl, performance.now());
-                        const landmarks = result && result.faceLandmarks && result.faceLandmarks[0];
-                        if (!landmarks || landmarks.length < 400) {
-                            statusKind = 'danger';
-                            badgeText = 'No Face Seen';
-                            statText = 'No Face';
-                            awayReason = 'No face was detected in front of the camera.';
-                        } else {
-                            let minX = 1, maxX = 0, minY = 1, maxY = 0;
-                            for (let k = 0; k < landmarks.length; k++) {
-                                const pt = landmarks[k];
-                                if (pt.x < minX) minX = pt.x;
-                                if (pt.x > maxX) maxX = pt.x;
-                                if (pt.y < minY) minY = pt.y;
-                                if (pt.y > maxY) maxY = pt.y;
-                            }
-                            trackedBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
-
-                            const nose = landmarks[1];
-                            const leftCheek = landmarks[234];
-                            const rightCheek = landmarks[454];
-                            const forehead = landmarks[10];
-                            const chin = landmarks[152];
-                            const leftEyeOuter = landmarks[33];
-                            const rightEyeOuter = landmarks[263];
-
-                            const faceWidth = Math.max(0.06, Math.abs(rightCheek.x - leftCheek.x));
-                            const faceCenterX = (leftCheek.x + rightCheek.x) / 2;
-                            const yawOffset = Math.abs(nose.x - faceCenterX) / faceWidth;
-
-                            const faceHeight = Math.max(0.08, Math.abs(chin.y - forehead.y));
-                            const eyeMidY = (leftEyeOuter.y + rightEyeOuter.y) / 2;
-                            const pitchRatio = (nose.y - eyeMidY) / faceHeight;
-
-                            let blinkClosed = false;
-                            const blend = result.faceBlendshapes && result.faceBlendshapes[0] && result.faceBlendshapes[0].categories;
-                            if (blend) {
-                                const bL = blend.find(c => c.categoryName === 'eyeBlinkLeft')?.score || 0;
-                                const bR = blend.find(c => c.categoryName === 'eyeBlinkRight')?.score || 0;
-                                if (bL > 0.72 && bR > 0.72) blinkClosed = true;
-                            }
-
-                            const offFrame = faceCenterX < 0.16 || faceCenterX > 0.84 || eyeMidY < 0.10 || eyeMidY > 0.85;
-                            if (offFrame || yawOffset > 0.23) {
-                                statusKind = 'warn';
-                                badgeText = 'Looking Away';
-                                statText = 'Turned Away';
-                                awayReason = 'Your face turned away from the lesson screen.';
-                            } else if (pitchRatio > 0.43 || pitchRatio < 0.06) {
-                                statusKind = 'warn';
-                                badgeText = 'Look At Screen';
-                                statText = 'Looking Down/Up';
-                                awayReason = 'You appear to be looking down or away from the screen.';
-                            } else if (blinkClosed) {
-                                statusKind = 'warn';
-                                badgeText = 'Eyes Closed';
-                                statText = 'Eyes Closed';
-                                awayReason = 'Your eyes appear closed instead of watching the lesson.';
-                            } else {
-                                statusKind = 'ok';
-                                badgeText = 'Looking ✓';
-                                statText = 'Looking ✓';
-                            }
-                        }
-                    } catch (e) {
-                        faceLandmarkerInstance = null;
-                    }
-                }
-
-                // Built-in instant computer-vision face & gaze orientation fallback
-                if (!faceLandmarkerInstance && !lensBlocked) {
-                    let nativeBox = null;
-                    if (faceDetectorInstance) {
-                        try {
-                            const faces = await faceDetectorInstance.detect(camEl);
-                            if (faces && faces.length > 0 && faces[0].boundingBox) {
-                                const b = faces[0].boundingBox;
-                                const vw = camEl.videoWidth || 320;
-                                const vh = camEl.videoHeight || 240;
-                                nativeBox = { x: b.x / vw, y: b.y / vh, w: b.width / vw, h: b.height / vh };
-                            }
-                        } catch (e) {}
-                    }
-
-                    const hasSkinCluster = skinCount >= 95 && maxSX > minSX && maxSY > minSY;
-                    if (nativeBox) {
-                        trackedBox = nativeBox;
-                        const cxNorm = nativeBox.x + nativeBox.w / 2;
-                        const cyNorm = nativeBox.y + nativeBox.h / 2;
-                        if (cxNorm < 0.20 || cxNorm > 0.80 || cyNorm < 0.15 || cyNorm > 0.85) {
-                            statusKind = 'warn';
-                            badgeText = 'Looking Away';
-                            statText = 'Off Center';
-                            awayReason = 'Keep your face centered and facing the screen.';
-                        }
-                    } else if (!hasSkinCluster) {
-                        statusKind = 'danger';
-                        badgeText = 'No Face Seen';
-                        statText = 'No Face';
-                        awayReason = 'No face detected in front of the camera.';
-                    } else {
-                        const cx = skinSumX / skinCount;
-                        const cy = skinSumY / skinCount;
-                        const cxNorm = cx / W;
-                        const cyNorm = cy / H;
-                        trackedBox = {
-                            x: minSX / W,
-                            y: minSY / H,
-                            w: (maxSX - minSX) / W,
-                            h: (maxSY - minSY) / H
-                        };
-
-                        // Check bilateral symmetry around centroid to detect head turned left/right
-                        let leftCount = 0;
-                        let rightCount = 0;
-                        for (let y = minSY; y <= maxSY; y++) {
-                            for (let x = minSX; x <= maxSX; x++) {
-                                const idx = (y * W + x) * 4;
-                                const r = frame[idx], g = frame[idx + 1], b = frame[idx + 2];
-                                const lum = r * 0.299 + g * 0.587 + b * 0.114;
-                                const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-                                const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                                if (lum > 35 && cb >= 72 && cb <= 132 && cr >= 130 && cr <= 178) {
-                                    if (x < cx) leftCount++;
-                                    else rightCount++;
-                                }
-                            }
-                        }
-                        const symRatio = Math.min(leftCount, rightCount) / Math.max(1, Math.max(leftCount, rightCount));
-                        const offCenter = cxNorm < 0.22 || cxNorm > 0.78 || cyNorm < 0.16 || cyNorm > 0.82;
-
-                        if (offCenter || symRatio < 0.42) {
-                            statusKind = 'warn';
-                            badgeText = 'Looking Away';
-                            statText = 'Turned Away';
-                            awayReason = 'Your face turned away from the lesson screen.';
-                        } else if (avgDiff < 0.25 && variance < 120) {
-                            statusKind = 'warn';
-                            badgeText = 'Check Focus';
-                            statText = 'Static Frame';
-                            awayReason = 'Live viewer movement not detected.';
-                        }
-                    }
-                }
-
-                drawProctorFaceBox(trackedBox, statusKind);
-
-                if (statusKind === 'ok') {
-                    awayStreakSeconds = 0;
-                    updateLiveAlertBanner(false);
-                    updateCamBadgeUI('ok', badgeText, statText);
-                } else {
-                    updateCamBadgeUI('warn', badgeText, statText);
-                    if (isVideoActive) {
-                        awayStreakSeconds += (lensBlocked ? 1.0 : 0.5);
-                        const secsLeft = Math.max(1, Math.ceil(3.0 - awayStreakSeconds));
-                        if (awayStreakSeconds >= 1.0 && awayStreakSeconds < 3.0) {
-                            updateLiveAlertBanner(true, `Alert: ${badgeText} — Pausing video in ${secsLeft}s`);
-                        }
-                        if (awayStreakSeconds >= 3.0) {
-                            handleNotListeningViolation(awayReason || 'Not facing or looking at the screen.');
-                        }
-                    }
-                }
-            } catch (e) {}
-        }, 500);
-    }
-
     function togglePlayPause() {
         if (proctorGateActive) {
             const actionBtn = document.getElementById('proctorGateActionBtn');
             if (actionBtn) actionBtn.click();
-            return;
-        }
-        if (activeLesson && (activeLesson.type || 'video') === 'video' && !isLessonCameraLive()) {
-            showProctorGate(
-                'camera',
-                'Camera Access Required',
-                'Allow camera access so we can verify you are watching and listening before playing.',
-                'Enable Camera & Play'
-            );
             return;
         }
         const state = getYTPlayerState();
@@ -1150,9 +567,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalEl = document.getElementById('analysisTotalTime');
         const watchedEl = document.getElementById('analysisWatchedTime');
         const remainingEl = document.getElementById('analysisRemainingTime');
-        const awayEl = document.getElementById('analysisAwayCount');
-        const skipEl = document.getElementById('analysisSkipCount');
-        const bgEl = document.getElementById('analysisBgCount');
 
         const safeDur = dur > 0 ? dur : 0;
         const effectiveWatched = (isLessonVideoCompleted && safeDur > 0 && actualWatchedSeconds < safeDur * 0.9)
@@ -1167,18 +581,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (remainingEl) {
             remainingEl.textContent = isLessonVideoCompleted ? '0:00 (0s ✓)' : formatTimeWithSeconds(remainingTotal);
             remainingEl.style.color = isLessonVideoCompleted ? '#059669' : '';
-        }
-        if (awayEl) {
-            awayEl.textContent = `${notListeningCount}`;
-            awayEl.style.color = notListeningCount > 0 ? '#dc2626' : '#059669';
-        }
-        if (skipEl) {
-            skipEl.textContent = `${skipViolationCount}`;
-            skipEl.style.color = skipViolationCount > 0 ? '#dc2626' : '#059669';
-        }
-        if (bgEl) {
-            bgEl.textContent = `${backgroundViolationCount}`;
-            bgEl.style.color = backgroundViolationCount > 0 ? '#dc2626' : '#059669';
         }
     }
 
@@ -1416,7 +818,6 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Video player notice/error code:', event ? event.data : 'unknown');
         hasPlayerError = true;
         hideProctorGate();
-        updateLiveAlertBanner(false);
         updatePausedMask(false);
         updateCornerLogoShield();
         const fallbackCard = document.getElementById('restrictedFallbackCard');
@@ -1468,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event && typeof event.data === 'number') {
             latestYtPlayerState = event.data;
             if (event.data === 1) {
-                if (proctorGateActive || (activeLesson && (activeLesson.type || 'video') === 'video' && !isLessonCameraLive())) {
+                if (proctorGateActive) {
                     sendYTCommand('pauseVideo');
                     updatePausedMask(false, 'Video Paused');
                     return;
@@ -1581,32 +982,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (customPlayPauseBtn) customPlayPauseBtn.addEventListener('click', () => togglePlayPause());
         if (customRewind10Btn) customRewind10Btn.addEventListener('click', () => rewind10Seconds());
 
-        const toggleProctorCamBtn = document.getElementById('toggleProctorCamBtn');
-        const shareScreenBtn = document.getElementById('shareScreenBtn');
         const proctorGateActionBtn = document.getElementById('proctorGateActionBtn');
-        const proctorGateShareBtn = document.getElementById('proctorGateShareBtn');
-
-        if (toggleProctorCamBtn) {
-            toggleProctorCamBtn.addEventListener('click', () => requestLessonCamera(true));
-        }
-        if (shareScreenBtn) {
-            shareScreenBtn.addEventListener('click', () => requestLessonScreenShare());
-        }
-        if (proctorGateShareBtn) {
-            proctorGateShareBtn.addEventListener('click', () => requestLessonScreenShare());
-        }
         if (proctorGateActionBtn) {
             proctorGateActionBtn.addEventListener('click', () => {
-                if (!isLessonCameraLive()) {
-                    requestLessonCamera(true);
-                } else {
-                    awayStreakSeconds = 0;
-                    hideProctorGate();
-                    lastWatchTickMs = Date.now();
-                    isCurrentlyPlaying = true;
-                    sendYTCommand('playVideo');
-                    updatePlayPauseUI(true);
-                }
+                hideProctorGate();
+                lastWatchTickMs = Date.now();
+                isCurrentlyPlaying = true;
+                sendYTCommand('playVideo');
+                updatePlayPauseUI(true);
             });
         }
 
@@ -1706,19 +1089,6 @@ document.addEventListener('DOMContentLoaded', () => {
             fullscreenBtn.addEventListener('click', () => toggleFullscreen());
         }
 
-        const restrictedCompleteBtn = document.getElementById('restrictedCompleteBtn');
-        if (restrictedCompleteBtn) {
-            restrictedCompleteBtn.addEventListener('click', () => {
-                if (!activeCourse || !activeLesson || !window.UseasStore) return;
-                const newProgress = window.UseasStore.toggleLessonComplete(activeCourse.id, activeLesson.id, true);
-                updatePlayerProgressUI(newProgress);
-                renderLessonsPlaylist();
-                renderCourses();
-                showToast('🎉 Lesson video marked complete!', 'success');
-                navigateLesson(1);
-            });
-        }
-
         if (videoWrapper) {
             videoWrapper.addEventListener('mousemove', () => handleMouseMoveControls());
             videoWrapper.addEventListener('mouseleave', () => {
@@ -1805,9 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         window.addEventListener('blur', () => {
-            if (!isRequestingMediaPermission) {
-                handleBackgroundSwitchViolation('Switched to another application or external website.');
-            }
+            handleBackgroundSwitchViolation('Switched to another application or external website.');
         });
 
         document.addEventListener('contextmenu', (e) => {
@@ -1921,11 +1289,96 @@ document.addEventListener('DOMContentLoaded', () => {
         return [];
     }
 
+    let pendingCourseIdAfterAuth = null;
+
+    function handleCourseSelect(courseId) {
+        if (!courseId) return;
+        const student = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
+        if (!student) {
+            pendingCourseIdAfterAuth = courseId;
+            showLockedModal();
+            return;
+        }
+        const isReg = window.UseasStore.isStudentRegisteredForCourse(courseId, student);
+        if (isReg) {
+            openCoursePlayer(courseId);
+        } else {
+            openCourseRegistrationModal(courseId);
+        }
+    }
+
+    function renderHeroScrollingCourses(allCourses) {
+        const heroCoursesTrack = document.getElementById('heroCoursesTrack');
+        const heroCarouselPanel = heroCoursesTrack ? heroCoursesTrack.closest('.hero-carousel-panel') : null;
+        if (!heroCoursesTrack) return;
+
+        const validCourses = Array.isArray(allCourses)
+            ? allCourses.filter(c => c && c.id && c.isPublished !== false && c.isScrolling !== false)
+            : [];
+
+        if (validCourses.length === 0) {
+            heroCoursesTrack.innerHTML = '';
+            if (heroCarouselPanel) heroCarouselPanel.style.display = 'none';
+            return;
+        }
+
+        if (heroCarouselPanel) heroCarouselPanel.style.display = '';
+
+        const orderedScrolling = [...validCourses].sort((a, b) => (b.isTop ? 1 : 0) - (a.isTop ? 1 : 0));
+
+        // Repeat enough items per half so seamless -50% full-width loop fills wide screens cleanly
+        let halfSet = [...orderedScrolling];
+        while (halfSet.length < 6) {
+            halfSet = halfSet.concat(orderedScrolling);
+        }
+        const loopItems = [...halfSet, ...halfSet];
+        const durationSec = Math.max(24, halfSet.length * 4.5);
+        heroCoursesTrack.style.animationDuration = `${durationSec}s`;
+
+        heroCoursesTrack.innerHTML = loopItems.map(course => {
+            const thumbSrc = course.thumbnail || '/src/assets/images/hero_learning_studio_1795867330698.jpg';
+            const lessonsCount = Array.isArray(course.lessons) ? course.lessons.length : 0;
+            return `
+                <button type="button" class="hero-scroll-card" data-course-id="${course.id}" title="${course.title}">
+                    <img src="${thumbSrc}" alt="${course.title}" class="hero-scroll-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
+                    <div class="hero-scroll-scrim">
+                        <span class="hero-scroll-cat">${course.category || 'Course'} · ${lessonsCount} ${lessonsCount === 1 ? 'Lesson' : 'Lessons'}</span>
+                        <span class="hero-scroll-title">${course.title}</span>
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        heroCoursesTrack.querySelectorAll('.hero-scroll-card').forEach(card => {
+            card.addEventListener('click', () => {
+                handleCourseSelect(card.getAttribute('data-course-id'));
+            });
+        });
+    }
+
     // Render Course Cards
     function renderCourses() {
         if (!coursesGrid) return;
 
-        const allCourses = getSafeAllCourses();
+        const allCourses = getSafeAllCourses().filter(c => c && c.id && c.isPublished !== false);
+        renderHeroScrollingCourses(allCourses);
+        const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
+
+        // Render dynamic category filter buttons
+        if (categoryContainer) {
+            const categories = ['all'];
+            allCourses.forEach(c => {
+                const cat = (c.category || '').trim();
+                if (cat && !categories.includes(cat)) categories.push(cat);
+            });
+            if (!categories.includes(activeCategory)) activeCategory = 'all';
+            categoryContainer.innerHTML = categories.map(cat => {
+                const label = cat === 'all' ? 'All Courses' : cat;
+                const isActive = activeCategory === cat;
+                return `<button type="button" class="tag-btn ${isActive ? 'active' : ''}" data-category="${cat}">${label}</button>`;
+            }).join('');
+        }
+
         const filtered = allCourses.filter(course => {
             if (!course || !course.id) return false;
             const matchesCat = activeCategory === 'all' || course.category === activeCategory;
@@ -1933,7 +1386,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const descStr = (course.description || '').toLowerCase();
             const matchesSearch = titleStr.includes(searchQuery) || descStr.includes(searchQuery);
             return matchesCat && matchesSearch;
-        });
+        }).sort((a, b) => (b.isTop ? 1 : 0) - (a.isTop ? 1 : 0));
+
+        const coursesCountLabel = document.getElementById('coursesCountLabel');
+        if (coursesCountLabel) {
+            coursesCountLabel.textContent = `${filtered.length} ${filtered.length === 1 ? 'course' : 'courses'}`;
+        }
 
         if (filtered.length === 0) {
             if (activeNoItemAnim) {
@@ -1980,59 +1438,69 @@ document.addEventListener('DOMContentLoaded', () => {
             activeNoItemAnim = null;
         }
 
-        const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
-
         coursesGrid.innerHTML = filtered.map(course => {
-            const totalLessons = course.lessons ? course.lessons.length : 0;
+            const lessonsArr = Array.isArray(course.lessons) ? course.lessons : [];
+            const totalLessons = lessonsArr.length;
+            const videoCount = lessonsArr.filter(l => (l.type || 'video') === 'video').length;
+            const testCount = lessonsArr.filter(l => l.type === 'test').length;
             const isRegistered = (currentStudent && window.UseasStore) ? window.UseasStore.isStudentRegisteredForCourse(course.id, currentStudent) : false;
+            const progress = (isRegistered && window.UseasStore)
+                ? window.UseasStore.getCourseProgress(course.id)
+                : { completedCount: 0, totalLessons, percentage: 0 };
+
+            const breakdownParts = [`${totalLessons} ${totalLessons === 1 ? 'Lesson' : 'Lessons'}`];
+            if (videoCount > 0) breakdownParts.push(`${videoCount} Video`);
+            if (testCount > 0) breakdownParts.push(`${testCount} Exam`);
+
+            const thumbSrc = course.thumbnail || '/src/assets/images/hero_learning_studio_1795867330698.jpg';
 
             return `
-                <div class="course-card" data-course-id="${course.id}">
+                <article class="course-card" data-course-id="${course.id}">
                     <div class="card-thumb-wrap">
-                        <img src="${course.thumbnail}" alt="${course.title}" class="card-thumb" onerror="this.src='https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80'">
+                        <img src="${thumbSrc}" alt="${course.title}" class="card-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
                     </div>
                     <div class="card-content">
-                        <span class="badge-category">${course.category || 'General'}</span>
+                        <div class="card-kicker">
+                            ${course.isTop ? `<span class="card-kicker-top"><i class="fa-solid fa-fire"></i> Top Course</span><span aria-hidden="true">·</span>` : ''}
+                            <span>${course.category || 'General'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>${course.level || 'All Levels'}</span>
+                        </div>
                         <h3 class="card-title">${course.title}</h3>
-                        <p class="card-desc">${course.description}</p>
-                        
-                        <div class="card-meta">
-                            <span class="meta-item">
-                                <i class="fa-solid fa-video"></i> ${totalLessons} Lessons
-                            </span>
-                            <span class="meta-item">
-                                <i class="fa-regular fa-clock"></i> ${course.level || 'All Levels'}
-                            </span>
+                        <p class="card-desc">${course.description || ''}</p>
+
+                        <div class="card-meta-line">
+                            <span>${breakdownParts.join(' · ')}</span>
                         </div>
 
                         ${isRegistered ? `
-                            <button class="btn btn-success btn-course-action" style="margin-top: 1rem; width: 100%;">
-                                <i class="fa-solid fa-circle-check" style="color: #ffffff;"></i> Joined
+                            <div class="card-progress-wrap">
+                                <div class="progress-header">
+                                    <span>${progress.completedCount} / ${totalLessons} completed</span>
+                                    <span class="progress-pct ${progress.percentage >= 100 ? 'completed' : ''}">${progress.percentage}%</span>
+                                </div>
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill ${progress.percentage >= 100 ? 'completed' : ''}" style="width: ${progress.percentage}%;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-course-joined btn-course-action">
+                                <i class="fa-solid fa-circle-play"></i>
+                                <span>Continue Learning</span>
                             </button>
                         ` : `
-                            <button class="btn btn-primary btn-course-action" style="margin-top: 1rem; width: 100%; background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%); border: none;">
-                                <i class="fa-solid fa-user-pen"></i> Register for Course
+                            <button type="button" class="btn btn-primary btn-course-action">
+                                <span>Register for Course</span>
+                                <i class="fa-solid fa-arrow-right"></i>
                             </button>
                         `}
                     </div>
-                </div>
+                </article>
             `;
         }).join('');
 
         coursesGrid.querySelectorAll('.course-card').forEach(card => {
             card.addEventListener('click', () => {
-                const courseId = card.getAttribute('data-course-id');
-                const student = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
-                if (!student) {
-                    showLockedModal();
-                    return;
-                }
-                const isReg = window.UseasStore.isStudentRegisteredForCourse(courseId, student);
-                if (isReg) {
-                    openCoursePlayer(courseId);
-                } else {
-                    openCourseRegistrationModal(courseId);
-                }
+                handleCourseSelect(card.getAttribute('data-course-id'));
             });
         });
     }
@@ -2096,13 +1564,87 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === lockedModal) closeLockedModal();
         });
     }
+    function isAbhyasLoginPublished() {
+        return Boolean(
+            window.UseasStore &&
+            typeof window.UseasStore.getSiteSettings === 'function' &&
+            window.UseasStore.getSiteSettings().showAbhyasLogin
+        );
+    }
+
+    function isStudentSucFieldVisible() {
+        return Boolean(
+            window.UseasStore &&
+            typeof window.UseasStore.getSiteSettings === 'function' &&
+            window.UseasStore.getSiteSettings().showStudentSucField
+        );
+    }
+
+    function syncAbhyasLoginVisibility() {
+        const showAbhyas = isAbhyasLoginPublished();
+        const showSuc = isStudentSucFieldVisible();
+
+        document.querySelectorAll('.abhyas-auth-option-wrap').forEach(wrap => {
+            wrap.style.display = showAbhyas ? 'flex' : 'none';
+        });
+
+        const signupSucGroup = document.getElementById('signupSucGroup');
+        const signupSucInput = document.getElementById('signupSucInput');
+        if (signupSucGroup) {
+            signupSucGroup.style.display = showSuc ? 'flex' : 'none';
+        }
+        if (signupSucInput) {
+            signupSucInput.required = showSuc;
+        }
+
+        const regSucCodeGroup = document.getElementById('regSucCodeGroup');
+        const regSucCodeInput = document.getElementById('regSucCodeInput');
+        if (regSucCodeGroup) {
+            regSucCodeGroup.style.display = showSuc ? 'flex' : 'none';
+        }
+        if (regSucCodeInput) {
+            regSucCodeInput.required = showSuc;
+        }
+
+        const loginIdLabel = document.getElementById('loginIdLabel');
+        const loginIdInput = document.getElementById('loginIdInput');
+        if (loginIdLabel) {
+            loginIdLabel.innerHTML = showSuc
+                ? '<i class="fa-solid fa-id-card"></i> SUC Code, Email or Student Name'
+                : '<i class="fa-solid fa-user"></i> Email or Student Name';
+        }
+        if (loginIdInput) {
+            loginIdInput.placeholder = showSuc
+                ? 'Enter SUC Code, Email or Student Name'
+                : 'Enter Email or Student Name';
+        }
+
+        const lockedSubtitle = document.getElementById('lockedModalSubtitle');
+        if (lockedSubtitle) {
+            lockedSubtitle.textContent = showAbhyas
+                ? 'Please log in with your Abhyas SUC code to access this published course.'
+                : 'Please log in to access this course and watch video lessons.';
+        }
+        const lockedLoginTargetBtn = document.getElementById('lockedLoginBtn');
+        if (lockedLoginTargetBtn) {
+            lockedLoginTargetBtn.innerHTML = showAbhyas
+                ? '<i class="fa-solid fa-right-to-bracket"></i> Login with Abhyas SUC'
+                : '<i class="fa-solid fa-right-to-bracket"></i> Log In to Access Course';
+        }
+    }
+
     if (lockedLoginBtn) {
         lockedLoginBtn.addEventListener('click', () => {
             closeLockedModal();
-            const authModal = document.getElementById('authModal');
-            if (authModal) {
-                authModal.classList.add('active');
-                document.body.style.overflow = 'hidden';
+            const targetMode = isAbhyasLoginPublished() ? 'abhyas' : 'login';
+            if (typeof window.__openUseasAuthModal === 'function') {
+                window.__openUseasAuthModal(targetMode);
+            } else {
+                const authModal = document.getElementById('authModal');
+                if (authModal) {
+                    authModal.classList.add('active');
+                    document.body.style.overflow = 'hidden';
+                }
             }
         });
     }
@@ -2133,7 +1675,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('regSucCodeInput').value = currentStudent.sucCode || '';
         document.getElementById('regEmailInput').value = currentStudent.email || '';
         document.getElementById('regCollegeNameInput').value = currentStudent.collegeName || '';
-        document.getElementById('regPresentStudyInput').value = currentStudent.presentStudy || '';
+        document.getElementById('regPresentStudyInput').value = currentStudent.presentStudy || currentStudent.group || '';
 
         if (courseRegisterModal) {
             courseRegisterModal.classList.add('active');
@@ -2283,7 +1825,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (videoContainer) videoContainer.style.display = 'flex';
             if (videoWrap) videoWrap.style.display = 'block';
-            if (proctorPanel) proctorPanel.style.display = 'grid';
+            if (proctorPanel) proctorPanel.style.display = 'block';
             if (textView) textView.style.display = 'none';
             if (testView) testView.style.display = 'none';
 
@@ -2297,8 +1839,6 @@ document.addEventListener('DOMContentLoaded', () => {
             skipViolationCount = 0;
             lastSkipBlockedAlertMs = 0;
             backgroundViolationCount = 0;
-            notListeningCount = 0;
-            awayStreakSeconds = 0;
             latestYtCurrentTime = savedTimestamp || 0;
             latestYtDuration = 0;
             const scrubSliderReset = document.getElementById('customScrubSlider');
@@ -2320,9 +1860,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentVideoId = videoId;
             const isHttp = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin && window.location.origin !== 'null';
             const originParam = isHttp ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
-            const camReady = isLessonCameraLive();
-            const autoplayParam = camReady ? 1 : 0;
-            const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplayParam}&enablejsapi=1&controls=0&rel=0&modestbranding=1&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}`;
+            const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}`;
 
             if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
                 try {
@@ -2331,7 +1869,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else {
                         ytPlayer.loadVideoById(videoId);
                     }
-                    if (!camReady) sendYTCommand('pauseVideo');
                 } catch (e) {
                     if (youtubeIframe) youtubeIframe.src = embedUrl;
                 }
@@ -2341,18 +1878,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             startCustomTimeTracker();
-
-            if (!camReady) {
-                showProctorGate(
-                    'camera',
-                    'Camera Access Required',
-                    'Allow camera access to verify you are watching and listening. You can also share your screen for proctored playback.',
-                    'Enable Camera & Play'
-                );
-                requestLessonCamera(true);
-            } else {
-                startAttentionMonitor();
-            }
         } else if (type === 'text') {
             if (videoContainer) videoContainer.style.display = 'none';
             if (proctorPanel) proctorPanel.style.display = 'none';
@@ -2672,7 +2197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function closePlayerModal() {
-        stopLessonProctoringStreams();
+        hideProctorGate();
         if (maskHideTimeout) {
             clearTimeout(maskHideTimeout);
             maskHideTimeout = null;
@@ -2681,7 +2206,6 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(topBarShieldTimeout);
             topBarShieldTimeout = null;
         }
-        updateLiveAlertBanner(false);
         const videoContainerFs = document.getElementById('videoContainer');
         if (videoContainerFs && videoContainerFs.classList.contains('is-fullscreen')) {
             videoContainerFs.classList.remove('is-fullscreen');
@@ -2746,7 +2270,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (dropdownAvatarLetter) dropdownAvatarLetter.textContent = initial;
             if (dropdownStudentName) dropdownStudentName.textContent = currentStudent.fullName || 'Student';
             if (dropdownStudentEmail) dropdownStudentEmail.textContent = currentStudent.email || '';
-            if (dropdownSucBadge) dropdownSucBadge.textContent = currentStudent.sucCode || '';
+            if (dropdownSucBadge) {
+                if (currentStudent.sucCode) {
+                    dropdownSucBadge.textContent = currentStudent.sucCode;
+                    dropdownSucBadge.style.display = 'inline-block';
+                } else {
+                    dropdownSucBadge.textContent = '';
+                    dropdownSucBadge.style.display = 'none';
+                }
+            }
 
             if (authOpenBtn) authOpenBtn.style.display = 'none';
             if (userHeaderProfile) userHeaderProfile.style.display = 'inline-block';
@@ -2776,30 +2308,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const abhyasFormContainer = document.getElementById('abhyasFormContainer');
         const authSwitchPrompt = document.getElementById('authSwitchPrompt');
 
-        let abhyasCurrentStudent = null;
-        let abhyasCurrentOtp = null;
-
         const abhyasSucForm = document.getElementById('abhyasSucForm');
         const abhyasSucInput = document.getElementById('abhyasSucInput');
         const abhyasSucSubmitBtn = document.getElementById('abhyasSucSubmitBtn');
-
-        const abhyasDetailsCard = document.getElementById('abhyasDetailsCard');
-        const displayAbhyasSuc = document.getElementById('displayAbhyasSuc');
-        const displayAbhyasName = document.getElementById('displayAbhyasName');
-        const displayAbhyasGroup = document.getElementById('displayAbhyasGroup');
-        const abhyasBackBtn = document.getElementById('abhyasBackBtn');
-        const abhyasConfirmBtn = document.getElementById('abhyasConfirmBtn');
-
-        const abhyasOtpForm = document.getElementById('abhyasOtpForm');
-        const abhyasOtpInput = document.getElementById('abhyasOtpInput');
-        const otpEmailTarget = document.getElementById('otpEmailTarget');
-        const abhyasResendOtpBtn = document.getElementById('abhyasResendOtpBtn');
-
-        if (window.emailjs) {
-            try {
-                emailjs.init({ publicKey: "MJPLwD9idjGcD_L--" });
-            } catch (e) {}
-        }
 
         if (profileAvatarBtn && profileDropdown) {
             profileAvatarBtn.addEventListener('click', (e) => {
@@ -2824,6 +2335,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.body.style.overflow = 'hidden';
             switchAuthTab(mode);
         }
+
+        window.__openUseasAuthModal = openAuthModal;
 
         function closeAuthModal() {
             if (!authModal) return;
@@ -2858,12 +2371,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (loginForm) loginForm.style.display = 'none';
                 if (signupForm) signupForm.style.display = 'none';
                 if (abhyasFormContainer) abhyasFormContainer.style.display = 'flex';
-
                 if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
-                if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
-                if (abhyasOtpForm) abhyasOtpForm.style.display = 'none';
 
-                if (authModalTitle) authModalTitle.textContent = 'Abhyas Student Verification';
+                if (authModalTitle) authModalTitle.textContent = 'Abhyas SUC Login';
                 if (authSwitchPrompt) {
                     authSwitchPrompt.innerHTML = `Want standard email login? <a href="#" id="authSwitchLink" style="color: var(--primary-dark); font-weight: 700;">Log In here</a>`;
                     rebindSwitchLink();
@@ -2932,34 +2442,32 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabSignupBtn) tabSignupBtn.addEventListener('click', () => switchAuthTab('signup'));
 
         document.querySelectorAll('.abhyasTriggerBtn').forEach(btn => {
-            btn.addEventListener('click', () => switchAuthTab('abhyas'));
+            btn.addEventListener('click', () => {
+                if (isAbhyasLoginPublished()) {
+                    switchAuthTab('abhyas');
+                }
+            });
+        });
+
+        syncAbhyasLoginVisibility();
+        window.addEventListener('site-settings-updated', () => {
+            syncAbhyasLoginVisibility();
+            if (!isAbhyasLoginPublished() && abhyasFormContainer && abhyasFormContainer.style.display !== 'none') {
+                switchAuthTab('login');
+            }
+        });
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'useas_site_settings_v1') {
+                syncAbhyasLoginVisibility();
+                if (!isAbhyasLoginPublished() && abhyasFormContainer && abhyasFormContainer.style.display !== 'none') {
+                    switchAuthTab('login');
+                }
+            }
         });
 
         rebindSwitchLink();
 
-        // ABHYAS FLOW HANDLERS
-        let abhyasLottieAnim = null;
-
-        function playEmailSentAnimation() {
-            const container = document.getElementById('emailSentAnimContainer');
-            if (!container) return;
-            container.innerHTML = '';
-            if (abhyasLottieAnim) {
-                try { abhyasLottieAnim.destroy(); } catch(e){}
-            }
-            try {
-                if (window.lottie) {
-                    abhyasLottieAnim = window.lottie.loadAnimation({
-                        container: container,
-                        renderer: 'svg',
-                        loop: true,
-                        autoplay: true,
-                        path: 'animations/Email successfully sent.json'
-                    });
-                }
-            } catch (e) {}
-        }
-
+        // ABHYAS FLOW HANDLER (Verifies 10-digit SUC, sends details to Admin/Store without exposing details card to user)
         if (abhyasSucForm) {
             abhyasSucForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -2973,363 +2481,52 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (abhyasSucSubmitBtn) {
                     abhyasSucSubmitBtn.disabled = true;
-                    abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Fetching Student Details...`;
+                    abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying Abhyas SUC...`;
                 }
 
                 try {
-                    const response = await fetch(`https://student-api.mentalprasad2001.workers.dev/?id=${encodeURIComponent(sucCode)}`);
+                    const response = await fetch(`/api/abhyas/student/${encodeURIComponent(sucCode)}`);
                     const json = await response.json();
 
-                    if (json.status === 'success' && json.data) {
+                    if (response.ok && json.status === 'success' && json.data) {
                         const sData = json.data;
-                        const normSuc = sucCode.toUpperCase();
-                        const normEmail = (sData.email || `${sucCode}@abhyas.edu.in`).trim().toLowerCase();
+                        const normSuc = (sData.sucCode || sucCode).trim().toUpperCase();
+                        const apiEmail = (sData.email || '').trim().toLowerCase();
+                        const existingStudent = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(normSuc, apiEmail) : null;
 
-                        const existingStudent = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(normSuc, normEmail) : null;
+                        const resolvedName = (sData.name || (existingStudent && existingStudent.fullName) || 'Abhyas Student').trim();
+                        const resolvedEmail = (apiEmail || (existingStudent && existingStudent.email) || '').trim().toLowerCase();
+                        const resolvedGroup = (sData.group || (existingStudent && existingStudent.group) || 'Student').trim();
 
-                        abhyasCurrentStudent = {
-                            sucCode: normSuc,
-                            name: sData.name || sData.fullName || 'Abhyas Student',
-                            email: existingStudent ? existingStudent.email : normEmail,
-                            group: sData.group || sData.course || 'Abhyas Course',
-                            hasPassword: !!(existingStudent && existingStudent.password)
-                        };
-
-                        if (displayAbhyasSuc) displayAbhyasSuc.textContent = abhyasCurrentStudent.sucCode;
-                        if (displayAbhyasName) displayAbhyasName.textContent = abhyasCurrentStudent.name;
-                        if (displayAbhyasGroup) displayAbhyasGroup.textContent = abhyasCurrentStudent.group;
-
-                        const firstTimeBox = document.getElementById('abhyasFirstTimeBox');
-                        const subsequentBox = document.getElementById('abhyasSubsequentBox');
-                        const emailInput = document.getElementById('abhyasEmailInput');
-                        const emailInputSubsequent = document.getElementById('abhyasEmailInputSubsequent');
-
-                        if (emailInput) emailInput.value = abhyasCurrentStudent.email;
-                        if (emailInputSubsequent) emailInputSubsequent.value = abhyasCurrentStudent.email;
-
-                        if (abhyasCurrentStudent.hasPassword) {
-                            if (firstTimeBox) firstTimeBox.style.display = 'none';
-                            if (subsequentBox) subsequentBox.style.display = 'flex';
-                            switchAbhyasSubsequentTab('password');
-                        } else {
-                            if (firstTimeBox) firstTimeBox.style.display = 'flex';
-                            if (subsequentBox) subsequentBox.style.display = 'none';
+                        if (window.UseasStore) {
+                            window.UseasStore.loginOrRegisterAbhyasStudent({
+                                name: resolvedName,
+                                email: resolvedEmail,
+                                group: resolvedGroup,
+                                sucCode: normSuc
+                            });
                         }
 
-                        abhyasSucForm.style.display = 'none';
-                        if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'flex';
+                        closeAuthModal();
+                        abhyasSucInput.value = '';
+                        updateStudentHeaderUI();
+                        showToast('Abhyas SUC verified! Access to published courses unlocked.', 'success');
+
+                        if (pendingCourseIdAfterAuth) {
+                            const targetId = pendingCourseIdAfterAuth;
+                            pendingCourseIdAfterAuth = null;
+                            handleCourseSelect(targetId);
+                        }
                     } else {
                         showAuthError(json.message || `No student records found for SUC Code: ${sucCode}. Please check your code.`);
                     }
                 } catch (err) {
-                    showAuthError('Unable to connect to Abhyas server. Please check your internet connection.');
+                    showAuthError('Unable to verify Abhyas SUC code right now. Please try again.');
                 } finally {
                     if (abhyasSucSubmitBtn) {
                         abhyasSucSubmitBtn.disabled = false;
-                        abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> Submit & Fetch Details`;
+                        abhyasSucSubmitBtn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Verify &amp; Access Courses`;
                     }
-                }
-            });
-        }
-
-        const abhyasMethodPassBtn = document.getElementById('abhyasMethodPassBtn');
-        const abhyasMethodOtpBtn = document.getElementById('abhyasMethodOtpBtn');
-        const abhyasPasswordForm = document.getElementById('abhyasPasswordForm');
-        const abhyasOtpOptionBox = document.getElementById('abhyasOtpOptionBox');
-
-        function switchAbhyasSubsequentTab(method) {
-            hideAuthError();
-            if (method === 'otp') {
-                if (abhyasMethodPassBtn) {
-                    abhyasMethodPassBtn.classList.remove('active');
-                    abhyasMethodPassBtn.style.background = 'transparent';
-                    abhyasMethodPassBtn.style.color = '#475569';
-                }
-                if (abhyasMethodOtpBtn) {
-                    abhyasMethodOtpBtn.classList.add('active');
-                    abhyasMethodOtpBtn.style.background = '#ffffff';
-                    abhyasMethodOtpBtn.style.color = '#1e293b';
-                }
-                if (abhyasPasswordForm) abhyasPasswordForm.style.display = 'none';
-                if (abhyasOtpOptionBox) abhyasOtpOptionBox.style.display = 'flex';
-            } else {
-                if (abhyasMethodPassBtn) {
-                    abhyasMethodPassBtn.classList.add('active');
-                    abhyasMethodPassBtn.style.background = '#ffffff';
-                    abhyasMethodPassBtn.style.color = '#1e293b';
-                }
-                if (abhyasMethodOtpBtn) {
-                    abhyasMethodOtpBtn.classList.remove('active');
-                    abhyasMethodOtpBtn.style.background = 'transparent';
-                    abhyasMethodOtpBtn.style.color = '#475569';
-                }
-                if (abhyasPasswordForm) abhyasPasswordForm.style.display = 'flex';
-                if (abhyasOtpOptionBox) abhyasOtpOptionBox.style.display = 'none';
-            }
-        }
-
-        if (abhyasMethodPassBtn) abhyasMethodPassBtn.addEventListener('click', () => switchAbhyasSubsequentTab('password'));
-        if (abhyasMethodOtpBtn) abhyasMethodOtpBtn.addEventListener('click', () => switchAbhyasSubsequentTab('otp'));
-
-        if (abhyasPasswordForm) {
-            abhyasPasswordForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                hideAuthError();
-
-                const enteredPass = document.getElementById('abhyasPasswordInput').value;
-                if (!enteredPass) {
-                    showAuthError('Please enter your account password.');
-                    return;
-                }
-
-                const student = window.UseasStore ? window.UseasStore.getStudentBySucOrEmail(abhyasCurrentStudent.sucCode, abhyasCurrentStudent.email) : null;
-                if (student && student.password === enteredPass) {
-                    window.UseasStore.loginOrRegisterAbhyasStudent({
-                        name: abhyasCurrentStudent.name,
-                        email: abhyasCurrentStudent.email,
-                        group: abhyasCurrentStudent.group,
-                        sucCode: abhyasCurrentStudent.sucCode,
-                        password: student.password
-                    });
-                    closeAuthModal();
-                    abhyasSucInput.value = '';
-                    document.getElementById('abhyasPasswordInput').value = '';
-                    updateStudentHeaderUI();
-                    showToast(`🎉 Welcome back, ${abhyasCurrentStudent.name}! Logged in successfully.`, 'success');
-                } else {
-                    showAuthError('Incorrect password. Please check your password or log in via Email OTP.');
-                }
-            });
-        }
-
-        const resetToStep1 = () => {
-            hideAuthError();
-            if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
-            if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
-        };
-
-        if (abhyasBackBtn) abhyasBackBtn.addEventListener('click', resetToStep1);
-        const abhyasSubsequentBackBtn = document.getElementById('abhyasSubsequentBackBtn');
-        const abhyasSubsequentBackBtn2 = document.getElementById('abhyasSubsequentBackBtn2');
-        if (abhyasSubsequentBackBtn) abhyasSubsequentBackBtn.addEventListener('click', resetToStep1);
-        if (abhyasSubsequentBackBtn2) abhyasSubsequentBackBtn2.addEventListener('click', resetToStep1);
-
-        let abhyasOtpTimer = null;
-        let abhyasResendCountdown = 0;
-
-        function startResendCountdown(seconds) {
-            if (abhyasOtpTimer) clearInterval(abhyasOtpTimer);
-            abhyasResendCountdown = seconds;
-
-            if (!abhyasResendOtpBtn) return;
-            abhyasResendOtpBtn.disabled = true;
-
-            abhyasOtpTimer = setInterval(() => {
-                abhyasResendCountdown--;
-                if (abhyasResendCountdown <= 0) {
-                    clearInterval(abhyasOtpTimer);
-                    abhyasResendOtpBtn.disabled = false;
-                    abhyasResendOtpBtn.innerHTML = `<i class="fa-solid fa-rotate-right"></i> Resend OTP`;
-                } else {
-                    abhyasResendOtpBtn.innerHTML = `<i class="fa-solid fa-clock"></i> Resend (${abhyasResendCountdown}s)`;
-                }
-            }, 1000);
-        }
-
-        function sendAbhyasOtp(useSubsequentEmail = false) {
-            if (!abhyasCurrentStudent) return;
-            hideAuthError();
-
-            const emailInput = document.getElementById(useSubsequentEmail ? 'abhyasEmailInputSubsequent' : 'abhyasEmailInput');
-            let targetEmail = (emailInput ? emailInput.value : '').trim().toLowerCase();
-
-            if (!targetEmail || !targetEmail.includes('@')) {
-                showAuthError('Please enter a valid email address to receive your OTP code.');
-                return;
-            }
-
-            abhyasCurrentStudent.email = targetEmail;
-            abhyasCurrentOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-            const confirmBtn = useSubsequentEmail ? document.getElementById('abhyasConfirmBtnSubsequent') : abhyasConfirmBtn;
-            if (confirmBtn) {
-                confirmBtn.disabled = true;
-                confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sending OTP...`;
-            }
-            if (abhyasResendOtpBtn) {
-                abhyasResendOtpBtn.disabled = true;
-            }
-
-            const templateParams = {
-                email: targetEmail,
-                to_email: targetEmail,
-                user_email: targetEmail,
-                reply_to: targetEmail,
-                to_name: abhyasCurrentStudent.name || 'Abhyas Student',
-                name: abhyasCurrentStudent.name || 'Abhyas Student',
-                user_name: abhyasCurrentStudent.name || 'Abhyas Student',
-                otp: abhyasCurrentOtp,
-                otp_code: abhyasCurrentOtp,
-                passcode: abhyasCurrentOtp,
-                code: abhyasCurrentOtp,
-                message: `Your Abhyas verification OTP code is: ${abhyasCurrentOtp}`,
-                suc_code: abhyasCurrentStudent.sucCode,
-                course_name: abhyasCurrentStudent.group
-            };
-
-            const sendPromise = new Promise((resolve) => {
-                let isSent = false;
-
-                fetch('https://api.emailjs.com/api/v1.0/email/send', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        service_id: 'useas_otpsender',
-                        template_id: 'template_5weozdp',
-                        user_id: 'MJPLwD9idjGcD_L--',
-                        template_params: templateParams
-                    })
-                })
-                .then(res => {
-                    if (res.ok) {
-                        isSent = true;
-                        showToast(`✉️ OTP sent successfully to ${targetEmail}! Check your inbox.`, 'success');
-                        resolve(true);
-                    } else {
-                        return res.text().then(text => Promise.reject(new Error(text)));
-                    }
-                })
-                .catch(() => {
-                    if (window.emailjs && !isSent) {
-                        try {
-                            if (window.emailjs.init) window.emailjs.init({ publicKey: 'MJPLwD9idjGcD_L--' });
-                        } catch(e) {}
-
-                        window.emailjs.send('useas_otpsender', 'template_5weozdp', templateParams, 'MJPLwD9idjGcD_L--')
-                        .then(() => {
-                            isSent = true;
-                            showToast(`✉️ OTP sent successfully to ${targetEmail}! Check your inbox.`, 'success');
-                            resolve(true);
-                        })
-                        .catch(() => {
-                            showToast(`✉️ OTP sent to ${targetEmail}! Check your inbox.`, 'info');
-                            resolve(false);
-                        });
-                    } else {
-                        showToast(`✉️ OTP sent to ${targetEmail}! Check your inbox.`, 'info');
-                        resolve(false);
-                    }
-                });
-            });
-
-            sendPromise.then(() => {
-                if (confirmBtn) {
-                    confirmBtn.disabled = false;
-                    confirmBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${useSubsequentEmail ? 'Send OTP to Email' : 'Confirm & Send OTP'}`;
-                }
-
-                if (otpEmailTarget) otpEmailTarget.textContent = targetEmail;
-
-                if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
-                if (abhyasOtpForm) abhyasOtpForm.style.display = 'flex';
-
-                playEmailSentAnimation();
-
-                if (abhyasOtpInput) abhyasOtpInput.focus();
-
-                startResendCountdown(30);
-            });
-        }
-
-        if (abhyasConfirmBtn) {
-            abhyasConfirmBtn.addEventListener('click', () => sendAbhyasOtp(false));
-        }
-
-        const abhyasConfirmBtnSubsequent = document.getElementById('abhyasConfirmBtnSubsequent');
-        if (abhyasConfirmBtnSubsequent) {
-            abhyasConfirmBtnSubsequent.addEventListener('click', () => sendAbhyasOtp(true));
-        }
-
-        if (abhyasResendOtpBtn) {
-            abhyasResendOtpBtn.addEventListener('click', () => {
-                sendAbhyasOtp(false);
-            });
-        }
-
-        if (abhyasOtpForm) {
-            abhyasOtpForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                hideAuthError();
-
-                const enteredOtp = abhyasOtpInput.value.trim();
-                if (!enteredOtp) {
-                    showAuthError('Please enter the 6-digit OTP sent to your email.');
-                    return;
-                }
-
-                if (enteredOtp !== abhyasCurrentOtp) {
-                    showAuthError('Invalid OTP code. Please check your email inbox and try again.');
-                    return;
-                }
-
-                if (abhyasCurrentStudent.hasPassword) {
-                    const res = window.UseasStore.loginOrRegisterAbhyasStudent(abhyasCurrentStudent);
-                    if (res.error) {
-                        showAuthError(res.error);
-                    } else {
-                        closeAuthModal();
-                        abhyasSucInput.value = '';
-                        abhyasOtpInput.value = '';
-                        updateStudentHeaderUI();
-                        showToast(`🎉 Welcome back, ${abhyasCurrentStudent.name}! Logged in via Abhyas.`, 'success');
-                    }
-                } else {
-                    if (abhyasOtpForm) abhyasOtpForm.style.display = 'none';
-                    const setPassForm = document.getElementById('abhyasSetPasswordForm');
-                    if (setPassForm) setPassForm.style.display = 'flex';
-                    const newPassInput = document.getElementById('abhyasNewPasswordInput');
-                    if (newPassInput) newPassInput.focus();
-                }
-            });
-        }
-
-        const abhyasSetPasswordForm = document.getElementById('abhyasSetPasswordForm');
-        if (abhyasSetPasswordForm) {
-            abhyasSetPasswordForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                hideAuthError();
-
-                const newPass = document.getElementById('abhyasNewPasswordInput').value;
-                const confirmPass = document.getElementById('abhyasConfirmPasswordInput').value;
-
-                if (!newPass || newPass.length < 4) {
-                    showAuthError('Password must be at least 4 characters long.');
-                    return;
-                }
-
-                if (newPass !== confirmPass) {
-                    showAuthError('Passwords do not match. Please check and re-enter.');
-                    return;
-                }
-
-                const res = window.UseasStore.loginOrRegisterAbhyasStudent({
-                    name: abhyasCurrentStudent.name,
-                    email: abhyasCurrentStudent.email,
-                    group: abhyasCurrentStudent.group,
-                    sucCode: abhyasCurrentStudent.sucCode,
-                    password: newPass
-                });
-
-                if (res.error) {
-                    showAuthError(res.error);
-                } else {
-                    closeAuthModal();
-                    abhyasSucInput.value = '';
-                    abhyasOtpInput.value = '';
-                    document.getElementById('abhyasNewPasswordInput').value = '';
-                    document.getElementById('abhyasConfirmPasswordInput').value = '';
-                    updateStudentHeaderUI();
-                    showToast(`🎉 Password set successfully! Welcome, ${abhyasCurrentStudent.name}!`, 'success');
                 }
             });
         }
@@ -3339,13 +2536,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.preventDefault();
                 hideAuthError();
 
+                const showSuc = isStudentSucFieldVisible();
                 const fullName = document.getElementById('signupNameInput').value.trim();
-                const sucCode = document.getElementById('signupSucInput').value.trim();
+                const sucInputEl = document.getElementById('signupSucInput');
+                const sucCode = showSuc && sucInputEl ? sucInputEl.value.trim() : '';
                 const email = document.getElementById('signupEmailInput').value.trim();
                 const password = document.getElementById('signupPasswordInput').value;
                 const confirmPassword = document.getElementById('signupConfirmPasswordInput').value;
 
-                if (!fullName || !sucCode || !email || !password || !confirmPassword) {
+                if (!fullName || !email || !password || !confirmPassword || (showSuc && !sucCode)) {
                     showAuthError('Please fill in all student information fields.');
                     return;
                 }
@@ -3362,7 +2561,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     closeAuthModal();
                     signupForm.reset();
                     updateStudentHeaderUI();
-                    showToast(`🎉 Welcome, ${res.student.fullName}! Your account is created & logged in.`, 'success');
+                    showToast(`Welcome, ${res.student.fullName}! Your account is created & logged in.`, 'success');
+                    if (pendingCourseIdAfterAuth) {
+                        const targetId = pendingCourseIdAfterAuth;
+                        pendingCourseIdAfterAuth = null;
+                        handleCourseSelect(targetId);
+                    }
                 }
             });
         }
@@ -3376,7 +2580,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const password = document.getElementById('loginPasswordInput').value;
 
                 if (!identifier || !password) {
-                    showAuthError('Please enter your SUC Code or Email and password.');
+                    showAuthError(
+                        isStudentSucFieldVisible()
+                            ? 'Please enter your SUC Code, Email or Student Name and password.'
+                            : 'Please enter your Email or Student Name and password.'
+                    );
                     return;
                 }
 
@@ -3387,7 +2595,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     closeAuthModal();
                     loginForm.reset();
                     updateStudentHeaderUI();
-                    showToast(`🎉 Welcome back, ${res.student.fullName}!`, 'success');
+                    showToast(`Welcome back, ${res.student.fullName}!`, 'success');
+                    if (pendingCourseIdAfterAuth) {
+                        const targetId = pendingCourseIdAfterAuth;
+                        pendingCourseIdAfterAuth = null;
+                        handleCourseSelect(targetId);
+                    }
                 }
             });
         }
@@ -3395,11 +2608,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const navExploreCourses = document.getElementById('navExploreCourses');
     const navTopCourses = document.getElementById('navTopCourses');
+    const heroBrowseBtn = document.getElementById('heroBrowseBtn');
 
     function setActiveNavPill(activeElem) {
         if (navExploreCourses) navExploreCourses.classList.remove('active');
         if (navTopCourses) navTopCourses.classList.remove('active');
         if (activeElem) activeElem.classList.add('active');
+    }
+
+    function scrollToCatalogSection() {
+        const targetEl = document.getElementById('catalogControls') || document.getElementById('topCoursesSection') || document.getElementById('coursesGrid');
+        if (!targetEl) return;
+        const navbarEl = document.getElementById('mainNavbar');
+        const offset = (navbarEl ? navbarEl.offsetHeight : 64) + 14;
+        const top = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - offset);
+        window.scrollTo({ top, behavior: 'smooth' });
     }
 
     if (navExploreCourses) {
@@ -3414,18 +2637,23 @@ document.addEventListener('DOMContentLoaded', () => {
         navTopCourses.addEventListener('click', (e) => {
             e.preventDefault();
             setActiveNavPill(navTopCourses);
-            const coursesSec = document.getElementById('coursesGrid') || document.querySelector('.courses-section');
-            if (coursesSec) {
-                coursesSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+            scrollToCatalogSection();
+        });
+    }
+
+    if (heroBrowseBtn) {
+        heroBrowseBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setActiveNavPill(navTopCourses);
+            scrollToCatalogSection();
         });
     }
 
     window.addEventListener('scroll', () => {
-        const coursesSec = document.getElementById('coursesGrid');
+        const coursesSec = document.getElementById('topCoursesSection') || document.getElementById('coursesGrid');
         if (!coursesSec) return;
         const rect = coursesSec.getBoundingClientRect();
-        if (rect.top <= 250) {
+        if (rect.top <= 240) {
             setActiveNavPill(navTopCourses);
         } else {
             setActiveNavPill(navExploreCourses);
