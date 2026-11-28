@@ -155,6 +155,8 @@ class StoreManager {
         this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
         this.firebaseAttached = false;
         this.deletedCourseIds = new Set();
+        this.deletedStudentKeys = new Set();
+        this.deletedRegistrationIds = new Set();
         this._adminAuthenticated = false;
 
         this.initStore();
@@ -275,11 +277,21 @@ class StoreManager {
 
             window.UseasFirebase.listenStudents((cloudStudents) => {
                 if (Array.isArray(cloudStudents) && cloudStudents.length > 0) {
-                    const validStudents = cloudStudents.filter(s => s && typeof s === 'object' && (s.id || s.sucCode));
+                    const validStudents = cloudStudents.filter(s => {
+                        if (!s || typeof s !== 'object' || (!s.id && !s.sucCode && !s.email)) return false;
+                        const sId = s.id ? String(s.id) : '';
+                        const sSuc = s.sucCode ? String(s.sucCode).trim().toUpperCase() : '';
+                        const sEmail = s.email ? String(s.email).trim().toLowerCase() : '';
+                        return !(
+                            (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
+                            (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
+                            (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`))
+                        );
+                    });
                     if (validStudents.length > 0) {
                         const mergedMap = new Map();
-                        this.getStudents().forEach(s => mergedMap.set(s.id || s.sucCode, s));
-                        validStudents.forEach(s => mergedMap.set(s.id || s.sucCode, s));
+                        this.getStudents().forEach(s => mergedMap.set(s.id || s.sucCode || s.email, s));
+                        validStudents.forEach(s => mergedMap.set(s.id || s.sucCode || s.email, s));
                         this.students = Array.from(mergedMap.values());
                         localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
 
@@ -302,7 +314,22 @@ class StoreManager {
 
             window.UseasFirebase.listenRegistrations((cloudRegistrations) => {
                 if (Array.isArray(cloudRegistrations) && cloudRegistrations.length > 0) {
-                    const validRegs = cloudRegistrations.filter(r => r && typeof r === 'object');
+                    const validRegs = cloudRegistrations.filter(r => {
+                        if (!r || typeof r !== 'object') return false;
+                        const rId = r.id ? String(r.id) : '';
+                        const sId = r.studentId ? String(r.studentId) : '';
+                        const sSuc = r.sucCode ? String(r.sucCode).trim().toUpperCase() : '';
+                        const sEmail = r.email ? String(r.email).trim().toLowerCase() : '';
+                        if (rId && this.deletedRegistrationIds.has(rId)) return false;
+                        if (
+                            (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
+                            (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
+                            (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`))
+                        ) {
+                            return false;
+                        }
+                        return true;
+                    });
                     const mergedMap = new Map();
                     this.getCourseRegistrations().forEach(r => mergedMap.set(r.id || `${r.courseId}_${r.sucCode}`, r));
                     validRegs.forEach(r => mergedMap.set(r.id || `${r.courseId}_${r.sucCode}`, r));
@@ -1154,6 +1181,66 @@ class StoreManager {
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
         }
+    }
+
+    deleteStudentAccount({ studentId = '', registrationId = '', sucCode = '', email = '' } = {}) {
+        const normId = String(studentId || '').trim();
+        const normRegId = String(registrationId || '').trim();
+        const normSuc = String(sucCode || '').trim().toUpperCase();
+        const normEmail = String(email || '').trim().toLowerCase();
+
+        if (!normId && !normRegId && !normSuc && !normEmail) return false;
+
+        if (normId) this.deletedStudentKeys.add(`id:${normId}`);
+        if (normSuc && normSuc !== 'N/A') this.deletedStudentKeys.add(`suc:${normSuc}`);
+        if (normEmail && normEmail !== 'n/a') this.deletedStudentKeys.add(`email:${normEmail}`);
+        if (normRegId) this.deletedRegistrationIds.add(normRegId);
+
+        const matchesTarget = (rec) => {
+            if (!rec || typeof rec !== 'object') return false;
+            const recId = rec.id ? String(rec.id).trim() : '';
+            const recStudentId = rec.studentId ? String(rec.studentId).trim() : '';
+            const recSuc = rec.sucCode ? String(rec.sucCode).trim().toUpperCase() : '';
+            const recEmail = rec.email ? String(rec.email).trim().toLowerCase() : '';
+            return (
+                (normId && (recId === normId || recStudentId === normId)) ||
+                (normSuc && normSuc !== 'N/A' && recSuc === normSuc) ||
+                (normEmail && normEmail !== 'n/a' && recEmail === normEmail)
+            );
+        };
+
+        this.students = this.getStudents().filter(s => !matchesTarget(s));
+        this.registrations = this.getCourseRegistrations().filter(r => {
+            if (!r) return false;
+            if (normRegId && r.id === normRegId) return false;
+            return !matchesTarget(r);
+        });
+
+        const current = this.getCurrentStudent();
+        if (current && matchesTarget(current)) {
+            this.currentStudent = null;
+            try {
+                localStorage.removeItem(STORAGE_KEYS.CURRENT_STUDENT);
+            } catch (e) {}
+        }
+
+        try {
+            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
+            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
+        } catch (e) {}
+
+        if (typeof window !== 'undefined' && window.UseasFirebase) {
+            try {
+                window.UseasFirebase.syncStudentsToCloud(this.students);
+                window.UseasFirebase.syncRegistrationsToCloud(this.registrations);
+            } catch (e) {}
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+        }
+        return true;
     }
 
     // ==================== COURSE REGISTRATION METHODS ====================
