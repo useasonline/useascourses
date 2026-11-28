@@ -152,6 +152,7 @@
                     <!-- Video Wrapper -->
                     <div class="video-wrapper" id="videoWrapper">
                         <iframe id="youtubeIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
+                        <video id="nativeCourseVideo" class="native-course-video" playsinline preload="metadata" style="display: none;"></video>
 
                         <!-- Clean Dark Mask hiding video title heading, channel avatar, Share, More Videos & logos on pause/load/buffer -->
                         <div id="videoPausedMask" class="video-paused-mask" style="display: flex;">
@@ -253,6 +254,11 @@
                                 <span id="skipLockedBadge" class="skip-locked-badge" title="Forward skipping is disabled">
                                     <i class="fa-solid fa-lock"></i> Skip Blocked
                                 </span>
+
+                                <button id="ytSkipAdInteractBtn" type="button" class="ctrl-btn-text yt-skip-ad-btn" style="display: none;" title="Allow direct clicks inside the YouTube player so you can click Skip Ad">
+                                    <i class="fa-solid fa-forward-step"></i>
+                                    <span>Skip Ad</span>
+                                </button>
 
                                 <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
                                     <i class="fa-solid fa-pen-to-square"></i>
