@@ -155,6 +155,7 @@ class StoreManager {
         this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
         this.firebaseAttached = false;
         this.deletedCourseIds = new Set();
+        this._adminAuthenticated = false;
 
         this.initStore();
         this.setupFirebaseSync();
@@ -385,10 +386,18 @@ class StoreManager {
     verifyAdminLogin(identifier, password) {
         const profile = this.getAdminProfile();
         const normId = (identifier || '').trim().toLowerCase();
-        const validEmail = (profile.email || '').trim().toLowerCase();
-        const validName = (profile.name || '').trim().toLowerCase();
+        const validEmail = (profile.email || DEFAULT_ADMIN_PROFILE.email).trim().toLowerCase();
+        const validName = (profile.name || DEFAULT_ADMIN_PROFILE.name).trim().toLowerCase();
+        const expectedPassword = (profile.password !== undefined && profile.password !== null && String(profile.password) !== '')
+            ? String(profile.password)
+            : DEFAULT_ADMIN_PROFILE.password;
 
-        if ((normId === validEmail || normId === validName) && password === profile.password) {
+        if (!normId || !password) {
+            return { error: 'Please enter both Admin Email/Name and Password.' };
+        }
+
+        if ((normId === validEmail || normId === validName) && String(password) === expectedPassword) {
+            this._adminAuthenticated = true;
             try {
                 sessionStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, 'true');
             } catch (e) {}
@@ -398,14 +407,18 @@ class StoreManager {
     }
 
     isAdminAuthenticated() {
+        if (this._adminAuthenticated) return true;
         try {
-            return sessionStorage.getItem(STORAGE_KEYS.ADMIN_SESSION) === 'true';
+            const authed = sessionStorage.getItem(STORAGE_KEYS.ADMIN_SESSION) === 'true';
+            if (authed) this._adminAuthenticated = true;
+            return authed;
         } catch (e) {
-            return false;
+            return Boolean(this._adminAuthenticated);
         }
     }
 
     logoutAdmin() {
+        this._adminAuthenticated = false;
         try {
             sessionStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
         } catch (e) {}
@@ -435,19 +448,64 @@ class StoreManager {
         return this.adminProfile;
     }
 
-    // ==================== YOUTUBE PARSER ====================
+    // ==================== VIDEO SOURCE PARSERS ====================
     extractYoutubeId(urlOrId) {
         if (!urlOrId) return '';
-        const trimmed = urlOrId.trim();
+        const trimmed = String(urlOrId).trim();
         if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
             return trimmed;
         }
-        const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([a-zA-Z0-9_-]{11})/);
+        const match = trimmed.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([a-zA-Z0-9_-]{11})/);
         if (match && match[1]) {
             return match[1];
         }
-        const fallback = trimmed.match(/([a-zA-Z0-9_-]{11})/);
-        return fallback ? fallback[1] : trimmed;
+        return '';
+    }
+
+    extractVimeoId(urlOrId) {
+        if (!urlOrId) return '';
+        const trimmed = String(urlOrId).trim();
+        const match = trimmed.match(/(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)([0-9]{6,12})/);
+        return match && match[1] ? match[1] : '';
+    }
+
+    detectVideoSource(urlOrId) {
+        if (!urlOrId) return '';
+        const trimmed = String(urlOrId).trim();
+        if (!trimmed) return '';
+        if (this.extractYoutubeId(trimmed)) return 'youtube';
+        if (this.extractVimeoId(trimmed)) return 'vimeo';
+        if (/^(https?:\/\/|\/|\.\/|blob:|data:video\/)/i.test(trimmed)) {
+            return 'direct';
+        }
+        return '';
+    }
+
+    parseVideoInput(urlOrId) {
+        const trimmed = String(urlOrId || '').trim();
+        const source = this.detectVideoSource(trimmed);
+        if (!source) {
+            return { source: '', videoUrl: '', videoId: '' };
+        }
+        if (source === 'youtube') {
+            return {
+                source: 'youtube',
+                videoUrl: trimmed,
+                videoId: this.extractYoutubeId(trimmed)
+            };
+        }
+        if (source === 'vimeo') {
+            return {
+                source: 'vimeo',
+                videoUrl: trimmed,
+                videoId: this.extractVimeoId(trimmed)
+            };
+        }
+        return {
+            source: 'direct',
+            videoUrl: trimmed,
+            videoId: ''
+        };
     }
 
     // ==================== COURSE METHODS ====================
@@ -573,14 +631,17 @@ class StoreManager {
         if (!course.lessons) course.lessons = [];
 
         const type = lessonData.type || 'video';
-        const videoId = type === 'video' ? this.extractYoutubeId(lessonData.videoUrl || lessonData.videoId) : '';
+        const parsedVideo = type === 'video'
+            ? this.parseVideoInput(lessonData.videoUrl || lessonData.videoId)
+            : { source: '', videoUrl: '', videoId: '' };
 
         const lessonPayload = {
             id: lessonData.id || ('les-' + Date.now()),
             type: type,
             title: lessonData.title || 'Untitled Lesson',
-            videoUrl: lessonData.videoUrl || '',
-            videoId: videoId,
+            videoSource: type === 'video' ? (lessonData.videoSource || parsedVideo.source || 'youtube') : '',
+            videoUrl: type === 'video' ? (lessonData.videoUrl || parsedVideo.videoUrl || '') : '',
+            videoId: type === 'video' ? (parsedVideo.videoId || lessonData.videoId || '') : '',
             duration: lessonData.duration || '10 mins',
             description: lessonData.description || '',
             textContent: lessonData.textContent || '',
