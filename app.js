@@ -157,19 +157,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         ytPassthroughActive = Boolean(enabled) && activeVideoSource === 'youtube' && !hasPlayerError;
         const wrap = document.getElementById('videoWrapper');
-        const btn = document.getElementById('ytSkipAdInteractBtn');
         const mask = document.getElementById('videoPausedMask');
         const cornerShield = document.getElementById('ytCornerLogoShield');
         const bigCenterBtn = document.getElementById('bigCenterPlayBtn');
 
         if (wrap) {
             wrap.classList.toggle('yt-passthrough', ytPassthroughActive);
-        }
-        if (btn) {
-            btn.classList.toggle('active', ytPassthroughActive);
-            btn.innerHTML = ytPassthroughActive
-                ? '<i class="fa-solid fa-lock-open"></i> <span>Click Skip on Video</span>'
-                : '<i class="fa-solid fa-forward-step"></i> <span>Skip Ad</span>';
         }
         if (ytPassthroughActive) {
             if (mask) mask.style.display = 'none';
@@ -890,7 +883,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const scrubSlider = document.getElementById('customScrubSlider');
         const scrubFill = document.getElementById('customScrubFill');
         const scrubWatched = document.getElementById('customScrubWatched');
-        const skipLockedBadge = document.getElementById('skipLockedBadge');
         const playIcon = document.getElementById('customPlayIcon');
 
         if (timeDisplay) {
@@ -911,10 +903,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const watchedPct = isLessonVideoCompleted ? 100 : Math.min(100, (maxWatchedTime / dur) * 100);
                 scrubWatched.style.width = `${watchedPct}%`;
             }
-        }
-
-        if (skipLockedBadge) {
-            skipLockedBadge.style.display = isLessonVideoCompleted ? 'none' : 'inline-flex';
         }
 
         if (playIcon) {
@@ -1238,19 +1226,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const customMuteBtn = document.getElementById('customMuteBtn');
         const customVolumeSlider = document.getElementById('customVolumeSlider');
-        const ytSkipAdInteractBtn = document.getElementById('ytSkipAdInteractBtn');
-
-        if (ytSkipAdInteractBtn) {
-            ytSkipAdInteractBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const nextState = !ytPassthroughActive;
-                setYtPassthrough(nextState, 15000);
-                if (nextState) {
-                    showToast('👆 Click Mode ON for 15s — click "Skip Ad" inside the player.', 'info');
-                }
-            });
-        }
 
         if (nativeCourseVideo) {
             nativeCourseVideo.addEventListener('loadedmetadata', () => {
@@ -1438,33 +1413,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (inlineOpenNotesBtn) {
             inlineOpenNotesBtn.addEventListener('click', focusAndScrollToNotes);
-        }
-
-        const lessonPlaylistSearch = document.getElementById('lessonPlaylistSearch');
-        const jumpActiveLessonBtn = document.getElementById('jumpActiveLessonBtn');
-
-        if (lessonPlaylistSearch) {
-            lessonPlaylistSearch.addEventListener('input', (e) => {
-                playlistSearchQuery = (e.target.value || '').trim().toLowerCase();
-                playlistRenderLimit = PLAYLIST_CHUNK_SIZE;
-                renderLessonsPlaylist();
-            });
-        }
-
-        if (jumpActiveLessonBtn) {
-            jumpActiveLessonBtn.addEventListener('click', () => {
-                if (!activeCourse || !activeLesson) return;
-                if (lessonPlaylistSearch && lessonPlaylistSearch.value) {
-                    lessonPlaylistSearch.value = '';
-                    playlistSearchQuery = '';
-                }
-                const activeIdx = (activeCourse.lessons || []).findIndex(l => l.id === activeLesson.id);
-                if (activeIdx >= 0 && activeIdx + 40 > playlistRenderLimit) {
-                    playlistRenderLimit = activeIdx + 40;
-                }
-                renderLessonsPlaylist();
-                scrollPlaylistToActiveLesson(activeLesson.id, true);
-            });
         }
 
         if (lessonsList) {
@@ -2196,8 +2144,6 @@ document.addEventListener('DOMContentLoaded', () => {
         modalCourseTitle.textContent = course.title;
 
         playlistSearchQuery = '';
-        const playlistSearchEl = document.getElementById('lessonPlaylistSearch');
-        if (playlistSearchEl) playlistSearchEl.value = '';
         playlistRenderLimit = Math.max(PLAYLIST_CHUNK_SIZE, foundIdx + 40);
 
         playerModal.classList.add('active');
@@ -2256,7 +2202,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const fallbackCard = document.getElementById('restrictedFallbackCard');
             const controlsBar = document.getElementById('customVideoControlsBar');
             const bigCenterBtn = document.getElementById('bigCenterPlayBtn');
-            const ytSkipAdBtn = document.getElementById('ytSkipAdInteractBtn');
             if (fallbackCard) fallbackCard.style.display = 'none';
             if (controlsBar) controlsBar.style.display = 'flex';
             if (bigCenterBtn) bigCenterBtn.style.display = 'flex';
@@ -2298,9 +2243,6 @@ document.addEventListener('DOMContentLoaded', () => {
             activeVideoSource = lesson.videoSource || parsedVideo.source || 'youtube';
             currentVideoId = parsedVideo.videoId || lesson.videoId || '';
 
-            if (ytSkipAdBtn) {
-                ytSkipAdBtn.style.display = activeVideoSource === 'youtube' ? 'inline-flex' : 'none';
-            }
             updatePausedMask(false, activeVideoSource === 'youtube' ? 'Protected Course Video' : 'Ad-Free Course Video');
 
             if (activeVideoSource === 'direct') {
