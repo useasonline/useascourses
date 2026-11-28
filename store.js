@@ -10,7 +10,13 @@ const STORAGE_KEYS = {
     CURRENT_STUDENT: 'useas_current_student_v1',
     REGISTRATIONS: 'useas_registrations_v1',
     ADMIN_PROFILE: 'useas_admin_profile_v1',
-    ADMIN_SESSION: 'useas_admin_session_v1'
+    ADMIN_SESSION: 'useas_admin_session_v1',
+    SITE_SETTINGS: 'useas_site_settings_v1'
+};
+
+const DEFAULT_SITE_SETTINGS = {
+    showAbhyasLogin: false,
+    showStudentSucField: false
 };
 
 const DEFAULT_ADMIN_PROFILE = {
@@ -26,7 +32,10 @@ const DEFAULT_COURSES = [
         title: 'Full-Stack Web Development Bootcamp',
         category: 'Web Development',
         level: 'Beginner',
-        thumbnail: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        isTop: true,
+        isScrolling: true,
+        isPublished: true,
+        thumbnail: '/src/assets/images/course_fullstack_web_1795867329836.jpg',
         description: 'Learn HTML, CSS, JavaScript, React, and Node.js to build modern web applications from scratch.',
         lessons: [
             {
@@ -90,7 +99,10 @@ const DEFAULT_COURSES = [
         title: 'Python Programming Essentials',
         category: 'Programming',
         level: 'All Levels',
-        thumbnail: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=800&q=80',
+        isTop: false,
+        isScrolling: true,
+        isPublished: true,
+        thumbnail: '/src/assets/images/course_python_essentials_1795867330752.jpg',
         description: 'Master Python fundamentals, data structures, object-oriented programming, and automation scripts.',
         lessons: [
             {
@@ -140,6 +152,7 @@ class StoreManager {
         this.registrations = [];
         this.currentStudent = null;
         this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
+        this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
         this.firebaseAttached = false;
         this.deletedCourseIds = new Set();
 
@@ -149,6 +162,14 @@ class StoreManager {
 
     initStore() {
         try {
+            const savedSettings = localStorage.getItem(STORAGE_KEYS.SITE_SETTINGS);
+            if (savedSettings) {
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(savedSettings) };
+            } else {
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
+                localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings));
+            }
+
             const savedAdmin = localStorage.getItem(STORAGE_KEYS.ADMIN_PROFILE);
             if (savedAdmin) {
                 this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...JSON.parse(savedAdmin) };
@@ -160,7 +181,17 @@ class StoreManager {
             const savedCourses = localStorage.getItem(STORAGE_KEYS.COURSES);
             if (savedCourses !== null) {
                 const parsed = JSON.parse(savedCourses);
-                this.courses = Array.isArray(parsed) ? parsed.filter(c => c && typeof c === 'object' && c.id) : [];
+                const defaultThumbMap = new Map(DEFAULT_COURSES.map(dc => [dc.id, dc.thumbnail]));
+                this.courses = Array.isArray(parsed)
+                    ? parsed
+                        .filter(c => c && typeof c === 'object' && c.id)
+                        .map(c => {
+                            if (defaultThumbMap.has(c.id) && typeof c.thumbnail === 'string' && c.thumbnail.includes('images.unsplash.com')) {
+                                return { ...c, thumbnail: defaultThumbMap.get(c.id) };
+                            }
+                            return c;
+                        })
+                    : [];
             } else {
                 this.courses = [...DEFAULT_COURSES];
                 localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
@@ -185,6 +216,7 @@ class StoreManager {
             this.currentStudent = null;
             this.registrations = [];
             this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
+            this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
         }
     }
 
@@ -280,12 +312,63 @@ class StoreManager {
                     window.UseasFirebase.syncRegistrationsToCloud(this.getCourseRegistrations());
                 }
             });
+            if (typeof window.UseasFirebase.listenSiteSettings === 'function') {
+                window.UseasFirebase.listenSiteSettings((cloudSettings) => {
+                    if (cloudSettings && typeof cloudSettings === 'object') {
+                        this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...cloudSettings };
+                        try {
+                            localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings));
+                        } catch (e) {}
+                        window.dispatchEvent(new CustomEvent('site-settings-updated'));
+                    } else {
+                        window.UseasFirebase.saveSiteSettingsToCloud(this.siteSettings);
+                    }
+                });
+            }
         };
 
         if (typeof window !== 'undefined') {
             window.addEventListener('firebase-ready', attachListeners);
             if (window.UseasFirebase) attachListeners();
         }
+    }
+
+    // ==================== SITE SETTINGS METHODS ====================
+    getSiteSettings() {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEYS.SITE_SETTINGS);
+            if (saved) {
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(saved) };
+            }
+        } catch (e) {}
+        return { ...DEFAULT_SITE_SETTINGS, ...(this.siteSettings || {}) };
+    }
+
+    updateSiteSettings(updates) {
+        const current = this.getSiteSettings();
+        this.siteSettings = {
+            ...current,
+            ...(updates && typeof updates === 'object' ? updates : {})
+        };
+        if (updates && updates.showAbhyasLogin !== undefined) {
+            this.siteSettings.showAbhyasLogin = Boolean(updates.showAbhyasLogin);
+        }
+        if (updates && updates.showStudentSucField !== undefined) {
+            this.siteSettings.showStudentSucField = Boolean(updates.showStudentSucField);
+        }
+
+        try {
+            localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings));
+        } catch (e) {}
+
+        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.saveSiteSettingsToCloud === 'function') {
+            window.UseasFirebase.saveSiteSettingsToCloud(this.siteSettings);
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('site-settings-updated'));
+        }
+        return this.siteSettings;
     }
 
     // ==================== ADMIN METHODS ====================
@@ -392,10 +475,22 @@ class StoreManager {
         
         let targetCourse;
         if (existingIndex >= 0) {
+            const existingCourse = currentCourses[existingIndex];
+            const resolvedIsTop = courseData.isTop !== undefined ? Boolean(courseData.isTop) : Boolean(existingCourse.isTop);
+            const resolvedIsScrolling = courseData.isScrolling !== undefined
+                ? Boolean(courseData.isScrolling)
+                : (existingCourse.isScrolling !== undefined ? Boolean(existingCourse.isScrolling) : true);
+            const resolvedIsPublished = courseData.isPublished !== undefined
+                ? Boolean(courseData.isPublished)
+                : (existingCourse.isPublished !== undefined ? Boolean(existingCourse.isPublished) : true);
+
             currentCourses[existingIndex] = {
                 lessons: [],
-                ...currentCourses[existingIndex],
+                ...existingCourse,
                 ...courseData,
+                isTop: resolvedIsTop,
+                isScrolling: resolvedIsScrolling,
+                isPublished: resolvedIsPublished,
                 updatedAt: now
             };
             targetCourse = currentCourses[existingIndex];
@@ -404,6 +499,9 @@ class StoreManager {
                 id: courseData.id || ('course-' + now),
                 lessons: [],
                 ...courseData,
+                isTop: Boolean(courseData.isTop),
+                isScrolling: courseData.isScrolling !== undefined ? Boolean(courseData.isScrolling) : true,
+                isPublished: courseData.isPublished !== undefined ? Boolean(courseData.isPublished) : true,
                 updatedAt: now
             };
             currentCourses.unshift(targetCourse);
@@ -426,6 +524,22 @@ class StoreManager {
             window.dispatchEvent(new CustomEvent('courses-updated'));
         }
         return targetCourse;
+    }
+
+    updateCourseDisplayFlags(courseId, updates) {
+        const existing = this.getCourseById(courseId);
+        if (!existing || !updates || typeof updates !== 'object') return null;
+
+        return this.saveCourse({
+            id: existing.id,
+            isTop: updates.isTop !== undefined ? Boolean(updates.isTop) : Boolean(existing.isTop),
+            isScrolling: updates.isScrolling !== undefined
+                ? Boolean(updates.isScrolling)
+                : (existing.isScrolling !== undefined ? Boolean(existing.isScrolling) : true),
+            isPublished: updates.isPublished !== undefined
+                ? Boolean(updates.isPublished)
+                : (existing.isPublished !== undefined ? Boolean(existing.isPublished) : true)
+        });
     }
 
     deleteCourse(courseId) {
@@ -754,12 +868,14 @@ class StoreManager {
 
     registerStudent({ fullName, sucCode, email, password }) {
         const allStudents = this.getStudents();
-        const normSuc = sucCode.trim().toLowerCase();
-        const normEmail = email.trim().toLowerCase();
+        const normSuc = (sucCode || '').trim().toLowerCase();
+        const normEmail = (email || '').trim().toLowerCase();
 
-        const sucExists = allStudents.some(s => s.sucCode && s.sucCode.toLowerCase() === normSuc);
-        if (sucExists) {
-            return { error: 'This Student SUC Code is already registered. Please log in.' };
+        if (normSuc) {
+            const sucExists = allStudents.some(s => s.sucCode && s.sucCode.toLowerCase() === normSuc);
+            if (sucExists) {
+                return { error: 'This Student SUC Code is already registered. Please log in.' };
+            }
         }
         const emailExists = allStudents.some(s => s.email && s.email.toLowerCase() === normEmail);
         if (emailExists) {
@@ -769,7 +885,7 @@ class StoreManager {
         const newStudent = {
             id: 'std-' + Date.now(),
             fullName: fullName.trim(),
-            sucCode: normSuc.toUpperCase(),
+            sucCode: normSuc ? normSuc.toUpperCase() : '',
             email: normEmail,
             password: password,
             createdAt: Date.now()
@@ -796,15 +912,16 @@ class StoreManager {
 
     loginStudent(identifier, password) {
         const allStudents = this.getStudents();
-        const normId = identifier.trim().toLowerCase();
+        const normId = (identifier || '').trim().toLowerCase();
 
         const found = allStudents.find(s => 
-            (s.sucCode && s.sucCode.toLowerCase() === normId) || 
-            (s.email && s.email.toLowerCase() === normId)
+            (s.email && s.email.trim().toLowerCase() === normId) ||
+            (s.fullName && s.fullName.trim().toLowerCase() === normId) ||
+            (s.sucCode && s.sucCode.trim().toLowerCase() === normId)
         );
 
         if (!found) {
-            return { error: 'No student account found with this SUC Code or Email.' };
+            return { error: 'No student account found with this Email or Student Name.' };
         }
 
         if (found.password !== password) {
@@ -836,10 +953,11 @@ class StoreManager {
         if (!found) {
             found = {
                 id: 'std-abhyas-' + Date.now(),
-                fullName: name,
+                fullName: name || 'Abhyas Student',
                 sucCode: normSuc,
                 email: normEmail,
                 group: group || '',
+                presentStudy: group || '',
                 isAbhyas: true,
                 createdAt: Date.now()
             };
@@ -847,8 +965,11 @@ class StoreManager {
             allStudents.push(found);
         } else {
             found.fullName = name || found.fullName;
+            found.email = normEmail || found.email;
             found.group = group || found.group;
+            found.presentStudy = group || found.presentStudy || found.group || '';
             found.sucCode = normSuc || found.sucCode;
+            found.isAbhyas = true;
             if (password) found.password = password;
         }
 
