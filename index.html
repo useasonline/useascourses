@@ -342,23 +342,10 @@
                             <h2 id="modalLessonTitle" class="lesson-current-title">Lesson Title</h2>
                             <p id="modalLessonDesc" style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Lesson description...</p>
                         </div>
-                    </div>
-
-                    <!-- Watch Time Analysis Panel -->
-                    <div id="videoProctorPanel" class="video-proctor-panel">
-                        <div class="proctor-analysis-grid">
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Total Time</span>
-                                <strong id="analysisTotalTime" class="analysis-val">0:00 (0s)</strong>
-                            </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Listened</span>
-                                <strong id="analysisWatchedTime" class="analysis-val">0:00 · 0s (0%)</strong>
-                            </div>
-                            <div class="analysis-stat">
-                                <span class="analysis-label">Remaining</span>
-                                <strong id="analysisRemainingTime" class="analysis-val">0:00 (0s)</strong>
-                            </div>
+                        <div class="lesson-info-actions">
+                            <button id="inlineOpenNotesBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Jump to Lesson Notes">
+                                <i class="fa-solid fa-pen-to-square"></i> Write Notes
+                            </button>
                         </div>
                     </div>
 
@@ -383,6 +370,24 @@
                             </div>
                         </div>
                         <textarea id="lessonNotesInput" class="lesson-notes-textarea" rows="3" placeholder="Write your study notes here while watching the video..."></textarea>
+                    </div>
+
+                    <!-- Watch Time Analysis Panel -->
+                    <div id="videoProctorPanel" class="video-proctor-panel">
+                        <div class="proctor-analysis-grid">
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Total Time</span>
+                                <strong id="analysisTotalTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Listened</span>
+                                <strong id="analysisWatchedTime" class="analysis-val">0:00 · 0s (0%)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Remaining</span>
+                                <strong id="analysisRemainingTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Course Completion Progress Sub-panel -->
@@ -414,6 +419,12 @@
                 <div class="sidebar-head">
                     <div class="sidebar-title">Course Content</div>
                     <div id="sidebarProgressCount" style="font-size: 0.8rem; color: var(--text-muted);">0 / 0 Lessons Completed</div>
+                    <div class="sidebar-search-row">
+                        <input type="search" id="lessonPlaylistSearch" class="sidebar-search-input" placeholder="Search lessons or step #...">
+                        <button type="button" id="jumpActiveLessonBtn" class="sidebar-jump-btn" title="Scroll to active lesson">
+                            <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                    </div>
                 </div>
                 <ul id="lessonsList" class="lessons-list">
                     <!-- Lessons items rendered dynamically -->
