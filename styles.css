@@ -1113,6 +1113,7 @@ button, input, select, textarea {
     border-radius: 24px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
     box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.25);
 }
@@ -1121,16 +1122,48 @@ button, input, select, textarea {
     display: flex;
     flex-direction: column;
     background: #f8fafc;
+    min-height: 0;
+    height: 100%;
     overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(99, 102, 241, 0.35) rgba(15, 23, 42, 0.05);
+}
+
+.player-main::-webkit-scrollbar,
+.lessons-list::-webkit-scrollbar {
+    width: 7px;
+}
+
+.player-main::-webkit-scrollbar-track,
+.lessons-list::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.04);
+}
+
+.player-main::-webkit-scrollbar-thumb,
+.lessons-list::-webkit-scrollbar-thumb {
+    background: rgba(99, 102, 241, 0.35);
+    border-radius: 999px;
+}
+
+.player-main::-webkit-scrollbar-thumb:hover,
+.lessons-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(99, 102, 241, 0.58);
 }
 
 .player-header {
-    padding: 1.25rem 1.5rem;
+    padding: 1.15rem 1.5rem;
     border-bottom: 1px solid rgba(99, 102, 241, 0.12);
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: #ffffff;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 25;
 }
 
 .player-course-title {
@@ -1736,10 +1769,11 @@ button, input, select, textarea {
 }
 
 .player-controls-panel {
-    padding: 1.5rem;
+    padding: 1.25rem 1.5rem 1.75rem;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1.15rem;
+    flex-shrink: 0;
 }
 
 .lesson-info-box {
@@ -1748,6 +1782,13 @@ button, input, select, textarea {
     justify-content: space-between;
     gap: 1rem;
     flex-wrap: wrap;
+}
+
+.lesson-info-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
 }
 
 .lesson-current-title {
@@ -1775,24 +1816,92 @@ button, input, select, textarea {
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .sidebar-head {
-    padding: 1.25rem;
+    padding: 1.1rem 1.25rem;
     border-bottom: 1px solid rgba(99, 102, 241, 0.12);
+    flex-shrink: 0;
 }
 
 .sidebar-title {
     font-size: 1rem;
     font-weight: 800;
     color: var(--text-main);
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.25rem;
+}
+
+.sidebar-search-row {
+    margin-top: 0.65rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sidebar-search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.42rem 0.7rem;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, 0.22);
+    background: #f8fafc;
+    color: var(--text-main);
+    font-size: 0.8rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sidebar-search-input:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.sidebar-jump-btn {
+    padding: 0.42rem 0.6rem;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, 0.22);
+    background: #f8fafc;
+    color: var(--primary-dark);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-jump-btn:hover {
+    background: var(--primary);
+    color: #ffffff;
 }
 
 .lessons-list {
     list-style: none;
     overflow-y: auto;
-    flex: 1;
+    overflow-x: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(99, 102, 241, 0.35) rgba(15, 23, 42, 0.05);
+}
+
+.playlist-load-more-row {
+    padding: 0.85rem 1.25rem;
+    text-align: center;
+    background: #f8fafc;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.playlist-empty-note {
+    padding: 1.5rem 1.25rem;
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--text-muted);
 }
 
 .lesson-item {
@@ -2899,13 +3008,29 @@ textarea.form-control {
 /* My Lesson Notes Editor Card */
 .lesson-notes-card {
     background: #ffffff;
-    border: 1px solid rgba(99, 102, 241, 0.16);
+    border: 1.5px solid rgba(99, 102, 241, 0.2);
     border-radius: var(--radius-md);
     padding: 0.95rem 1.05rem;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
+    flex-shrink: 0;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lesson-notes-card.notes-highlight {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.18), 0 8px 24px rgba(99, 102, 241, 0.15);
+}
+
+.admin-lessons-scroll-wrap {
+    max-height: 360px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(99, 102, 241, 0.14);
+    border-radius: 14px;
+    background: #ffffff;
 }
 
 .lesson-notes-header {
@@ -3058,26 +3183,37 @@ textarea.form-control {
     .modal-overlay {
         padding: 0.65rem;
         align-items: flex-start;
+        overflow-y: auto;
     }
     .player-modal {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
+        display: flex;
+        flex-direction: column;
         height: auto;
-        max-height: 96dvh;
+        max-height: 94dvh;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         border-radius: 18px;
         margin: auto 0;
     }
     .player-main {
+        height: auto;
+        min-height: auto;
         overflow-y: visible;
+        flex-shrink: 0;
     }
     .player-sidebar {
         height: auto;
+        min-height: 0;
+        overflow: visible;
+        flex-shrink: 0;
         border-left: none;
         border-top: 1px solid rgba(99, 102, 241, 0.14);
     }
     .lessons-list {
-        max-height: 320px;
+        max-height: 360px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
     .video-container-wrapper {
         width: calc(100% - 1.25rem);
