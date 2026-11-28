@@ -1222,7 +1222,10 @@ button, input, select, textarea {
 
 .video-container-wrapper:fullscreen .video-wrapper iframe,
 .video-container-wrapper:-webkit-full-screen .video-wrapper iframe,
-.video-container-wrapper.is-fullscreen .video-wrapper iframe {
+.video-container-wrapper.is-fullscreen .video-wrapper iframe,
+.video-container-wrapper:fullscreen .video-wrapper video.native-course-video,
+.video-container-wrapper:-webkit-full-screen .video-wrapper video.native-course-video,
+.video-container-wrapper.is-fullscreen .video-wrapper video.native-course-video {
     position: relative !important;
     inset: auto !important;
     width: 100% !important;
@@ -1268,7 +1271,8 @@ button, input, select, textarea {
     overflow: hidden;
 }
 
-.video-wrapper iframe {
+.video-wrapper iframe,
+.video-wrapper video.native-course-video {
     position: absolute;
     inset: 0;
     width: 100% !important;
@@ -1277,6 +1281,16 @@ button, input, select, textarea {
     pointer-events: none;
     transform: none !important;
     display: block;
+    background: #000000;
+    object-fit: contain;
+}
+
+.video-wrapper.yt-passthrough iframe {
+    pointer-events: auto !important;
+}
+
+.video-wrapper.yt-passthrough .video-click-overlay {
+    pointer-events: none !important;
 }
 
 /* Big Center Play/Pause Overlay Button */
@@ -2862,6 +2876,20 @@ textarea.form-control {
 .notes-ctrl-btn:hover {
     background: #059669;
     border-color: #10b981;
+}
+
+.yt-skip-ad-btn {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(245, 158, 11, 0.42);
+    color: #fde68a;
+    padding: 0 11px;
+}
+
+.yt-skip-ad-btn:hover,
+.yt-skip-ad-btn.active {
+    background: #d97706;
+    border-color: #f59e0b;
+    color: #ffffff;
 }
 
 /* My Lesson Notes Editor Card */
