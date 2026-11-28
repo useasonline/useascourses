@@ -66,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeVideoSource = 'youtube'; // 'youtube' | 'vimeo' | 'direct'
     let ytPassthroughActive = false;
     let ytPassthroughTimeout = null;
+    let isYouTubeAdPlaying = false;
     const nativeCourseVideo = document.getElementById('nativeCourseVideo');
 
     // Watch-Time & Background Guard State
@@ -80,6 +81,71 @@ document.addEventListener('DOMContentLoaded', () => {
     let maskHideTimeout = null;
     let topBarShieldTimeout = null;
     let notesSaveTimeout = null;
+
+    function detectAndAutoSkipYouTubeAds() {
+        if (activeVideoSource !== 'youtube' || hasPlayerError) {
+            isYouTubeAdPlaying = false;
+            return;
+        }
+
+        // 1. Standard JS DOM Auto-Skip & Ad-Container Hide (when same-origin document is accessible)
+        const iframe = document.getElementById('youtubeIframe');
+        if (iframe) {
+            try {
+                const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                if (doc) {
+                    const skipSelectors = [
+                        '.ytp-skip-ad-button',
+                        '.ytp-ad-skip-button',
+                        '.ytp-ad-skip-button-modern',
+                        '.ytp-ad-skip-button-container button',
+                        'button.videoAdUiSkipButton'
+                    ];
+                    skipSelectors.forEach(sel => {
+                        doc.querySelectorAll(sel).forEach(btn => {
+                            if (btn && typeof btn.click === 'function' && btn.offsetParent !== null) {
+                                btn.click();
+                            }
+                        });
+                    });
+
+                    const adHideSelectors = [
+                        '.ytp-ad-module',
+                        '.ytp-ad-overlay-container',
+                        '.ytp-ad-player-overlay',
+                        '.ytp-ad-image-overlay',
+                        '.ytp-ad-text-overlay'
+                    ];
+                    adHideSelectors.forEach(sel => {
+                        doc.querySelectorAll(sel).forEach(el => {
+                            el.style.display = 'none';
+                            el.style.visibility = 'hidden';
+                        });
+                    });
+                }
+            } catch (e) {
+                // Cross-origin YouTube iframe: parent DOM access blocked by browser Same-Origin Policy
+            }
+        }
+
+        // 2. Cross-origin YouTube IFrame API ad detection via getVideoData()
+        if (ytPlayer && typeof ytPlayer.getVideoData === 'function') {
+            try {
+                const vData = ytPlayer.getVideoData();
+                if (vData && vData.video_id && currentVideoId) {
+                    const adDetected = vData.video_id !== currentVideoId;
+                    if (adDetected && !isYouTubeAdPlaying) {
+                        isYouTubeAdPlaying = true;
+                        setYtPassthrough(true, 60000);
+                        showToast('📢 YouTube Ad detected — click "Skip" directly on the video.', 'info');
+                    } else if (!adDetected && isYouTubeAdPlaying) {
+                        isYouTubeAdPlaying = false;
+                        setYtPassthrough(false);
+                    }
+                }
+            } catch (e) {}
+        }
+    }
 
     function setYtPassthrough(enabled, durationMs = 15000) {
         if (ytPassthroughTimeout) {
@@ -99,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btn) {
             btn.classList.toggle('active', ytPassthroughActive);
             btn.innerHTML = ytPassthroughActive
-                ? '<i class="fa-solid fa-lock-open"></i> <span>Click Mode ON</span>'
+                ? '<i class="fa-solid fa-lock-open"></i> <span>Click Skip on Video</span>'
                 : '<i class="fa-solid fa-forward-step"></i> <span>Skip Ad</span>';
         }
         if (ytPassthroughActive) {
@@ -107,7 +173,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (cornerShield) cornerShield.style.display = 'none';
             if (bigCenterBtn) bigCenterBtn.style.display = 'none';
             ytPassthroughTimeout = setTimeout(() => {
-                setYtPassthrough(false);
+                if (!isYouTubeAdPlaying) {
+                    setYtPassthrough(false);
+                }
             }, durationMs);
         } else {
             updateCornerLogoShield();
@@ -678,6 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function startCustomTimeTracker() {
         stopCustomTimeTracker();
         playerTimeInterval = setInterval(() => {
+            detectAndAutoSkipYouTubeAds();
             const curr = getYTCurrentTime();
             const dur = getYTDuration();
             updateCustomBarUI(curr, dur);
@@ -767,6 +836,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateCustomBarUI(curr, dur) {
         const state = getYTPlayerState();
         const now = Date.now();
+
+        if (isYouTubeAdPlaying) {
+            lastWatchTickMs = now;
+            return;
+        }
 
         if (state === 1 && !proctorGateActive && !hasPlayerError) {
             // Enforce normal 1x playback speed so speed-skipping cannot bypass watch duration
@@ -928,6 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     }
                 } else {
+                    const isHttp = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin && window.location.origin !== 'null';
                     ytPlayer = new YT.Player('youtubeIframe', {
                         host: 'https://www.youtube-nocookie.com',
                         width: '100%',
@@ -943,7 +1018,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             'cc_load_policy': 0,
                             'playsinline': 1,
                             'fs': 0,
-                            'enablejsapi': 1
+                            'enablejsapi': 1,
+                            ...(isHttp ? { 'origin': window.location.origin } : {})
                         },
                         events: {
                             'onReady': (ev) => {
@@ -2059,6 +2135,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (type === 'video') {
             hasPlayerError = false;
+            isYouTubeAdPlaying = false;
             setYtPassthrough(false);
             const fallbackCard = document.getElementById('restrictedFallbackCard');
             const controlsBar = document.getElementById('customVideoControlsBar');
@@ -2529,6 +2606,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (e) {}
         }
+        isYouTubeAdPlaying = false;
         setYtPassthrough(false);
         stopCustomTimeTracker();
         if (playerModal) {
