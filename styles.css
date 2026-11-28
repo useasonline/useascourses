@@ -1515,6 +1515,8 @@ button, input, select, textarea {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     color: #ffffff;
     font-size: 0.9rem;
     padding-top: 4px;
@@ -1523,11 +1525,13 @@ button, input, select, textarea {
 .controls-left-group, .controls-right-group {
     display: flex;
     align-items: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .controls-right-group {
     position: relative;
+    margin-left: auto;
 }
 
 .ctrl-btn {
@@ -2988,16 +2992,16 @@ textarea.form-control {
 
 .yt-corner-logo-shield {
     position: absolute;
-    bottom: 8px;
+    top: 8px;
     right: 8px;
-    min-width: 122px;
-    height: 36px;
-    padding: 0 12px;
+    min-width: 112px;
+    height: 32px;
+    padding: 0 11px;
     border-radius: 8px;
-    background: rgba(9, 14, 26, 0.96);
+    background: rgba(9, 14, 26, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.14);
     color: #e2e8f0;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 800;
     letter-spacing: 0.4px;
     display: flex;
