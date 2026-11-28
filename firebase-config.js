@@ -280,6 +280,32 @@ window.UseasFirebase = db ? {
         } catch (e) {
             console.warn("Could not attach Firebase registrations listener:", e);
         }
+    },
+
+    async saveSiteSettingsToCloud(settings) {
+        if (!settings || typeof settings !== 'object') return false;
+        try {
+            const clean = JSON.parse(JSON.stringify(settings));
+            await set(ref(db, 'site_settings'), clean);
+            return true;
+        } catch (err) {
+            console.error("Firebase saveSiteSettingsToCloud error:", err);
+            return false;
+        }
+    },
+
+    listenSiteSettings(callback) {
+        try {
+            const settingsRef = ref(db, 'site_settings');
+            onValue(settingsRef, (snapshot) => {
+                const data = snapshot.val();
+                callback(data && typeof data === 'object' ? data : null);
+            }, (err) => {
+                console.warn("Firebase site settings listener warning:", err);
+            });
+        } catch (e) {
+            console.warn("Could not attach Firebase site settings listener:", e);
+        }
     }
 } : null;
 
