@@ -154,18 +154,21 @@
                         <div id="youtubeIframe"></div>
                         <video id="nativeCourseVideo" class="native-course-video" playsinline preload="metadata" style="display: none;"></video>
 
-                        <!-- Clean Dark Mask hiding video title heading, channel avatar, Share, More Videos & logos on pause/load/buffer -->
-                        <div id="videoPausedMask" class="video-paused-mask" style="display: flex;">
+                        <!-- Clean Dark Mask hiding video title heading, channel avatar, Share, More Videos & logos on pause/load/buffer/ad -->
+                        <div id="videoPausedMask" class="video-paused-mask instant" style="display: flex;">
                             <div id="videoMaskCaption" class="video-mask-caption">
                                 <i class="fa-solid fa-shield-halved"></i>
-                                <span>Protected Course Video</span>
+                                <span>Protected Ad-Free Course Video</span>
                             </div>
                         </div>
 
                         <!-- Top Strip Shield (hides video name/channel avatar during buffering/seeking/play start) -->
                         <div id="ytTopBarShield" class="yt-top-bar-shield"></div>
 
-                        <!-- Corner Watermark Shield (permanently covers bottom-right source logo without zooming video) -->
+                        <!-- Top-Right Shield (permanently hides Share, Watch Later & YouTube top-right actions) -->
+                        <div id="ytTopRightShield" class="yt-top-right-shield" aria-hidden="true"></div>
+
+                        <!-- Bottom-Right Corner Watermark Shield (permanently covers YouTube logo & channel watermark) -->
                         <div id="ytCornerLogoShield" class="yt-corner-logo-shield" aria-hidden="true">
                             <i class="fa-solid fa-graduation-cap"></i>
                             <span>useas</span>
