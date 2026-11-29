@@ -10,7 +10,7 @@ const DEFAULT_SITE_SETTINGS = {
 };
 
 const DEFAULT_ADMIN_PROFILE = {
-    email: 'regulabandhas@gmail.com',
+    email: 'ssrdevelopers@gmail.com',
     name: 'Superadmin',
     photo: ''
 };
@@ -82,6 +82,37 @@ class StoreManager {
             } catch (e) {}
         }
         return this._getFb() || await this._waitForFirebase(timeoutMs);
+    }
+
+    _formatCloudError(actionLabel, err) {
+        let detailMsg = `Cloud sync failed (${actionLabel}). Please check your connection and permissions.`;
+        try {
+            const raw = err && err.message ? String(err.message) : '';
+            if (raw.startsWith('{')) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.error) {
+                    if (/permission|insufficient/i.test(parsed.error)) {
+                        detailMsg = `Firestore permission denied while trying to ${actionLabel}. Please publish firestore.rules in Firebase Console for ss-networks.`;
+                    } else if (/quota/i.test(parsed.error)) {
+                        detailMsg = 'Firestore quota exceeded. Changes could not be saved to the cloud.';
+                    } else {
+                        detailMsg = `Cloud sync error (${actionLabel}): ${parsed.error}`;
+                    }
+                }
+            } else if (raw) {
+                detailMsg = `Cloud sync error (${actionLabel}): ${raw}`;
+            }
+        } catch (e) {}
+        return detailMsg;
+    }
+
+    _notifyCloudSyncError(actionLabel, err) {
+        console.error(`Cloud ${actionLabel} failed:`, err);
+        if (typeof window === 'undefined') return;
+        const detailMsg = this._formatCloudError(actionLabel, err);
+        window.dispatchEvent(new CustomEvent('cloud-sync-error', {
+            detail: { action: actionLabel, message: detailMsg }
+        }));
     }
 
     async setupFirebaseSync() {
@@ -637,11 +668,16 @@ class StoreManager {
             return { error: 'Please enter both Superadmin Email and Password.' };
         }
         if (!email.includes('@')) {
-            return { error: 'Please enter your Superadmin email address (e.g. regulabandhas@gmail.com).' };
+            return { error: 'Please enter your Superadmin email address (e.g. ssrdevelopers@gmail.com).' };
         }
 
         const res = await fb.signInWithEmail(email, pw);
         if (res.error) {
+            if (fb.isAdminEmail(email) && /invalid email or password/i.test(res.error)) {
+                return {
+                    error: `Invalid password, or the Superadmin user "${email}" is not created under Firebase Authentication (ss-networks) yet. Create it in Firebase Console -> Authentication -> Users, or click "Sign In with Google".`
+                };
+            }
             return { error: res.error };
         }
 
@@ -851,7 +887,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            fb.saveCourseToCloud(targetCourse).catch(err => console.error('Cloud saveCourse failed:', err));
+            fb.saveCourseToCloud(targetCourse).catch(err => this._notifyCloudSyncError('save course', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -886,7 +922,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            fb.deleteCourseFromCloud(courseId).catch(err => console.error('Cloud deleteCourse failed:', err));
+            fb.deleteCourseFromCloud(courseId).catch(err => this._notifyCloudSyncError('delete course', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -932,7 +968,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            fb.saveCourseToCloud(course).catch(err => console.error('Cloud saveLesson failed:', err));
+            fb.saveCourseToCloud(course).catch(err => this._notifyCloudSyncError('save lesson', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -998,7 +1034,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            fb.saveCourseToCloud(course).catch(err => console.error('Cloud saveLessonsBulk failed:', err));
+            fb.saveCourseToCloud(course).catch(err => this._notifyCloudSyncError('save lessons', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1021,7 +1057,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            fb.saveCourseToCloud(course).catch(err => console.error('Cloud deleteLesson failed:', err));
+            fb.saveCourseToCloud(course).catch(err => this._notifyCloudSyncError('delete lesson', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1213,7 +1249,7 @@ class StoreManager {
 
         const fb = this._getFb();
         if (fb && fb.getCurrentAuthUser() && courseId !== 'demo-course') {
-            fb.saveProgressToCloud(key, this.progress[key], courseId).catch(err => console.warn('Cloud toggleLessonComplete error:', err));
+            fb.saveProgressToCloud(key, this.progress[key], courseId).catch(err => this._notifyCloudSyncError('save progress', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1407,7 +1443,11 @@ class StoreManager {
             createdAt: Date.now()
         };
 
-        await fb.saveStudentToCloud(newStudent);
+        try {
+            await fb.saveStudentToCloud(newStudent);
+        } catch (err) {
+            return { error: this._formatCloudError('save student account', err) };
+        }
         this.currentStudent = newStudent;
         if (!this.students.some(s => s.id === newStudent.id)) {
             this.students = [newStudent, ...this.students];
@@ -1471,7 +1511,11 @@ class StoreManager {
             createdAt: Date.now()
         };
 
-        await fb.saveStudentToCloud(newStudent);
+        try {
+            await fb.saveStudentToCloud(newStudent);
+        } catch (err) {
+            return { error: this._formatCloudError('save student account', err) };
+        }
 
         if (!this.students.some(s => s.id === newStudent.id)) {
             this.students = [newStudent, ...this.students];
@@ -1519,7 +1563,11 @@ class StoreManager {
                 group: '',
                 createdAt: Date.now()
             };
-            await fb.saveStudentToCloud(fallbackStudent);
+            try {
+                await fb.saveStudentToCloud(fallbackStudent);
+            } catch (err) {
+                return { error: this._formatCloudError('load student profile', err) };
+            }
             this.currentStudent = fallbackStudent;
             await this._reportSessionLogin(fallbackStudent);
         }
@@ -1587,31 +1635,35 @@ class StoreManager {
                 }
             }
 
-            const existingOwned = await fb.getStudentByUidFromCloud(authUser.uid);
-            const studentObj = {
-                id: (existingOwned && existingOwned.id) || ('std-' + authUser.uid.slice(0, 16)),
-                uid: authUser.uid,
-                fullName: name || (existingOwned && existingOwned.fullName) || 'Abhyas Student',
-                sucCode: normSuc,
-                email: normEmail || (existingOwned && existingOwned.email) || '',
-                group: group || (existingOwned && existingOwned.group) || '',
-                presentStudy: group || (existingOwned && existingOwned.presentStudy) || '',
-                collegeName: (existingOwned && existingOwned.collegeName) || '',
-                isAbhyas: true
-            };
+            try {
+                const existingOwned = await fb.getStudentByUidFromCloud(authUser.uid);
+                const studentObj = {
+                    id: (existingOwned && existingOwned.id) || ('std-' + authUser.uid.slice(0, 16)),
+                    uid: authUser.uid,
+                    fullName: name || (existingOwned && existingOwned.fullName) || 'Abhyas Student',
+                    sucCode: normSuc,
+                    email: normEmail || (existingOwned && existingOwned.email) || '',
+                    group: group || (existingOwned && existingOwned.group) || '',
+                    presentStudy: group || (existingOwned && existingOwned.presentStudy) || '',
+                    collegeName: (existingOwned && existingOwned.collegeName) || '',
+                    isAbhyas: true
+                };
 
-            await fb.saveStudentToCloud(studentObj);
-            this.currentStudent = studentObj;
-            if (!this.students.some(s => s.id === studentObj.id)) {
-                this.students = [studentObj, ...this.students];
-            }
-            await this._reportSessionLogin(studentObj);
+                await fb.saveStudentToCloud(studentObj);
+                this.currentStudent = studentObj;
+                if (!this.students.some(s => s.id === studentObj.id)) {
+                    this.students = [studentObj, ...this.students];
+                }
+                await this._reportSessionLogin(studentObj);
 
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('student-auth-changed'));
-                window.dispatchEvent(new CustomEvent('registrations-updated'));
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('student-auth-changed'));
+                    window.dispatchEvent(new CustomEvent('registrations-updated'));
+                }
+                return { success: true, student: studentObj };
+            } catch (err) {
+                return { error: this._formatCloudError('verify Abhyas account', err) };
             }
-            return { success: true, student: studentObj };
         }
 
         // Silent lookup save from Superadmin Portal
@@ -2004,7 +2056,11 @@ class StoreManager {
         }
         this.registrations = allRegs;
 
-        await fb.saveRegistrationToCloud(newReg);
+        try {
+            await fb.saveRegistrationToCloud(newReg);
+        } catch (err) {
+            return { error: this._formatCloudError('register for course', err) };
+        }
 
         const currentStudent = this.getCurrentStudent();
         if (currentStudent && (newReg.collegeName || newReg.presentStudy || newReg.sucCode)) {
