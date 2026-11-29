@@ -515,6 +515,83 @@ button, input, select, textarea {
     box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
 }
 
+.dropdown-action-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    background: rgba(99, 102, 241, 0.09);
+    color: var(--primary-dark);
+    border: 1px solid rgba(99, 102, 241, 0.22);
+    transition: var(--transition);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.dropdown-action-btn:hover {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+}
+
+.form-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.inline-text-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--primary-dark);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.inline-text-link-btn:hover {
+    text-decoration: underline;
+    color: var(--primary);
+}
+
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-input-wrap .form-input {
+    width: 100%;
+    padding-right: 2.6rem;
+}
+
+.toggle-pw-vis-btn {
+    position: absolute;
+    right: 0.65rem;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.3rem;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.toggle-pw-vis-btn:hover {
+    color: var(--primary-dark);
+}
+
 /* Layout Main Container */
 .container {
     width: 100%;
