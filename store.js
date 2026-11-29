@@ -1191,6 +1191,95 @@ class StoreManager {
         }
     }
 
+    changeStudentPassword({ studentId = '', identifier = '', currentPassword = '', newPassword = '' } = {}) {
+        const nextPw = String(newPassword || '');
+        if (nextPw.length < 4) {
+            return { error: 'New password must be at least 4 characters long.' };
+        }
+
+        const allStudents = this.getStudents();
+        const normId = String(studentId || '').trim();
+        const normIdent = String(identifier || '').trim().toLowerCase();
+
+        let targetIdx = -1;
+        if (normId) {
+            targetIdx = allStudents.findIndex(s => s && s.id === normId);
+        }
+        if (targetIdx < 0 && normIdent) {
+            targetIdx = allStudents.findIndex(s => s && (
+                (s.email && s.email.trim().toLowerCase() === normIdent) ||
+                (s.fullName && s.fullName.trim().toLowerCase() === normIdent) ||
+                (s.sucCode && s.sucCode.trim().toLowerCase() === normIdent)
+            ));
+        }
+
+        // Also check active currentStudent if not yet persisted inside this.students array
+        const activeStudent = this.getCurrentStudent();
+        if (targetIdx < 0 && activeStudent && (!normId || activeStudent.id === normId)) {
+            allStudents.push({ ...activeStudent });
+            targetIdx = allStudents.length - 1;
+        }
+
+        if (targetIdx < 0) {
+            return { error: 'Student account not found. Please check your Email, Name, or SUC Code.' };
+        }
+
+        const target = allStudents[targetIdx];
+        const existingPw = (target.password !== undefined && target.password !== null) ? String(target.password) : '';
+
+        if (existingPw !== '') {
+            if (!currentPassword) {
+                return { error: 'Please enter your current password.' };
+            }
+            if (String(currentPassword) !== existingPw) {
+                return { error: 'Current password is incorrect. Please try again.' };
+            }
+            if (nextPw === existingPw) {
+                return { error: 'New password must be different from your current password.' };
+            }
+        }
+
+        const updatedStudent = {
+            ...target,
+            password: nextPw,
+            passwordUpdatedAt: Date.now()
+        };
+
+        allStudents[targetIdx] = updatedStudent;
+        this.students = allStudents;
+
+        if (activeStudent && (
+            activeStudent.id === updatedStudent.id ||
+            (updatedStudent.email && activeStudent.email && activeStudent.email.toLowerCase() === updatedStudent.email.toLowerCase()) ||
+            (updatedStudent.sucCode && activeStudent.sucCode && activeStudent.sucCode.toUpperCase() === updatedStudent.sucCode.toUpperCase())
+        )) {
+            this.currentStudent = updatedStudent;
+            try {
+                localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updatedStudent));
+            } catch (e) {}
+        }
+
+        try {
+            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
+        } catch (e) {}
+
+        if (typeof window !== 'undefined' && window.UseasFirebase) {
+            try {
+                if (typeof window.UseasFirebase.saveStudentToCloud === 'function') {
+                    window.UseasFirebase.saveStudentToCloud(updatedStudent);
+                }
+                if (typeof window.UseasFirebase.syncStudentsToCloud === 'function') {
+                    window.UseasFirebase.syncStudentsToCloud(this.students);
+                }
+            } catch (e) {}
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+        }
+        return { success: true, student: updatedStudent };
+    }
+
     deleteStudentAccount({ studentId = '', registrationId = '', sucCode = '', email = '' } = {}) {
         const normId = String(studentId || '').trim();
         const normRegId = String(registrationId || '').trim();
