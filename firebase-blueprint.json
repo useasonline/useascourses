@@ -84,6 +84,8 @@
         "presentStudy": { "type": "string", "maxLength": 120 },
         "group": { "type": "string", "maxLength": 120 },
         "isAbhyas": { "type": "boolean" },
+        "createdBySuperadmin": { "type": "boolean" },
+        "passwordUpdatedAt": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -115,21 +117,62 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
         "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "completedLessons": { "type": "array" },
         "lastWatchedLessonId": { "type": "string", "maxLength": 128 },
         "timestamps": { "type": "object" },
         "notes": { "type": "object" },
         "examResults": { "type": "object" },
+        "completionStatus": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "uid", "courseId", "completedLessons", "updatedAt"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Live connected device session for a signed-in student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 200 },
+        "sucCode": { "type": "string", "maxLength": 40 },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userAgent": { "type": "string", "maxLength": 600 },
+        "loginAt": { "type": "number" },
+        "lastSeenAt": { "type": "number" },
+        "revoked": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sessionId", "uid", "deviceLabel", "loginAt", "lastSeenAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "In-progress proctored exam timer, MCQ selections, and coding notes for a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "endTimeMs": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "answers": { "type": "object" },
+        "codingNotes": { "type": "string", "maxLength": 50000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "courseId", "lessonId", "endTimeMs", "durationSec", "answers", "updatedAt"]
     }
   },
   "firestore": {
     "/courses/{courseId}": {
       "schema": { "$ref": "#/entities/Course" },
-      "description": "Publicly readable course catalog managed by admins."
+      "description": "Publicly readable published course catalog managed by admins."
     },
     "/course_images/{imageId}": {
       "schema": { "$ref": "#/entities/CourseImage" },
@@ -158,6 +201,14 @@
     "/progress/{progressId}": {
       "schema": { "$ref": "#/entities/Progress" },
       "description": "Learning progress isolated to owner and admins."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Live connected device sessions isolated to owner and admins."
+    },
+    "/exam_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "In-progress exam attempt state isolated to owner and admins."
     }
   }
 }
