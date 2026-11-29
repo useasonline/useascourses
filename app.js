@@ -380,6 +380,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     isCurrentlyPlaying = false;
                     updatePlayPauseUI(false);
                     updatePausedMask(false, 'Video Paused');
+                    if (activeCourse && activeLesson && window.UseasStore) {
+                        try {
+                            const curr = getYTCurrentTime() || 0;
+                            if (curr > 1) window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+                        } catch (e) {}
+                    }
                     return;
                 }
                 if (data.event === 'playProgress' && data.data) {
@@ -443,6 +449,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
                         updatePausedMask(false, isYouTubeAdPlaying ? 'Loading Lesson Video...' : 'Video Paused');
+                        if (!isYouTubeAdPlaying && activeCourse && activeLesson && window.UseasStore) {
+                            try {
+                                const curr = getYTCurrentTime() || 0;
+                                if (curr > 1) window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+                            } catch (e) {}
+                        }
                     } else if ((info.playerState === -1 || info.playerState === 5) && !userPlayRequested) {
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
@@ -739,6 +751,12 @@ document.addEventListener('DOMContentLoaded', () => {
             updatePausedMask(false, 'Video Paused');
             sendYTCommand('pauseVideo');
             showPlayPauseAnim('pause');
+            if (activeCourse && activeLesson && window.UseasStore) {
+                try {
+                    const curr = getYTCurrentTime() || 0;
+                    if (curr > 1) window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+                } catch (e) {}
+            }
         } else {
             lastPlayClickMs = Date.now();
             userPlayRequested = true;
@@ -1190,7 +1208,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     const curr = getYTCurrentTime() || 0;
                     if (curr > 1) {
-                        window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr);
+                        window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
                     }
                 } catch (e) {}
             }
@@ -1538,6 +1556,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (controlsBar) controlsBar.classList.remove('controls-hidden');
                 if (event.data === 0) {
                     sendYTCommand('stopVideo');
+                } else if (!isYouTubeAdPlaying && activeCourse && activeLesson && window.UseasStore) {
+                    try {
+                        const curr = getYTCurrentTime() || 0;
+                        if (curr > 1) window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+                    } catch (e) {}
                 }
             } else if ((event.data === -1 || event.data === 5) && !userPlayRequested) {
                 isCurrentlyPlaying = false;
@@ -1686,6 +1709,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     isCurrentlyPlaying = false;
                     updatePlayPauseUI(false);
                     updatePausedMask(false, 'Video Paused');
+                    if (activeCourse && activeLesson && window.UseasStore) {
+                        try {
+                            const curr = nativeCourseVideo.currentTime || 0;
+                            if (curr > 1) window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+                        } catch (e) {}
+                    }
                 }
             });
             nativeCourseVideo.addEventListener('waiting', () => {
@@ -2709,7 +2738,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 const freshIframe = resetVideoIframeElement('block', 'iframe');
                 if (freshIframe) {
-                    freshIframe.src = `https://player.vimeo.com/video/${currentVideoId}?api=1&autoplay=1&dnt=1&title=0&byline=0&portrait=0`;
+                    const vimeoTimeHash = pendingResumeTimestamp > 2 ? `#t=${Math.floor(pendingResumeTimestamp)}s` : '';
+                    freshIframe.src = `https://player.vimeo.com/video/${currentVideoId}?api=1&autoplay=1&dnt=1&title=0&byline=0&portrait=0${vimeoTimeHash}`;
                 }
             } else {
                 if (nativeCourseVideo) {
@@ -2933,9 +2963,19 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('progress-updated', () => {
         if (activeCourse && activeLesson && window.UseasStore) {
             const progress = window.UseasStore.getCourseProgress(activeCourse.id);
+            if ((activeLesson.type || 'video') === 'video' && progress.completedLessons.includes(activeLesson.id)) {
+                isLessonVideoCompleted = true;
+            }
             updatePlayerProgressUI(progress);
             renderLessonsPlaylist(true);
             updateNextBtnLockState();
+            const notesInput = document.getElementById('lessonNotesInput');
+            if (notesInput && document.activeElement !== notesInput) {
+                const syncedNotes = window.UseasStore.getLessonNotes(activeCourse.id, activeLesson.id);
+                if (notesInput.value !== syncedNotes) {
+                    notesInput.value = syncedNotes;
+                }
+            }
             if (activeLesson.type === 'test') {
                 loadLesson(activeLesson.id);
             }
@@ -3161,7 +3201,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const curr = getYTCurrentTime() || 0;
                 if (curr > 1) {
-                    window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr);
+                    window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
                 }
             } catch (e) {}
         }
@@ -3776,7 +3816,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (signupForm) {
-            signupForm.addEventListener('submit', (e) => {
+            signupForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 hideAuthError();
 
@@ -3798,6 +3838,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
+                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                    await window.UseasStore.syncFromServer(true);
+                }
+
                 const res = window.UseasStore.registerStudent({ fullName, sucCode, email, password });
                 if (res.error) {
                     showAuthError(res.error);
@@ -3805,6 +3849,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     closeAuthModal();
                     signupForm.reset();
                     updateStudentHeaderUI();
+                    renderCourses();
                     showToast(`Welcome, ${res.student.fullName}! Your account is created & logged in.`, 'success');
                     if (pendingCourseIdAfterAuth) {
                         const targetId = pendingCourseIdAfterAuth;
@@ -3816,7 +3861,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (loginForm) {
-            loginForm.addEventListener('submit', (e) => {
+            loginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 hideAuthError();
 
@@ -3832,6 +3877,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
+                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                    await window.UseasStore.syncFromServer(true);
+                }
+
                 const res = window.UseasStore.loginStudent(identifier, password);
                 if (res.error) {
                     showAuthError(res.error);
@@ -3839,6 +3888,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     closeAuthModal();
                     loginForm.reset();
                     updateStudentHeaderUI();
+                    renderCourses();
                     showToast(`Welcome back, ${res.student.fullName}!`, 'success');
                     if (pendingCourseIdAfterAuth) {
                         const targetId = pendingCourseIdAfterAuth;
