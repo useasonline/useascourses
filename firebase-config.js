@@ -41,6 +41,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
+    "ssrdevelopers@gmail.com",
+    "sairegulabandha@gmail.com",
     "saisandeep6781@gmail.com",
     "regulabandhas@gmail.com"
 ]);
@@ -70,6 +72,20 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 const unsubMap = new Map();
 const imageCache = new Map();
 const verifiedCourseSet = new Set();
+const courseWriteQueue = new Map();
+
+function enqueueCourseOp(courseId, taskFn) {
+    const key = sanitizeDocId(courseId, "course");
+    const prev = courseWriteQueue.get(key) || Promise.resolve();
+    const next = prev.catch(() => {}).then(() => taskFn());
+    courseWriteQueue.set(key, next);
+    next.finally(() => {
+        if (courseWriteQueue.get(key) === next) {
+            courseWriteQueue.delete(key);
+        }
+    });
+    return next;
+}
 
 function sanitizeDocId(rawId, fallbackPrefix = "doc") {
     const cleaned = String(rawId || "")
@@ -345,6 +361,13 @@ function mapFirebaseAuthError(err, fallbackMsg = "Authentication failed.") {
     if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
         return "This sign-in method is not enabled in Firebase Authentication for ss-networks.";
     }
+    if (code === "auth/unauthorized-domain") {
+        const host = (typeof window !== "undefined" && window.location && window.location.hostname) ? window.location.hostname : "this domain";
+        return `Domain "${host}" is not authorized in Firebase Authentication -> Settings -> Authorized domains for ss-networks.`;
+    }
+    if (code === "auth/network-request-failed") {
+        return "Network error while contacting Firebase Authentication. Please check your connection and try again.";
+    }
     return (err && err.message) ? err.message : fallbackMsg;
 }
 
@@ -388,10 +411,14 @@ window.UseasFirebase = db ? {
 
     async signInWithGoogle() {
         if (!auth) throw new Error("Firebase Auth is not initialized.");
-        const cred = await signInWithPopup(auth, googleProvider);
-        currentAuthUser = cred.user;
-        await resolveAdminAllowlist(currentAuthUser);
-        return formatAuthUser(currentAuthUser);
+        try {
+            const cred = await signInWithPopup(auth, googleProvider);
+            currentAuthUser = cred.user;
+            await resolveAdminAllowlist(currentAuthUser);
+            return formatAuthUser(currentAuthUser);
+        } catch (err) {
+            throw new Error(mapFirebaseAuthError(err, "Google Sign-In failed or was cancelled."));
+        }
     },
 
     async signUpWithEmail(email, password, displayName = "") {
@@ -578,7 +605,7 @@ window.UseasFirebase = db ? {
             const refDoc = doc(db, "admin_profile", "primary");
             const existing = await getDoc(refDoc);
             const payload = {
-                email: clampStr(adminProfile.email || user.email || "regulabandhas@gmail.com", 200),
+                email: clampStr(adminProfile.email || user.email || "ssrdevelopers@gmail.com", 200),
                 name: clampStr(adminProfile.name || "Admin", 150) || "Admin",
                 photo: clampStr(adminProfile.photo || "", 250000),
                 updatedAt: serverTimestamp()
@@ -669,23 +696,25 @@ window.UseasFirebase = db ? {
         if (!course || !course.id || !isBootstrappedAdminUser(user)) return false;
         const id = sanitizeDocId(course.id, "course");
         const path = `courses/${id}`;
-        try {
-            const refDoc = doc(db, "courses", id);
-            const existing = await getDoc(refDoc);
-            if (existing.exists()) {
-                const payload = buildCourseDocPayload(course, user.uid, false);
-                delete payload.id;
-                await updateDoc(refDoc, payload);
-            } else {
-                const payload = buildCourseDocPayload(course, user.uid, true);
-                await setDoc(refDoc, payload);
+        return enqueueCourseOp(id, async () => {
+            try {
+                const refDoc = doc(db, "courses", id);
+                const existing = await getDoc(refDoc);
+                if (existing.exists()) {
+                    const payload = buildCourseDocPayload(course, user.uid, false);
+                    delete payload.id;
+                    await updateDoc(refDoc, payload);
+                } else {
+                    const payload = buildCourseDocPayload(course, user.uid, true);
+                    await setDoc(refDoc, payload);
+                }
+                verifiedCourseSet.add(id);
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, OperationType.WRITE, path);
+                return false;
             }
-            verifiedCourseSet.add(id);
-            return true;
-        } catch (err) {
-            handleFirestoreError(err, OperationType.WRITE, path);
-            return false;
-        }
+        });
     },
 
     async deleteCourseFromCloud(courseId) {
@@ -693,14 +722,16 @@ window.UseasFirebase = db ? {
         if (!courseId || !isBootstrappedAdminUser(user)) return false;
         const id = sanitizeDocId(courseId, "course");
         const path = `courses/${id}`;
-        try {
-            await deleteDoc(doc(db, "courses", id));
-            verifiedCourseSet.delete(id);
-            return true;
-        } catch (err) {
-            handleFirestoreError(err, OperationType.DELETE, path);
-            return false;
-        }
+        return enqueueCourseOp(id, async () => {
+            try {
+                await deleteDoc(doc(db, "courses", id));
+                verifiedCourseSet.delete(id);
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, OperationType.DELETE, path);
+                return false;
+            }
+        });
     },
 
     async syncCoursesToCloud(courses) {
