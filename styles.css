@@ -3406,3 +3406,457 @@ textarea.form-control {
         font-size: 1.08rem;
     }
 }
+
+/* =========================================================
+   Medium Compact Admin Dashboard & Grouped Student Accounts
+   ========================================================= */
+.admin-hero-compact {
+    padding: 0.9rem 1.25rem;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(99, 102, 241, 0.16);
+    border-radius: 16px;
+    margin-bottom: 1rem;
+    box-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.06);
+}
+
+.admin-hero-title {
+    font-size: 1.55rem;
+    line-height: 1.2;
+    margin-bottom: 0.2rem;
+}
+
+.admin-hero-subtitle {
+    font-size: 0.86rem;
+    margin: 0;
+    color: var(--text-muted);
+}
+
+#adminMainContent .admin-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+#adminMainContent .stat-card {
+    padding: 0.9rem 1.05rem;
+    border-radius: 14px;
+    gap: 0.85rem;
+}
+
+#adminMainContent .stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+#adminMainContent .stat-val {
+    font-size: 1.4rem;
+    line-height: 1.15;
+}
+
+#adminMainContent .stat-label {
+    font-size: 0.78rem;
+}
+
+.admin-toggles-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.admin-toggles-grid .admin-abhyas-publish-bar {
+    margin-bottom: 0;
+    padding: 0.78rem 1rem;
+    border-radius: 14px;
+    gap: 0.75rem;
+}
+
+.admin-toggles-grid .admin-abhyas-publish-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.admin-toggles-grid .admin-abhyas-publish-title {
+    font-size: 0.9rem;
+}
+
+.admin-toggles-grid .admin-abhyas-publish-sub {
+    font-size: 0.76rem;
+}
+
+#adminMainContent .admin-view-switcher {
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+#adminMainContent .admin-view-tab {
+    padding: 0.68rem 1rem;
+    border-radius: 12px;
+    font-size: 0.92rem;
+}
+
+#adminMainContent .admin-card {
+    padding: 1.15rem 1.25rem;
+    border-radius: 18px;
+}
+
+#adminMainContent .table-header-row {
+    margin-bottom: 0.95rem;
+}
+
+#adminMainContent .custom-table th {
+    padding: 0.68rem 0.75rem;
+    font-size: 0.73rem;
+}
+
+#adminMainContent .custom-table td {
+    padding: 0.72rem 0.75rem;
+    font-size: 0.84rem;
+}
+
+.admin-reg-table th,
+.admin-reg-table td {
+    white-space: nowrap;
+}
+
+.admin-reg-table td:nth-child(1),
+.admin-reg-table td:nth-child(3),
+.admin-reg-table td:nth-child(4),
+.admin-reg-table td:nth-child(5),
+.admin-reg-table td:nth-child(6) {
+    white-space: normal;
+}
+
+.admin-suc-pill {
+    display: inline-block;
+    padding: 0.22rem 0.62rem;
+    border-radius: var(--radius-full);
+    background: rgba(99, 102, 241, 0.1);
+    color: var(--primary-dark);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+}
+
+.student-courses-badge {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.24rem;
+    padding: 0.42rem 0.7rem;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, 0.24);
+    background: rgba(99, 102, 241, 0.06);
+    color: var(--primary-dark);
+    cursor: pointer;
+    text-align: left;
+    max-width: 240px;
+    transition: all 0.2s ease;
+}
+
+.student-courses-badge:hover {
+    background: rgba(99, 102, 241, 0.14);
+    border-color: var(--primary);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.14);
+}
+
+.student-courses-badge.empty {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: var(--text-muted);
+}
+
+.courses-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: inherit;
+}
+
+.courses-preview-text {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    max-width: 215px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.student-course-item-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.student-course-item-card:hover {
+    border-color: rgba(99, 102, 241, 0.35);
+    background: #ffffff;
+}
+
+@media (max-width: 1024px) {
+    #adminMainContent .admin-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .admin-toggles-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    #adminMainContent .admin-stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =========================================================
+   Proctored Exam Split Workspace & Live Compiler Styles
+   ========================================================= */
+.exam-main-container {
+    max-width: 1280px;
+    padding: 1.5rem 1.25rem 3rem;
+    position: relative;
+    z-index: 1;
+}
+
+.exam-notice-banner {
+    background: rgba(99, 102, 241, 0.1);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-md);
+    margin-bottom: 1.25rem;
+}
+
+.exam-notice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.exam-notice-head strong {
+    color: #a5b4fc;
+    font-size: 0.92rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.exam-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-full);
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.32);
+    color: #6ee7b7;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.exam-notice-text {
+    color: #cbd5e1;
+    font-size: 0.84rem;
+    margin-top: 0.35rem;
+    line-height: 1.5;
+}
+
+.exam-workspace-grid {
+    display: block;
+    max-width: 860px;
+    margin: 0 auto;
+}
+
+.exam-workspace-grid.with-compiler {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 1.05fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.exam-workspace-grid.with-compiler.compiler-expanded {
+    grid-template-columns: minmax(320px, 0.75fr) minmax(520px, 1.35fr);
+}
+
+.exam-questions-pane {
+    min-width: 0;
+}
+
+.exam-coding-task-card {
+    border-color: rgba(16, 185, 129, 0.32);
+    background: rgba(15, 23, 42, 0.9);
+}
+
+.exam-coding-task-label {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #34d399;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.55rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.exam-coding-task-text {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-sans);
+    font-size: 0.94rem;
+    line-height: 1.6;
+    color: #f1f5f9;
+}
+
+.exam-code-block {
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    margin: 0 0 1rem 0;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: #e2e8f0;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.exam-coding-notes-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 0.35rem;
+}
+
+.exam-coding-notes-hint {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    margin-bottom: 0.75rem;
+}
+
+.exam-coding-textarea {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: #020617;
+    color: #f8fafc;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    resize: vertical;
+    outline: none;
+}
+
+.exam-coding-textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+}
+
+.exam-submit-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+    margin-bottom: 3rem;
+}
+
+.exam-submit-btn {
+    padding: 0.85rem 2.3rem;
+    font-size: 1rem;
+    border-radius: var(--radius-full);
+}
+
+.exam-compiler-pane {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+}
+
+.exam-compiler-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.7rem 0.95rem;
+    background: rgba(30, 41, 59, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.exam-compiler-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #34d399;
+}
+
+.exam-compiler-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.exam-compiler-tool-btn {
+    padding: 0.3rem 0.65rem !important;
+    font-size: 0.75rem !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    color: #e2e8f0 !important;
+}
+
+.exam-compiler-tool-btn:hover {
+    background: rgba(99, 102, 241, 0.35) !important;
+    color: #ffffff !important;
+}
+
+.exam-compiler-iframe {
+    width: 100%;
+    height: 620px;
+    min-height: 540px;
+    border: 0;
+    background: #0f172a;
+}
+
+@media (max-width: 992px) {
+    .exam-workspace-grid.with-compiler,
+    .exam-workspace-grid.with-compiler.compiler-expanded {
+        grid-template-columns: 1fr;
+    }
+    .exam-compiler-pane {
+        position: static;
+    }
+    .exam-compiler-iframe {
+        height: 520px;
+        min-height: 440px;
+    }
+}
+
