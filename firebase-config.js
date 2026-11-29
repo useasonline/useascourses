@@ -28,7 +28,10 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-const BOOTSTRAPPED_ADMIN_EMAIL = "saisandeep6781@gmail.com";
+const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
+    "saisandeep6781@gmail.com",
+    "regulabandhas@gmail.com"
+]);
 
 const OperationType = {
     CREATE: "create",
@@ -50,6 +53,7 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const unsubMap = new Map();
 const imageCache = new Map();
+const verifiedCourseSet = new Set();
 
 function sanitizeDocId(rawId, fallbackPrefix = "doc") {
     const cleaned = String(rawId || "")
@@ -99,7 +103,7 @@ function isBootstrappedAdminUser(user = currentAuthUser) {
     return Boolean(
         user &&
         user.emailVerified &&
-        String(user.email || "").toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
+        BOOTSTRAPPED_ADMIN_EMAILS.has(String(user.email || "").trim().toLowerCase())
     );
 }
 
@@ -305,7 +309,7 @@ window.UseasFirebase = db ? {
             const refDoc = doc(db, "admin_profile", "primary");
             const existing = await getDoc(refDoc);
             const payload = {
-                email: clampStr(adminProfile.email || user.email || BOOTSTRAPPED_ADMIN_EMAIL, 200),
+                email: clampStr(adminProfile.email || user.email || "regulabandhas@gmail.com", 200),
                 name: clampStr(adminProfile.name || "Admin", 150) || "Admin",
                 photo: clampStr(adminProfile.photo || "", 250000),
                 updatedAt: serverTimestamp()
@@ -464,15 +468,13 @@ window.UseasFirebase = db ? {
             : query(collection(db, "courses"), where("isPublished", "==", true));
 
         const unsub = onSnapshot(q, (snapshot) => {
-            if (snapshot.empty) {
-                callback(null);
-                return;
-            }
             const list = snapshot.docs.map((d) => {
                 const data = d.data();
+                const courseId = data.id || d.id;
+                verifiedCourseSet.add(sanitizeDocId(courseId, "course"));
                 return {
                     ...data,
-                    id: data.id || d.id,
+                    id: courseId,
                     createdAt: toEpochMs(data.createdAt),
                     updatedAt: toEpochMs(data.updatedAt)
                 };
@@ -494,19 +496,20 @@ window.UseasFirebase = db ? {
         try {
             const refDoc = doc(db, "students", id);
             const existing = await getDoc(refDoc);
+            const prev = existing.exists() ? (existing.data() || {}) : {};
             const targetUid = existing.exists()
-                ? existing.data().uid
+                ? prev.uid
                 : (isAdmin && student.uid ? clampStr(student.uid, 128) : user.uid);
 
             if (!isAdmin && targetUid !== user.uid) return false;
 
             const baseFields = {
-                fullName: clampStr(student.fullName || user.displayName || "Student", 160) || "Student",
-                sucCode: clampStr(student.sucCode || "", 40),
-                email: clampStr(student.email || user.email || "", 200),
-                collegeName: clampStr(student.collegeName || "", 200),
-                presentStudy: clampStr(student.presentStudy || "", 120),
-                group: clampStr(student.group || "", 120),
+                fullName: clampStr(student.fullName || prev.fullName || user.displayName || "Student", 160) || "Student",
+                sucCode: clampStr(student.sucCode || prev.sucCode || "", 40),
+                email: clampStr(student.email || prev.email || user.email || "", 200),
+                collegeName: clampStr(student.collegeName || prev.collegeName || "", 200),
+                presentStudy: clampStr(student.presentStudy || prev.presentStudy || "", 120),
+                group: clampStr(student.group || prev.group || "", 120),
                 updatedAt: serverTimestamp()
             };
             if (isAdmin) {
@@ -528,6 +531,29 @@ window.UseasFirebase = db ? {
         } catch (err) {
             handleFirestoreError(err, OperationType.WRITE, path);
             return false;
+        }
+    },
+
+    async getStudentByUidFromCloud(uid) {
+        const user = auth ? auth.currentUser : null;
+        const targetUid = uid || (user ? user.uid : "");
+        if (!targetUid || !user || !user.emailVerified) return null;
+        const path = "students";
+        try {
+            const q = query(collection(db, "students"), where("uid", "==", targetUid));
+            const snap = await getDocs(q);
+            if (snap.empty) return null;
+            const d = snap.docs[0];
+            const data = d.data();
+            return {
+                ...data,
+                id: data.id || d.id,
+                createdAt: toEpochMs(data.createdAt),
+                updatedAt: toEpochMs(data.updatedAt)
+            };
+        } catch (err) {
+            handleFirestoreError(err, OperationType.LIST, path);
+            return null;
         }
     },
 
@@ -690,6 +716,28 @@ window.UseasFirebase = db ? {
         replaceListener("registrations", unsub);
     },
 
+    async getRegistrationsByUidFromCloud(uid) {
+        const user = auth ? auth.currentUser : null;
+        const targetUid = uid || (user ? user.uid : "");
+        if (!targetUid || !user || !user.emailVerified) return [];
+        const path = "registrations";
+        try {
+            const q = query(collection(db, "registrations"), where("uid", "==", targetUid));
+            const snap = await getDocs(q);
+            return snap.docs.map((d) => {
+                const data = d.data();
+                return {
+                    ...data,
+                    id: data.id || d.id,
+                    registeredAt: toEpochMs(data.registeredAt)
+                };
+            });
+        } catch (err) {
+            handleFirestoreError(err, OperationType.LIST, path);
+            return [];
+        }
+    },
+
     // ==================== PROGRESS ====================
     async saveProgressToCloud(key, progressData, explicitCourseId = "") {
         const user = auth ? auth.currentUser : null;
@@ -698,15 +746,23 @@ window.UseasFirebase = db ? {
         let courseId = explicitCourseId || progressData.courseId || "";
         if (!courseId && typeof key === "string") {
             const idx = key.indexOf("_course-");
-            courseId = idx >= 0 ? key.slice(idx + 1) : key;
+            if (idx >= 0) {
+                courseId = key.slice(idx + 1);
+            } else {
+                const underIdx = key.indexOf("_");
+                courseId = underIdx >= 0 ? key.slice(underIdx + 1) : key;
+            }
         }
         courseId = sanitizeDocId(courseId, "course");
         const id = sanitizeDocId(key, "prog");
         const path = `progress/${id}`;
 
         try {
-            const courseSnap = await getDoc(doc(db, "courses", courseId));
-            if (!courseSnap.exists()) return false;
+            if (!verifiedCourseSet.has(courseId)) {
+                const courseSnap = await getDoc(doc(db, "courses", courseId));
+                if (!courseSnap.exists()) return false;
+                verifiedCourseSet.add(courseId);
+            }
 
             const refDoc = doc(db, "progress", id);
             const existing = await getDoc(refDoc);
@@ -714,12 +770,24 @@ window.UseasFirebase = db ? {
                 ? progressData.completedLessons.filter(x => typeof x === "string").slice(0, 500)
                 : [];
 
+            const incomingTimestamps = (progressData.timestamps && typeof progressData.timestamps === "object")
+                ? JSON.parse(JSON.stringify(progressData.timestamps))
+                : {};
+            if (existing.exists()) {
+                const prevTs = (existing.data() && existing.data().timestamps && typeof existing.data().timestamps === "object")
+                    ? existing.data().timestamps
+                    : {};
+                for (const [lid, sec] of Object.entries(prevTs)) {
+                    if (typeof sec === "number" && (!(lid in incomingTimestamps) || sec > incomingTimestamps[lid])) {
+                        incomingTimestamps[lid] = sec;
+                    }
+                }
+            }
+
             const mutableFields = {
                 completedLessons,
                 lastWatchedLessonId: progressData.lastWatchedLessonId ? clampStr(progressData.lastWatchedLessonId, 128) : null,
-                timestamps: (progressData.timestamps && typeof progressData.timestamps === "object")
-                    ? JSON.parse(JSON.stringify(progressData.timestamps))
-                    : {},
+                timestamps: incomingTimestamps,
                 notes: (progressData.notes && typeof progressData.notes === "object")
                     ? JSON.parse(JSON.stringify(progressData.notes))
                     : {},
@@ -743,6 +811,29 @@ window.UseasFirebase = db ? {
         } catch (err) {
             handleFirestoreError(err, OperationType.WRITE, path);
             return false;
+        }
+    },
+
+    async getProgressByUidFromCloud(uid) {
+        const user = auth ? auth.currentUser : null;
+        const targetUid = uid || (user ? user.uid : "");
+        if (!targetUid || !user || !user.emailVerified) return {};
+        const path = "progress";
+        try {
+            const q = query(collection(db, "progress"), where("uid", "==", targetUid));
+            const snap = await getDocs(q);
+            const map = {};
+            snap.docs.forEach((d) => {
+                const data = d.data();
+                map[data.id || d.id] = {
+                    ...data,
+                    updatedAt: toEpochMs(data.updatedAt)
+                };
+            });
+            return map;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.LIST, path);
+            return {};
         }
     },
 
