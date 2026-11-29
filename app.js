@@ -15,6 +15,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const getYoutubeIframe = () => document.getElementById('youtubeIframe');
     const videoWrapper = document.getElementById('videoWrapper');
     const DEFAULT_COURSE_THUMB = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="55%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="670" cy="95" r="110" fill="rgba(255,255,255,0.08)"/><circle cx="130" cy="370" r="130" fill="rgba(56,189,248,0.12)"/><rect x="330" y="150" width="140" height="96" rx="18" fill="rgba(255,255,255,0.18)"/><polygon points="386,174 386,222 426,198" fill="#ffffff"/><text x="400" y="292" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="28" font-weight="700">useas Course Studio</text></svg>');
+    function escapeAttr(val) {
+        return String(val == null ? '' : val).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+    function resolveCourseThumb(course) {
+        const raw = course && course.thumbnail ? course.thumbnail : '';
+        const normalized = (window.UseasStore && typeof window.UseasStore.normalizeImageUrl === 'function')
+            ? window.UseasStore.normalizeImageUrl(raw)
+            : String(raw || '').trim();
+        if (normalized.startsWith('firestore-img://')) {
+            return DEFAULT_COURSE_THUMB;
+        }
+        return normalized || DEFAULT_COURSE_THUMB;
+    }
+    function getCloudThumbAttr(course) {
+        const raw = course && course.thumbnail ? String(course.thumbnail).trim() : '';
+        if (raw.startsWith('firestore-img://')) {
+            return `data-cloud-img-id="${escapeAttr(raw.slice('firestore-img://'.length))}"`;
+        }
+        return '';
+    }
+    function hydrateCloudThumbImages(rootEl) {
+        if (!rootEl || !window.UseasFirebase || typeof window.UseasFirebase.getCourseImageFromCloud !== 'function') return;
+        rootEl.querySelectorAll('img[data-cloud-img-id]').forEach(imgEl => {
+            const imgId = imgEl.getAttribute('data-cloud-img-id');
+            if (imgId) {
+                window.UseasFirebase.getCourseImageFromCloud(imgId).then(dataUrl => {
+                    if (dataUrl) imgEl.src = dataUrl;
+                }).catch(() => {});
+            }
+        });
+    }
     const videoClickOverlay = document.getElementById('videoClickOverlay');
     const modalLessonTitle = document.getElementById('modalLessonTitle');
     const modalLessonDesc = document.getElementById('modalLessonDesc');
@@ -1120,9 +1153,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         window.addEventListener('courses-updated', () => renderCourses());
         window.addEventListener('firebase-ready', () => renderCourses());
-        window.addEventListener('focus', () => renderCourses());
+        window.addEventListener('focus', () => {
+            if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                window.UseasStore.syncFromServer();
+            }
+            renderCourses();
+        });
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) renderCourses();
+            if (!document.hidden) {
+                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                    window.UseasStore.syncFromServer();
+                }
+                renderCourses();
+            }
         });
         window.addEventListener('storage', (e) => {
             if (!e.key || e.key === 'useas_courses_v1') {
@@ -2098,11 +2141,12 @@ document.addEventListener('DOMContentLoaded', () => {
         heroCoursesTrack.style.animationDuration = `${durationSec}s`;
 
         heroCoursesTrack.innerHTML = loopItems.map(course => {
-            const thumbSrc = course.thumbnail || DEFAULT_COURSE_THUMB;
+            const thumbSrc = resolveCourseThumb(course);
+            const cloudAttr = getCloudThumbAttr(course);
             const lessonsCount = Array.isArray(course.lessons) ? course.lessons.length : 0;
             return `
-                <button type="button" class="hero-scroll-card" data-course-id="${course.id}" title="${course.title}">
-                    <img src="${thumbSrc}" alt="${course.title}" class="hero-scroll-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
+                <button type="button" class="hero-scroll-card" data-course-id="${escapeAttr(course.id)}" title="${escapeAttr(course.title)}">
+                    <img src="${escapeAttr(thumbSrc)}" ${cloudAttr} alt="${escapeAttr(course.title)}" class="hero-scroll-img" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
                     <div class="hero-scroll-scrim">
                         <span class="hero-scroll-cat">${course.category || 'Course'} · ${lessonsCount} ${lessonsCount === 1 ? 'Lesson' : 'Lessons'}</span>
                         <span class="hero-scroll-title">${course.title}</span>
@@ -2116,6 +2160,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 handleCourseSelect(card.getAttribute('data-course-id'));
             });
         });
+        hydrateCloudThumbImages(heroCoursesTrack);
     }
 
     // Render Course Cards
@@ -2214,12 +2259,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (videoCount > 0) breakdownParts.push(`${videoCount} Video`);
             if (testCount > 0) breakdownParts.push(`${testCount} Exam`);
 
-            const thumbSrc = course.thumbnail || DEFAULT_COURSE_THUMB;
+            const thumbSrc = resolveCourseThumb(course);
+            const cloudAttr = getCloudThumbAttr(course);
 
             return `
-                <article class="course-card" data-course-id="${course.id}">
+                <article class="course-card" data-course-id="${escapeAttr(course.id)}">
                     <div class="card-thumb-wrap">
-                        <img src="${thumbSrc}" alt="${course.title}" class="card-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
+                        <img src="${escapeAttr(thumbSrc)}" ${cloudAttr} alt="${escapeAttr(course.title)}" class="card-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
                     </div>
                     <div class="card-content">
                         <div class="card-kicker">
@@ -2265,6 +2311,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 handleCourseSelect(card.getAttribute('data-course-id'));
             });
         });
+        hydrateCloudThumbImages(coursesGrid);
     }
 
     window.addEventListener('registrations-updated', () => renderCourses());
@@ -3492,6 +3539,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (tabLoginBtn) tabLoginBtn.addEventListener('click', () => switchAuthTab('login'));
         if (tabSignupBtn) tabSignupBtn.addEventListener('click', () => switchAuthTab('signup'));
+
+        document.querySelectorAll('.google-student-auth-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                hideAuthError();
+                if (!window.UseasStore || typeof window.UseasStore.loginWithGoogleStudent !== 'function') {
+                    showAuthError('Google sign-in is not available right now.');
+                    return;
+                }
+                const prevHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Signing in...</span>';
+                try {
+                    const res = await window.UseasStore.loginWithGoogleStudent();
+                    if (res && res.error) {
+                        showAuthError(res.error);
+                        return;
+                    }
+                    closeAuthModal();
+                    updateStudentHeaderUI();
+                    renderCourses();
+                    showToast(`Welcome, ${(res && res.student && res.student.fullName) || 'Student'}! Progress synced across devices.`, 'success');
+                    if (pendingCourseIdAfterAuth) {
+                        const targetId = pendingCourseIdAfterAuth;
+                        pendingCourseIdAfterAuth = null;
+                        handleCourseSelect(targetId);
+                    }
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = prevHtml;
+                }
+            });
+        });
 
         document.querySelectorAll('.abhyasTriggerBtn').forEach(btn => {
             btn.addEventListener('click', () => {
