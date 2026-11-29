@@ -3180,6 +3180,165 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Student Password Change Modal Handlers
+        const openChangePasswordBtn = document.getElementById('openChangePasswordBtn');
+        const openLoginChangePwBtn = document.getElementById('openLoginChangePwBtn');
+        const changePasswordModal = document.getElementById('changePasswordModal');
+        const closeChangePasswordBtn = document.getElementById('closeChangePasswordBtn');
+        const cancelChangePasswordBtn = document.getElementById('cancelChangePasswordBtn');
+        const changePasswordForm = document.getElementById('changePasswordForm');
+        const cpErrorBox = document.getElementById('cpErrorBox');
+        const cpAccountSubtitle = document.getElementById('cpAccountSubtitle');
+        const cpIdentifierGroup = document.getElementById('cpIdentifierGroup');
+        const cpIdentifierInput = document.getElementById('cpIdentifierInput');
+        const cpCurrentPasswordGroup = document.getElementById('cpCurrentPasswordGroup');
+        const cpCurrentPasswordInput = document.getElementById('cpCurrentPasswordInput');
+        const cpNewPasswordInput = document.getElementById('cpNewPasswordInput');
+        const cpConfirmPasswordInput = document.getElementById('cpConfirmPasswordInput');
+
+        function showCpError(msg) {
+            if (cpErrorBox) {
+                cpErrorBox.textContent = msg;
+                cpErrorBox.style.display = 'block';
+            }
+        }
+
+        function hideCpError() {
+            if (cpErrorBox) {
+                cpErrorBox.style.display = 'none';
+                cpErrorBox.textContent = '';
+            }
+        }
+
+        function openChangePasswordModal(prefillIdentifier = '') {
+            if (!changePasswordModal) return;
+            if (profileDropdown) profileDropdown.classList.remove('active');
+            if (profileAvatarBtn) profileAvatarBtn.setAttribute('aria-expanded', 'false');
+            hideCpError();
+            if (changePasswordForm) changePasswordForm.reset();
+
+            // Reset visibility toggles back to password type
+            changePasswordModal.querySelectorAll('.toggle-pw-vis-btn').forEach(btn => {
+                const targetId = btn.getAttribute('data-target');
+                const input = targetId ? document.getElementById(targetId) : null;
+                if (input) input.type = 'password';
+                const icon = btn.querySelector('i');
+                if (icon) icon.className = 'fa-regular fa-eye';
+            });
+
+            const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
+            if (currentStudent) {
+                const hasExistingPassword = Boolean(currentStudent.password && String(currentStudent.password) !== '');
+                if (cpAccountSubtitle) {
+                    const label = currentStudent.email || currentStudent.sucCode || currentStudent.fullName || 'your account';
+                    cpAccountSubtitle.textContent = hasExistingPassword
+                        ? `Update password for ${label}`
+                        : `Set an account password for ${label}`;
+                }
+                if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'none';
+                if (cpIdentifierInput) cpIdentifierInput.required = false;
+                if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = hasExistingPassword ? 'flex' : 'none';
+                if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = hasExistingPassword;
+            } else {
+                if (cpAccountSubtitle) {
+                    cpAccountSubtitle.textContent = 'Enter your account details and current password to set a new password.';
+                }
+                if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'flex';
+                if (cpIdentifierInput) {
+                    cpIdentifierInput.required = true;
+                    cpIdentifierInput.value = prefillIdentifier || '';
+                }
+                if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = 'flex';
+                if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = true;
+            }
+
+            changePasswordModal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeChangePasswordModal() {
+            if (!changePasswordModal) return;
+            changePasswordModal.classList.remove('active');
+            document.body.style.overflow = 'auto';
+            hideCpError();
+        }
+
+        if (openChangePasswordBtn) {
+            openChangePasswordBtn.addEventListener('click', () => openChangePasswordModal());
+        }
+
+        if (openLoginChangePwBtn) {
+            openLoginChangePwBtn.addEventListener('click', () => {
+                const loginIdInput = document.getElementById('loginIdInput');
+                const prefill = loginIdInput ? loginIdInput.value.trim() : '';
+                closeAuthModal();
+                openChangePasswordModal(prefill);
+            });
+        }
+
+        if (closeChangePasswordBtn) closeChangePasswordBtn.addEventListener('click', closeChangePasswordModal);
+        if (cancelChangePasswordBtn) cancelChangePasswordBtn.addEventListener('click', closeChangePasswordModal);
+        if (changePasswordModal) {
+            changePasswordModal.addEventListener('click', (e) => {
+                if (e.target === changePasswordModal) closeChangePasswordModal();
+            });
+            changePasswordModal.querySelectorAll('.toggle-pw-vis-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('data-target');
+                    const input = targetId ? document.getElementById(targetId) : null;
+                    if (!input) return;
+                    const show = input.type === 'password';
+                    input.type = show ? 'text' : 'password';
+                    const icon = btn.querySelector('i');
+                    if (icon) icon.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+                });
+            });
+        }
+
+        if (changePasswordForm) {
+            changePasswordForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                hideCpError();
+                if (!window.UseasStore) return;
+
+                const currentStudent = window.UseasStore.getCurrentStudent();
+                const identifier = cpIdentifierInput ? cpIdentifierInput.value.trim() : '';
+                const currentPassword = cpCurrentPasswordInput ? cpCurrentPasswordInput.value : '';
+                const newPassword = cpNewPasswordInput ? cpNewPasswordInput.value : '';
+                const confirmPassword = cpConfirmPasswordInput ? cpConfirmPasswordInput.value : '';
+
+                if (!currentStudent && !identifier) {
+                    showCpError('Please enter your Email, Name, or SUC Code.');
+                    return;
+                }
+                if (newPassword.length < 4) {
+                    showCpError('New password must be at least 4 characters long.');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    showCpError('New password and confirm password do not match.');
+                    return;
+                }
+
+                const res = window.UseasStore.changeStudentPassword({
+                    studentId: currentStudent ? currentStudent.id : '',
+                    identifier,
+                    currentPassword,
+                    newPassword
+                });
+
+                if (res && res.error) {
+                    showCpError(res.error);
+                    return;
+                }
+
+                closeChangePasswordModal();
+                changePasswordForm.reset();
+                updateStudentHeaderUI();
+                showToast('Password changed successfully!', 'success');
+            });
+        }
+
         if (tabLoginBtn) tabLoginBtn.addEventListener('click', () => switchAuthTab('login'));
         if (tabSignupBtn) tabSignupBtn.addEventListener('click', () => switchAuthTab('signup'));
 
