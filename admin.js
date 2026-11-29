@@ -901,6 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             nextState ? `"${course.title}" published to users (Abhyas login active).` : `"${course.title}" unpublished from user portal.`,
                             nextState ? 'success' : 'info'
                         );
+                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -917,6 +918,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             nextState ? `"${course.title}" pinned to Top Courses.` : `"${course.title}" removed from Top Courses.`,
                             'success'
                         );
+                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -934,6 +936,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             nextState ? `"${course.title}" added to Scrolling Banner.` : `"${course.title}" hidden from Scrolling Banner.`,
                             'info'
                         );
+                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -2078,6 +2081,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (result.skippedCount > 0) msg += ` (${result.skippedCount} invalid skipped)`;
         if (result.storageWarning) msg += ' Note: Browser localStorage limit reached; reload may truncate oversized lists.';
         showToast(msg, result.storageWarning ? 'warning' : 'success');
+        remindIfCloudNotConnected();
     }
 
     function renderLessonsTable(course) {
