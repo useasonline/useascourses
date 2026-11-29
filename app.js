@@ -20,21 +20,47 @@ document.addEventListener('DOMContentLoaded', () => {
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[ch]));
     }
+    const cloudThumbMemoryCache = new Map();
     function resolveCourseThumb(course) {
         const raw = course && course.thumbnail ? course.thumbnail : '';
         const normalized = (window.UseasStore && typeof window.UseasStore.normalizeImageUrl === 'function')
             ? window.UseasStore.normalizeImageUrl(raw)
             : String(raw || '').trim();
         if (normalized.startsWith('firestore-img://')) {
-            return DEFAULT_COURSE_THUMB;
+            const imgId = normalized.slice('firestore-img://'.length);
+            return cloudThumbMemoryCache.get(imgId) || DEFAULT_COURSE_THUMB;
         }
         return normalized || DEFAULT_COURSE_THUMB;
     }
-    function getCloudThumbAttr() {
+    function getCloudThumbAttr(course) {
+        const raw = course && course.thumbnail ? String(course.thumbnail).trim() : '';
+        if (raw.startsWith('firestore-img://')) {
+            const imgId = raw.slice('firestore-img://'.length);
+            if (!cloudThumbMemoryCache.has(imgId)) {
+                return ` data-cloud-img-id="${escapeAttr(imgId)}"`;
+            }
+        }
         return '';
     }
-    function hydrateCloudThumbImages() {
-        return;
+    function hydrateCloudThumbImages(rootEl) {
+        if (!rootEl || !window.UseasFirebase || typeof window.UseasFirebase.getCourseImageFromCloud !== 'function') return;
+        const imgs = rootEl.querySelectorAll('img[data-cloud-img-id]');
+        imgs.forEach(img => {
+            const imgId = img.getAttribute('data-cloud-img-id');
+            if (!imgId) return;
+            if (cloudThumbMemoryCache.has(imgId)) {
+                img.src = cloudThumbMemoryCache.get(imgId);
+                img.removeAttribute('data-cloud-img-id');
+                return;
+            }
+            window.UseasFirebase.getCourseImageFromCloud(imgId).then(dataUrl => {
+                if (dataUrl) {
+                    cloudThumbMemoryCache.set(imgId, dataUrl);
+                    img.src = dataUrl;
+                }
+                img.removeAttribute('data-cloud-img-id');
+            }).catch(() => {});
+        });
     }
     const videoClickOverlay = document.getElementById('videoClickOverlay');
     const modalLessonTitle = document.getElementById('modalLessonTitle');
@@ -1157,23 +1183,23 @@ document.addEventListener('DOMContentLoaded', () => {
         updateStudentHeaderUI();
         renderCourses();
 
+        if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
+            Promise.race([
+                window.UseasStore.ready(),
+                new Promise(resolve => setTimeout(resolve, 3500))
+            ]).then(() => {
+                syncAbhyasLoginVisibility();
+                updateStudentHeaderUI();
+                renderCourses();
+            });
+        }
+
         window.addEventListener('courses-updated', () => renderCourses());
         window.addEventListener('focus', () => {
-            if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
-                window.UseasStore.syncFromServer();
-            }
             renderCourses();
         });
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
-                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
-                    window.UseasStore.syncFromServer();
-                }
-                renderCourses();
-            }
-        });
-        window.addEventListener('storage', (e) => {
-            if (!e.key || e.key === 'useas_courses_v1') {
                 renderCourses();
             }
         });
@@ -1181,8 +1207,11 @@ document.addEventListener('DOMContentLoaded', () => {
             updateStudentHeaderUI();
             renderCourses();
         });
+        window.addEventListener('registrations-updated', () => {
+            renderCourses();
+        });
         window.addEventListener('session-revoked', () => {
-            closeCoursePlayerModal();
+            closePlayerModal();
             updateStudentHeaderUI();
             renderCourses();
             showToast('Your session was signed out by the Superadmin Portal.', 'warning');
@@ -2100,19 +2129,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function getSafeAllCourses() {
         if (window.UseasStore && typeof window.UseasStore.getCourses === 'function') {
             const storeCourses = window.UseasStore.getCourses();
-            if (Array.isArray(storeCourses) && storeCourses.length > 0) {
+            if (Array.isArray(storeCourses)) {
                 return storeCourses;
             }
         }
-        try {
-            const raw = localStorage.getItem('useas_courses_v1');
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) {
-                    return parsed.filter(c => c && typeof c === 'object' && c.id);
-                }
-            }
-        } catch (e) {}
         return [];
     }
 
@@ -2440,14 +2460,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const loginIdLabel = document.getElementById('loginIdLabel');
         const loginIdInput = document.getElementById('loginIdInput');
         if (loginIdLabel) {
-            loginIdLabel.innerHTML = showSuc
-                ? '<i class="fa-solid fa-id-card"></i> SUC Code, Email or Student Name'
-                : '<i class="fa-solid fa-user"></i> Email or Student Name';
+            loginIdLabel.innerHTML = '<i class="fa-solid fa-envelope"></i> Registered Email';
         }
         if (loginIdInput) {
-            loginIdInput.placeholder = showSuc
-                ? 'Enter SUC Code, Email or Student Name'
-                : 'Enter Email or Student Name';
+            loginIdInput.placeholder = 'Enter Registered Email';
         }
 
         const lockedSubtitle = document.getElementById('lockedModalSubtitle');
@@ -2529,7 +2545,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (courseRegisterForm) {
-        courseRegisterForm.addEventListener('submit', (e) => {
+        courseRegisterForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!window.UseasStore) return;
             const currentStudent = window.UseasStore.getCurrentStudent();
@@ -2547,22 +2563,38 @@ document.addEventListener('DOMContentLoaded', () => {
             const email = document.getElementById('regEmailInput').value.trim();
             const presentStudy = document.getElementById('regPresentStudyInput').value.trim();
 
-            const res = window.UseasStore.registerCourse({
-                courseId,
-                courseTitle: course ? course.title : '',
-                studentId: currentStudent.id,
-                fullName,
-                sucCode,
-                collegeName,
-                email,
-                presentStudy
-            });
+            const regSubmitBtn = document.getElementById('regSubmitBtn');
+            const prevBtnHtml = regSubmitBtn ? regSubmitBtn.innerHTML : '';
+            if (regSubmitBtn) {
+                regSubmitBtn.disabled = true;
+                regSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Registering...';
+            }
 
-            if (res.success) {
-                closeCourseRegistrationModal();
-                showToast('Registration Successful! You have joined this course.', 'success');
-                renderCourses();
-                openCoursePlayer(courseId);
+            try {
+                const res = await window.UseasStore.registerCourse({
+                    courseId,
+                    courseTitle: course ? course.title : '',
+                    studentId: currentStudent.id,
+                    fullName,
+                    sucCode,
+                    collegeName,
+                    email,
+                    presentStudy
+                });
+
+                if (res && res.success) {
+                    closeCourseRegistrationModal();
+                    showToast('Registration Successful! You have joined this course.', 'success');
+                    renderCourses();
+                    openCoursePlayer(courseId);
+                } else {
+                    showToast((res && res.error) || 'Could not register for course.', 'danger');
+                }
+            } finally {
+                if (regSubmitBtn) {
+                    regSubmitBtn.disabled = false;
+                    regSubmitBtn.innerHTML = prevBtnHtml;
+                }
             }
         });
     }
@@ -3403,9 +3435,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (logoutBtn) {
-            logoutBtn.addEventListener('click', () => {
+            logoutBtn.addEventListener('click', async () => {
                 if (profileDropdown) profileDropdown.classList.remove('active');
-                if (window.UseasStore) window.UseasStore.logoutStudent();
+                if (window.UseasStore) await window.UseasStore.logoutStudent();
                 updateStudentHeaderUI();
                 showToast('Logged out of student account.', 'info');
             });
@@ -3448,7 +3480,6 @@ document.addEventListener('DOMContentLoaded', () => {
             hideCpError();
             if (changePasswordForm) changePasswordForm.reset();
 
-            // Reset visibility toggles back to password type
             changePasswordModal.querySelectorAll('.toggle-pw-vis-btn').forEach(btn => {
                 const targetId = btn.getAttribute('data-target');
                 const input = targetId ? document.getElementById(targetId) : null;
@@ -3457,30 +3488,64 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (icon) icon.className = 'fa-regular fa-eye';
             });
 
+            const fbUser = window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function'
+                ? window.UseasFirebase.getCurrentAuthUser()
+                : null;
             const currentStudent = window.UseasStore ? window.UseasStore.getCurrentStudent() : null;
-            if (currentStudent) {
-                const hasExistingPassword = Boolean(currentStudent.password && String(currentStudent.password) !== '');
-                if (cpAccountSubtitle) {
-                    const label = currentStudent.email || currentStudent.sucCode || currentStudent.fullName || 'your account';
-                    cpAccountSubtitle.textContent = hasExistingPassword
-                        ? `Update password for ${label}`
-                        : `Set an account password for ${label}`;
+            const newPwGroup = cpNewPasswordInput ? cpNewPasswordInput.closest('.form-group') : null;
+            const confirmPwGroup = cpConfirmPasswordInput ? cpConfirmPasswordInput.closest('.form-group') : null;
+            const saveBtn = document.getElementById('saveChangePasswordBtn');
+
+            if (currentStudent && fbUser) {
+                const hasPasswordProvider = Array.isArray(fbUser.providerIds) && fbUser.providerIds.includes('password');
+                const label = currentStudent.email || currentStudent.fullName || 'your account';
+                if (!hasPasswordProvider && Array.isArray(fbUser.providerIds) && fbUser.providerIds.includes('google.com')) {
+                    if (cpAccountSubtitle) {
+                        cpAccountSubtitle.textContent = `${label} uses Google Sign-In. Manage your password in Google Account settings.`;
+                    }
+                    if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'none';
+                    if (cpIdentifierInput) cpIdentifierInput.required = false;
+                    if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = 'none';
+                    if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = false;
+                    if (newPwGroup) newPwGroup.style.display = 'none';
+                    if (cpNewPasswordInput) cpNewPasswordInput.required = false;
+                    if (confirmPwGroup) confirmPwGroup.style.display = 'none';
+                    if (cpConfirmPasswordInput) cpConfirmPasswordInput.required = false;
+                    if (saveBtn) saveBtn.style.display = 'none';
+                } else {
+                    if (cpAccountSubtitle) cpAccountSubtitle.textContent = `Update password for ${label}`;
+                    if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'none';
+                    if (cpIdentifierInput) cpIdentifierInput.required = false;
+                    if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = hasPasswordProvider ? 'flex' : 'none';
+                    if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = hasPasswordProvider;
+                    if (newPwGroup) newPwGroup.style.display = 'flex';
+                    if (cpNewPasswordInput) cpNewPasswordInput.required = true;
+                    if (confirmPwGroup) confirmPwGroup.style.display = 'flex';
+                    if (cpConfirmPasswordInput) cpConfirmPasswordInput.required = true;
+                    if (saveBtn) {
+                        saveBtn.style.display = 'inline-flex';
+                        saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Password';
+                    }
                 }
-                if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'none';
-                if (cpIdentifierInput) cpIdentifierInput.required = false;
-                if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = hasExistingPassword ? 'flex' : 'none';
-                if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = hasExistingPassword;
             } else {
                 if (cpAccountSubtitle) {
-                    cpAccountSubtitle.textContent = 'Enter your account details and current password to set a new password.';
+                    cpAccountSubtitle.textContent = 'Enter your registered email to receive a Firebase password reset link.';
                 }
                 if (cpIdentifierGroup) cpIdentifierGroup.style.display = 'flex';
                 if (cpIdentifierInput) {
                     cpIdentifierInput.required = true;
                     cpIdentifierInput.value = prefillIdentifier || '';
                 }
-                if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = 'flex';
-                if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = true;
+                if (cpCurrentPasswordGroup) cpCurrentPasswordGroup.style.display = 'none';
+                if (cpCurrentPasswordInput) cpCurrentPasswordInput.required = false;
+                if (newPwGroup) newPwGroup.style.display = 'none';
+                if (cpNewPasswordInput) cpNewPasswordInput.required = false;
+                if (confirmPwGroup) confirmPwGroup.style.display = 'none';
+                if (cpConfirmPasswordInput) cpConfirmPasswordInput.required = false;
+                if (saveBtn) {
+                    saveBtn.style.display = 'inline-flex';
+                    saveBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send Reset Email';
+                }
             }
 
             changePasswordModal.classList.add('active');
@@ -3527,23 +3592,38 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (changePasswordForm) {
-            changePasswordForm.addEventListener('submit', (e) => {
+            changePasswordForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 hideCpError();
                 if (!window.UseasStore) return;
 
                 const currentStudent = window.UseasStore.getCurrentStudent();
+                const fbUser = window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function'
+                    ? window.UseasFirebase.getCurrentAuthUser()
+                    : null;
                 const identifier = cpIdentifierInput ? cpIdentifierInput.value.trim() : '';
                 const currentPassword = cpCurrentPasswordInput ? cpCurrentPasswordInput.value : '';
                 const newPassword = cpNewPasswordInput ? cpNewPasswordInput.value : '';
                 const confirmPassword = cpConfirmPasswordInput ? cpConfirmPasswordInput.value : '';
 
-                if (!currentStudent && !identifier) {
-                    showCpError('Please enter your Email, Name, or SUC Code.');
+                if (!currentStudent || !fbUser) {
+                    if (!identifier || !identifier.includes('@')) {
+                        showCpError('Please enter your registered Email address.');
+                        return;
+                    }
+                    const resetRes = await window.UseasStore.changeStudentPassword({ identifier });
+                    if (resetRes && resetRes.error) {
+                        showCpError(resetRes.error);
+                        return;
+                    }
+                    closeChangePasswordModal();
+                    changePasswordForm.reset();
+                    showToast((resetRes && resetRes.message) || 'Password reset email sent! Check your inbox.', 'success');
                     return;
                 }
-                if (newPassword.length < 4) {
-                    showCpError('New password must be at least 4 characters long.');
+
+                if (newPassword.length < 6) {
+                    showCpError('New password must be at least 6 characters long.');
                     return;
                 }
                 if (newPassword !== confirmPassword) {
@@ -3551,8 +3631,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                const res = window.UseasStore.changeStudentPassword({
-                    studentId: currentStudent ? currentStudent.id : '',
+                const res = await window.UseasStore.changeStudentPassword({
+                    studentId: currentStudent.id,
                     identifier,
                     currentPassword,
                     newPassword
@@ -3586,14 +3666,6 @@ document.addEventListener('DOMContentLoaded', () => {
             syncAbhyasLoginVisibility();
             if (!isAbhyasLoginPublished() && abhyasFormContainer && abhyasFormContainer.style.display !== 'none') {
                 switchAuthTab('login');
-            }
-        });
-        window.addEventListener('storage', (e) => {
-            if (e.key === 'useas_site_settings_v1') {
-                syncAbhyasLoginVisibility();
-                if (!isAbhyasLoginPublished() && abhyasFormContainer && abhyasFormContainer.style.display !== 'none') {
-                    switchAuthTab('login');
-                }
             }
         });
 
@@ -3749,31 +3821,84 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (abhyasConfirmLoginBtn) {
-            abhyasConfirmLoginBtn.addEventListener('click', () => {
+            abhyasConfirmLoginBtn.addEventListener('click', async () => {
                 if (!verifiedAbhyasStudent) return;
-                if (window.UseasStore) {
-                    window.UseasStore.loginOrRegisterAbhyasStudent({
-                        name: verifiedAbhyasStudent.name,
-                        email: verifiedAbhyasStudent.email,
-                        group: verifiedAbhyasStudent.group,
-                        sucCode: verifiedAbhyasStudent.sucCode
-                    });
-                }
+                hideAuthError();
+                const prevHtml = abhyasConfirmLoginBtn.innerHTML;
+                abhyasConfirmLoginBtn.disabled = true;
+                abhyasConfirmLoginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+                try {
+                    if (window.UseasStore) {
+                        const res = await window.UseasStore.loginOrRegisterAbhyasStudent({
+                            name: verifiedAbhyasStudent.name,
+                            email: verifiedAbhyasStudent.email,
+                            group: verifiedAbhyasStudent.group,
+                            sucCode: verifiedAbhyasStudent.sucCode
+                        });
+                        if (res && res.error) {
+                            showAuthError(res.error);
+                            return;
+                        }
+                    }
 
-                verifiedAbhyasStudent = null;
-                closeAuthModal();
-                if (abhyasSucInput) abhyasSucInput.value = '';
-                if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
-                if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
-                updateStudentHeaderUI();
-                showToast('Abhyas SUC verified! Access to published courses unlocked.', 'success');
+                    verifiedAbhyasStudent = null;
+                    closeAuthModal();
+                    if (abhyasSucInput) abhyasSucInput.value = '';
+                    if (abhyasDetailsCard) abhyasDetailsCard.style.display = 'none';
+                    if (abhyasSucForm) abhyasSucForm.style.display = 'flex';
+                    updateStudentHeaderUI();
+                    showToast('Abhyas SUC verified! Access to published courses unlocked.', 'success');
 
-                if (pendingCourseIdAfterAuth) {
-                    const targetId = pendingCourseIdAfterAuth;
-                    pendingCourseIdAfterAuth = null;
-                    handleCourseSelect(targetId);
+                    if (pendingCourseIdAfterAuth) {
+                        const targetId = pendingCourseIdAfterAuth;
+                        pendingCourseIdAfterAuth = null;
+                        handleCourseSelect(targetId);
+                    }
+                } finally {
+                    abhyasConfirmLoginBtn.disabled = false;
+                    abhyasConfirmLoginBtn.innerHTML = prevHtml;
                 }
             });
+        }
+
+        const handleGoogleStudentAuth = async (btnEl) => {
+            hideAuthError();
+            if (!window.UseasStore || typeof window.UseasStore.signInStudentWithGoogle !== 'function') return;
+            const prevHtml = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting Google...';
+            }
+            try {
+                const res = await window.UseasStore.signInStudentWithGoogle();
+                if (res && res.error) {
+                    showAuthError(res.error);
+                } else {
+                    closeAuthModal();
+                    updateStudentHeaderUI();
+                    renderCourses();
+                    showToast(`Welcome, ${(res.student && res.student.fullName) || 'Student'}!`, 'success');
+                    if (pendingCourseIdAfterAuth) {
+                        const targetId = pendingCourseIdAfterAuth;
+                        pendingCourseIdAfterAuth = null;
+                        handleCourseSelect(targetId);
+                    }
+                }
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = prevHtml;
+                }
+            }
+        };
+
+        const studentGoogleLoginBtn = document.getElementById('studentGoogleLoginBtn');
+        const studentGoogleSignupBtn = document.getElementById('studentGoogleSignupBtn');
+        if (studentGoogleLoginBtn) {
+            studentGoogleLoginBtn.addEventListener('click', () => handleGoogleStudentAuth(studentGoogleLoginBtn));
+        }
+        if (studentGoogleSignupBtn) {
+            studentGoogleSignupBtn.addEventListener('click', () => handleGoogleStudentAuth(studentGoogleSignupBtn));
         }
 
         if (signupForm) {
@@ -3793,29 +3918,42 @@ document.addEventListener('DOMContentLoaded', () => {
                     showAuthError('Please fill in all student information fields.');
                     return;
                 }
-
+                if (password.length < 6) {
+                    showAuthError('Password must be at least 6 characters long.');
+                    return;
+                }
                 if (password !== confirmPassword) {
                     showAuthError('Passwords do not match! Please check and re-enter both passwords.');
                     return;
                 }
 
-                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
-                    await window.UseasStore.syncFromServer(true);
+                const signupBtn = document.getElementById('signupSubmitBtn');
+                const prevHtml = signupBtn ? signupBtn.innerHTML : '';
+                if (signupBtn) {
+                    signupBtn.disabled = true;
+                    signupBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
                 }
 
-                const res = window.UseasStore.registerStudent({ fullName, sucCode, email, password });
-                if (res.error) {
-                    showAuthError(res.error);
-                } else {
-                    closeAuthModal();
-                    signupForm.reset();
-                    updateStudentHeaderUI();
-                    renderCourses();
-                    showToast(`Welcome, ${res.student.fullName}! Your account is created & logged in.`, 'success');
-                    if (pendingCourseIdAfterAuth) {
-                        const targetId = pendingCourseIdAfterAuth;
-                        pendingCourseIdAfterAuth = null;
-                        handleCourseSelect(targetId);
+                try {
+                    const res = await window.UseasStore.registerStudent({ fullName, sucCode, email, password });
+                    if (res.error) {
+                        showAuthError(res.error);
+                    } else {
+                        closeAuthModal();
+                        signupForm.reset();
+                        updateStudentHeaderUI();
+                        renderCourses();
+                        showToast(`Welcome, ${res.student.fullName}! Your account is created & logged in.`, 'success');
+                        if (pendingCourseIdAfterAuth) {
+                            const targetId = pendingCourseIdAfterAuth;
+                            pendingCourseIdAfterAuth = null;
+                            handleCourseSelect(targetId);
+                        }
+                    }
+                } finally {
+                    if (signupBtn) {
+                        signupBtn.disabled = false;
+                        signupBtn.innerHTML = prevHtml;
                     }
                 }
             });
@@ -3830,31 +3968,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 const password = document.getElementById('loginPasswordInput').value;
 
                 if (!identifier || !password) {
-                    showAuthError(
-                        isStudentSucFieldVisible()
-                            ? 'Please enter your SUC Code, Email or Student Name and password.'
-                            : 'Please enter your Email or Student Name and password.'
-                    );
+                    showAuthError('Please enter your registered Email and password.');
                     return;
                 }
 
-                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
-                    await window.UseasStore.syncFromServer(true);
+                const loginBtn = document.getElementById('loginSubmitBtn');
+                const prevHtml = loginBtn ? loginBtn.innerHTML : '';
+                if (loginBtn) {
+                    loginBtn.disabled = true;
+                    loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing In...';
                 }
 
-                const res = window.UseasStore.loginStudent(identifier, password);
-                if (res.error) {
-                    showAuthError(res.error);
-                } else {
-                    closeAuthModal();
-                    loginForm.reset();
-                    updateStudentHeaderUI();
-                    renderCourses();
-                    showToast(`Welcome back, ${res.student.fullName}!`, 'success');
-                    if (pendingCourseIdAfterAuth) {
-                        const targetId = pendingCourseIdAfterAuth;
-                        pendingCourseIdAfterAuth = null;
-                        handleCourseSelect(targetId);
+                try {
+                    const res = await window.UseasStore.loginStudent(identifier, password);
+                    if (res.error) {
+                        showAuthError(res.error);
+                    } else {
+                        closeAuthModal();
+                        loginForm.reset();
+                        updateStudentHeaderUI();
+                        renderCourses();
+                        showToast(`Welcome back, ${res.student.fullName}!`, 'success');
+                        if (pendingCourseIdAfterAuth) {
+                            const targetId = pendingCourseIdAfterAuth;
+                            pendingCourseIdAfterAuth = null;
+                            handleCourseSelect(targetId);
+                        }
+                    }
+                } finally {
+                    if (loginBtn) {
+                        loginBtn.disabled = false;
+                        loginBtn.innerHTML = prevHtml;
                     }
                 }
             });
