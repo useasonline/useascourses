@@ -886,7 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (openAdminSettingsBtn) {
             openAdminSettingsBtn.addEventListener('click', () => {
                 const profile = window.UseasStore.getAdminProfile();
-                adminEmailSettingInput.value = profile.email || 'ssrdevelopers@gmail.com';
+                adminEmailSettingInput.value = profile.email || 'ssrsdevelopers@gmail.com';
                 adminNameSettingInput.value = profile.name || 'Superadmin';
                 adminNewPasswordInput.value = '';
                 adminConfirmPasswordInput.value = '';
