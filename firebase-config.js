@@ -165,28 +165,85 @@ async function testConnection() {
     }
 }
 
+async function loadFirebaseConfigPayload() {
+    const normalizeConfig = (cfg) => {
+        if (!cfg || typeof cfg !== "object") return null;
+        if (!cfg.apiKey || !cfg.projectId || cfg.projectId === "remixed-project-id") return null;
+        return {
+            apiKey: cfg.apiKey || "",
+            authDomain: cfg.authDomain || "",
+            databaseURL: cfg.databaseURL || "",
+            projectId: cfg.projectId || "",
+            firestoreDatabaseId: cfg.firestoreDatabaseId || "",
+            storageBucket: cfg.storageBucket || "",
+            messagingSenderId: cfg.messagingSenderId || "",
+            appId: cfg.appId || "",
+            measurementId: cfg.measurementId || ""
+        };
+    };
+
+    const apiCandidates = [];
+    try {
+        apiCandidates.push(new URL("./api/firebase-config", import.meta.url).href);
+    } catch (e) {}
+    if (typeof window !== "undefined" && window.location && window.location.origin) {
+        const rootApi = `${window.location.origin}/api/firebase-config`;
+        if (!apiCandidates.includes(rootApi)) apiCandidates.push(rootApi);
+    }
+
+    for (const url of apiCandidates) {
+        try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            const ct = res.headers.get("content-type") || "";
+            if (!ct.includes("application/json")) continue;
+            const payload = await res.json();
+            if (payload && payload.configured && payload.config) {
+                const normalized = normalizeConfig(payload.config);
+                if (normalized) return normalized;
+            }
+        } catch (e) {}
+    }
+
+    const staticCandidates = [];
+    try {
+        staticCandidates.push(new URL("./firebase-applet-config.json", import.meta.url).href);
+    } catch (e) {}
+    staticCandidates.push("./firebase-applet-config.json");
+
+    for (const url of staticCandidates) {
+        try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            const raw = await res.json();
+            const normalized = normalizeConfig(raw && raw.config ? raw.config : raw);
+            if (normalized) return normalized;
+        } catch (e) {}
+    }
+
+    return null;
+}
+
 async function initFirebase() {
     try {
-        const res = await fetch("/api/firebase-config", { cache: "no-store" });
-        if (!res.ok) return null;
-        const payload = await res.json();
-        if (!payload || !payload.configured || !payload.config || !payload.config.apiKey) {
+        const config = await loadFirebaseConfigPayload();
+        if (!config) {
             console.info("Firebase not configured.");
             return null;
         }
 
-        firebaseConfigPayload = payload.config;
-        app = getApps().find(a => a.name === "[DEFAULT]") || initializeApp(payload.config);
+        firebaseConfigPayload = config;
+        app = getApps().find(a => a.name === "[DEFAULT]") || initializeApp(config);
         try {
-            if (payload.config.measurementId) {
+            if (config.measurementId) {
                 analytics = getAnalytics(app);
             }
         } catch (e) {
             console.log("Firebase Analytics initialization skipped or offline:", e);
         }
 
-        db = payload.config.firestoreDatabaseId
-            ? getFirestore(app, payload.config.firestoreDatabaseId)
+        db = config.firestoreDatabaseId
+            ? getFirestore(app, config.firestoreDatabaseId)
             : getFirestore(app);
         auth = getAuth(app);
         try {
@@ -197,12 +254,20 @@ async function initFirebase() {
 
         await new Promise((resolve) => {
             let settled = false;
+            const safetyTimer = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    authReady = true;
+                    resolve();
+                }
+            }, 3000);
             onAuthStateChanged(auth, async (user) => {
                 currentAuthUser = user || null;
                 await resolveAdminAllowlist(currentAuthUser);
                 authReady = true;
                 if (!settled) {
                     settled = true;
+                    clearTimeout(safetyTimer);
                     resolve();
                 }
                 window.dispatchEvent(new CustomEvent("firebase-auth-changed", {
@@ -1395,6 +1460,5 @@ window.UseasFirebase = db ? {
     }
 } : null;
 
-if (window.UseasFirebase) {
-    window.dispatchEvent(new CustomEvent("firebase-ready"));
-}
+window.__UseasFirebaseInitDone = true;
+window.dispatchEvent(new CustomEvent("firebase-ready"));
