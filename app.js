@@ -30,23 +30,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return normalized || DEFAULT_COURSE_THUMB;
     }
-    function getCloudThumbAttr(course) {
-        const raw = course && course.thumbnail ? String(course.thumbnail).trim() : '';
-        if (raw.startsWith('firestore-img://')) {
-            return `data-cloud-img-id="${escapeAttr(raw.slice('firestore-img://'.length))}"`;
-        }
+    function getCloudThumbAttr() {
         return '';
     }
-    function hydrateCloudThumbImages(rootEl) {
-        if (!rootEl || !window.UseasFirebase || typeof window.UseasFirebase.getCourseImageFromCloud !== 'function') return;
-        rootEl.querySelectorAll('img[data-cloud-img-id]').forEach(imgEl => {
-            const imgId = imgEl.getAttribute('data-cloud-img-id');
-            if (imgId) {
-                window.UseasFirebase.getCourseImageFromCloud(imgId).then(dataUrl => {
-                    if (dataUrl) imgEl.src = dataUrl;
-                }).catch(() => {});
-            }
-        });
+    function hydrateCloudThumbImages() {
+        return;
     }
     const videoClickOverlay = document.getElementById('videoClickOverlay');
     const modalLessonTitle = document.getElementById('modalLessonTitle');
@@ -1170,7 +1158,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCourses();
 
         window.addEventListener('courses-updated', () => renderCourses());
-        window.addEventListener('firebase-ready', () => renderCourses());
         window.addEventListener('focus', () => {
             if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
                 window.UseasStore.syncFromServer();
@@ -1193,6 +1180,12 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('student-auth-changed', () => {
             updateStudentHeaderUI();
             renderCourses();
+        });
+        window.addEventListener('session-revoked', () => {
+            closeCoursePlayerModal();
+            updateStudentHeaderUI();
+            renderCourses();
+            showToast('Your session was signed out by the Superadmin Portal.', 'warning');
         });
         window.addEventListener('progress-updated', () => {
             renderCourses();
@@ -3579,38 +3572,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (tabLoginBtn) tabLoginBtn.addEventListener('click', () => switchAuthTab('login'));
         if (tabSignupBtn) tabSignupBtn.addEventListener('click', () => switchAuthTab('signup'));
-
-        document.querySelectorAll('.google-student-auth-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                hideAuthError();
-                if (!window.UseasStore || typeof window.UseasStore.loginWithGoogleStudent !== 'function') {
-                    showAuthError('Google sign-in is not available right now.');
-                    return;
-                }
-                const prevHtml = btn.innerHTML;
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Signing in...</span>';
-                try {
-                    const res = await window.UseasStore.loginWithGoogleStudent();
-                    if (res && res.error) {
-                        showAuthError(res.error);
-                        return;
-                    }
-                    closeAuthModal();
-                    updateStudentHeaderUI();
-                    renderCourses();
-                    showToast(`Welcome, ${(res && res.student && res.student.fullName) || 'Student'}! Progress synced across devices.`, 'success');
-                    if (pendingCourseIdAfterAuth) {
-                        const targetId = pendingCourseIdAfterAuth;
-                        pendingCourseIdAfterAuth = null;
-                        handleCourseSelect(targetId);
-                    }
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = prevHtml;
-                }
-            });
-        });
 
         document.querySelectorAll('.abhyasTriggerBtn').forEach(btn => {
             btn.addEventListener('click', () => {
