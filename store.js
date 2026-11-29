@@ -26,6 +26,9 @@ const DEFAULT_ADMIN_PROFILE = {
     photo: ''
 };
 
+const DEFAULT_THUMB_FULLSTACK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234338ca'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g1)'/%3E%3Ccircle cx='680' cy='90' r='120' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='120' cy='380' r='140' fill='rgba(255,255,255,0.06)'/%3E%3Ctext x='60' y='205' fill='%23ffffff' font-family='Arial,sans-serif' font-size='44' font-weight='bold'%3EFull-Stack Web Dev%3C/text%3E%3Ctext x='60' y='258' fill='%23e0e7ff' font-family='Arial,sans-serif' font-size='24'%3EHTML · CSS · JavaScript · React · Node.js%3C/text%3E%3C/svg%3E";
+const DEFAULT_THUMB_PYTHON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g2)'/%3E%3Ccircle cx='690' cy='360' r='130' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='110' cy='90' r='110' fill='rgba(255,255,255,0.06)'/%3E%3Ctext x='60' y='205' fill='%23ffffff' font-family='Arial,sans-serif' font-size='44' font-weight='bold'%3EPython Essentials%3C/text%3E%3Ctext x='60' y='258' fill='%23dbeafe' font-family='Arial,sans-serif' font-size='24'%3ECore Syntax · Data Structures · Practice%3C/text%3E%3C/svg%3E";
+
 const DEFAULT_COURSES = [
     {
         id: 'course-101',
@@ -35,7 +38,7 @@ const DEFAULT_COURSES = [
         isTop: true,
         isScrolling: true,
         isPublished: true,
-        thumbnail: '/src/assets/images/course_fullstack_web_1795867329836.jpg',
+        thumbnail: DEFAULT_THUMB_FULLSTACK,
         description: 'Learn HTML, CSS, JavaScript, React, and Node.js to build modern web applications from scratch.',
         lessons: [
             {
@@ -102,7 +105,7 @@ const DEFAULT_COURSES = [
         isTop: false,
         isScrolling: true,
         isPublished: true,
-        thumbnail: '/src/assets/images/course_python_essentials_1795867330752.jpg',
+        thumbnail: DEFAULT_THUMB_PYTHON,
         description: 'Master Python fundamentals, data structures, object-oriented programming, and automation scripts.',
         lessons: [
             {
@@ -189,8 +192,11 @@ class StoreManager {
                     ? parsed
                         .filter(c => c && typeof c === 'object' && c.id)
                         .map(c => {
-                            if (defaultThumbMap.has(c.id) && typeof c.thumbnail === 'string' && c.thumbnail.includes('images.unsplash.com')) {
+                            if (defaultThumbMap.has(c.id) && typeof c.thumbnail === 'string' && (c.thumbnail.includes('images.unsplash.com') || c.thumbnail.startsWith('/src/assets/images/'))) {
                                 return { ...c, thumbnail: defaultThumbMap.get(c.id) };
+                            }
+                            if (typeof c.thumbnail === 'string' && c.thumbnail.startsWith('/src/assets/images/')) {
+                                return { ...c, thumbnail: DEFAULT_THUMB_FULLSTACK };
                             }
                             return c;
                         })
@@ -829,6 +835,8 @@ class StoreManager {
             totalQuestions: scoreData.totalQuestions || 0,
             percentage: scoreData.percentage || 0,
             passed: scoreData.passed || false,
+            compilerLanguage: scoreData.compilerLanguage || '',
+            codingNotes: scoreData.codingNotes || '',
             attemptedAt: Date.now()
         };
 
@@ -1239,6 +1247,144 @@ class StoreManager {
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('registrations-updated'));
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
+        }
+        return true;
+    }
+
+    updateStudentAccount(match = {}, updates = {}) {
+        const origId = String(match.studentId || '').trim();
+        const origSuc = String(match.sucCode || '').trim().toUpperCase();
+        const origEmail = String(match.email || '').trim().toLowerCase();
+
+        const newFullName = updates.fullName !== undefined ? String(updates.fullName).trim() : undefined;
+        const newSucCode = updates.sucCode !== undefined ? String(updates.sucCode).trim().toUpperCase() : undefined;
+        const newEmail = updates.email !== undefined ? String(updates.email).trim().toLowerCase() : undefined;
+        const newCollegeName = updates.collegeName !== undefined ? String(updates.collegeName).trim() : undefined;
+        const newPresentStudy = updates.presentStudy !== undefined ? String(updates.presentStudy).trim() : undefined;
+        const newPassword = updates.password ? String(updates.password) : undefined;
+
+        const matchesTarget = (rec) => {
+            if (!rec || typeof rec !== 'object') return false;
+            const recId = rec.id ? String(rec.id).trim() : '';
+            const recStudentId = rec.studentId ? String(rec.studentId).trim() : '';
+            const recSuc = rec.sucCode ? String(rec.sucCode).trim().toUpperCase() : '';
+            const recEmail = rec.email ? String(rec.email).trim().toLowerCase() : '';
+            return (
+                (origId && (recId === origId || recStudentId === origId)) ||
+                (origSuc && origSuc !== 'N/A' && recSuc === origSuc) ||
+                (origEmail && origEmail !== 'n/a' && recEmail === origEmail)
+            );
+        };
+
+        let updatedStudentRef = null;
+        const allStudents = this.getStudents();
+        let foundInStudents = false;
+
+        this.students = allStudents.map(st => {
+            if (!matchesTarget(st)) return st;
+            foundInStudents = true;
+            const next = {
+                ...st,
+                ...(newFullName !== undefined && newFullName !== '' ? { fullName: newFullName } : {}),
+                ...(newSucCode !== undefined ? { sucCode: newSucCode } : {}),
+                ...(newEmail !== undefined ? { email: newEmail } : {}),
+                ...(newCollegeName !== undefined ? { collegeName: newCollegeName } : {}),
+                ...(newPresentStudy !== undefined ? { presentStudy: newPresentStudy, group: newPresentStudy } : {}),
+                ...(newPassword ? { password: newPassword } : {})
+            };
+            updatedStudentRef = next;
+            return next;
+        });
+
+        if (!foundInStudents && (newFullName || newEmail || newSucCode)) {
+            const created = {
+                id: origId || ('std-' + Date.now()),
+                fullName: newFullName || 'Student',
+                sucCode: newSucCode || (origSuc !== 'N/A' ? origSuc : ''),
+                email: newEmail || (origEmail !== 'n/a' ? origEmail : ''),
+                collegeName: newCollegeName || '',
+                presentStudy: newPresentStudy || '',
+                group: newPresentStudy || '',
+                password: newPassword || '',
+                createdAt: Date.now()
+            };
+            this.students.push(created);
+            updatedStudentRef = created;
+        }
+
+        this.registrations = this.getCourseRegistrations().map(reg => {
+            if (!matchesTarget(reg)) return reg;
+            return {
+                ...reg,
+                ...(updatedStudentRef && updatedStudentRef.id ? { studentId: updatedStudentRef.id } : {}),
+                ...(newFullName !== undefined && newFullName !== '' ? { fullName: newFullName } : {}),
+                ...(newSucCode !== undefined ? { sucCode: newSucCode } : {}),
+                ...(newEmail !== undefined ? { email: newEmail } : {}),
+                ...(newCollegeName !== undefined ? { collegeName: newCollegeName } : {}),
+                ...(newPresentStudy !== undefined ? { presentStudy: newPresentStudy } : {})
+            };
+        });
+
+        const current = this.getCurrentStudent();
+        if (current && matchesTarget(current) && updatedStudentRef) {
+            this.currentStudent = updatedStudentRef;
+            try {
+                localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updatedStudentRef));
+            } catch (e) {}
+        }
+
+        try {
+            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
+            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
+        } catch (e) {}
+
+        if (typeof window !== 'undefined' && window.UseasFirebase) {
+            try {
+                window.UseasFirebase.syncStudentsToCloud(this.students);
+                window.UseasFirebase.syncRegistrationsToCloud(this.registrations);
+            } catch (e) {}
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+        }
+        return { success: true, student: updatedStudentRef };
+    }
+
+    removeCourseRegistration(registrationId, courseId = '', match = {}) {
+        const normRegId = String(registrationId || '').trim();
+        const normCourseId = String(courseId || '').trim();
+        const normSuc = String(match.sucCode || '').trim().toUpperCase();
+        const normEmail = String(match.email || '').trim().toLowerCase();
+        const normStudentId = String(match.studentId || '').trim();
+
+        if (normRegId) this.deletedRegistrationIds.add(normRegId);
+
+        this.registrations = this.getCourseRegistrations().filter(r => {
+            if (!r) return false;
+            if (normRegId && r.id === normRegId) return false;
+            if (!normRegId && normCourseId && r.courseId === normCourseId) {
+                const sameStudent = (normStudentId && r.studentId === normStudentId) ||
+                    (normSuc && r.sucCode && r.sucCode.toUpperCase() === normSuc) ||
+                    (normEmail && r.email && r.email.toLowerCase() === normEmail);
+                if (sameStudent) return false;
+            }
+            return true;
+        });
+
+        try {
+            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
+        } catch (e) {}
+
+        if (typeof window !== 'undefined' && window.UseasFirebase) {
+            try {
+                window.UseasFirebase.syncRegistrationsToCloud(this.registrations);
+            } catch (e) {}
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
         }
         return true;
     }
