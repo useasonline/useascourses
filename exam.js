@@ -11,7 +11,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // DOM Elements
     const examCourseTitle = document.getElementById('examCourseTitle');
     const examTitle = document.getElementById('examTitle');
+    const examTimerBadge = document.getElementById('examTimerBadge');
     const examTimer = document.getElementById('examTimer');
+    const examHeaderProgressText = document.getElementById('examHeaderProgressText');
+    const examTimeWarningBanner = document.getElementById('examTimeWarningBanner');
+    const examTimeWarningText = document.getElementById('examTimeWarningText');
+    const dismissTimeWarningBtn = document.getElementById('dismissTimeWarningBtn');
+    const examProgressCard = document.getElementById('examProgressCard');
+    const examProgressCounts = document.getElementById('examProgressCounts');
+    const examProgressRemaining = document.getElementById('examProgressRemaining');
+    const examProgressPercent = document.getElementById('examProgressPercent');
+    const examProgressFill = document.getElementById('examProgressFill');
+    const examQuestionNavDots = document.getElementById('examQuestionNavDots');
     const examInstructions = document.getElementById('examInstructions');
     const examMetaSummaryBadge = document.getElementById('examMetaSummaryBadge');
     const examWorkspaceGrid = document.getElementById('examWorkspaceGrid');
@@ -49,11 +60,80 @@ document.addEventListener('DOMContentLoaded', () => {
     let questions = [];
     let userAnswers = {};
     let timerInterval = null;
+    let totalDurationSec = 15 * 60;
+    let examEndTimeMs = 0;
     let timeRemainingSec = 15 * 60;
     let violationCount = 0;
     let webcamStream = null;
     let activeCompilerUrl = '';
     let isCompilerActive = false;
+    let isExamSubmitted = false;
+    let warningToastShown = false;
+    let criticalToastShown = false;
+    let warningDismissedAtTier = '';
+
+    function getExamAttemptStorageKey() {
+        const student = window.UseasStore && typeof window.UseasStore.getCurrentStudent === 'function'
+            ? window.UseasStore.getCurrentStudent()
+            : null;
+        const studentKey = student && (student.id || student.email || student.sucCode)
+            ? String(student.id || student.email || student.sucCode).trim().toLowerCase()
+            : 'guest';
+        const cId = course ? course.id : (courseId || 'demo-course');
+        const lId = lesson ? lesson.id : (lessonId || 'demo-exam-1');
+        return `useas_exam_attempt_v1:${studentKey}:${cId}:${lId}`;
+    }
+
+    function loadExamAttemptState() {
+        try {
+            const raw = localStorage.getItem(getExamAttemptStorageKey());
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveExamAttemptState() {
+        if (isExamSubmitted) return;
+        try {
+            const payload = {
+                endTimeMs: examEndTimeMs,
+                durationSec: totalDurationSec,
+                answers: userAnswers,
+                codingNotes: examCodingSubmissionInput ? examCodingSubmissionInput.value : ''
+            };
+            localStorage.setItem(getExamAttemptStorageKey(), JSON.stringify(payload));
+        } catch (e) {}
+    }
+
+    function clearExamAttemptState() {
+        try {
+            localStorage.removeItem(getExamAttemptStorageKey());
+        } catch (e) {}
+    }
+
+    function showExamToast(message, type = 'warning') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        const iconClass = type === 'danger' || type === 'error'
+            ? 'fa-triangle-exclamation'
+            : (type === 'success' ? 'fa-circle-check' : 'fa-hourglass-half');
+        toast.innerHTML = `
+            <div class="toast-icon-wrapper">
+                <i class="fa-solid ${iconClass}"></i>
+            </div>
+            <span>${escapeHtml(message)}</span>
+        `;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.classList.add('toast-hiding');
+            setTimeout(() => toast.remove(), 300);
+        }, 4200);
+    }
 
     function escapeHtml(str) {
         return String(str == null ? '' : str)
@@ -231,18 +311,49 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Restore persisted attempt state (timer + answers + coding notes across refreshes)
+        const durationMins = parseInt(examData.durationMins, 10) || 15;
+        totalDurationSec = Math.max(60, durationMins * 60);
+        const savedAttempt = loadExamAttemptState();
+        if (savedAttempt && typeof savedAttempt.endTimeMs === 'number' && savedAttempt.endTimeMs > 0) {
+            examEndTimeMs = savedAttempt.endTimeMs;
+            if (savedAttempt.answers && typeof savedAttempt.answers === 'object') {
+                userAnswers = savedAttempt.answers;
+            }
+            if (examCodingSubmissionInput && typeof savedAttempt.codingNotes === 'string') {
+                examCodingSubmissionInput.value = savedAttempt.codingNotes;
+            }
+        } else {
+            examEndTimeMs = Date.now() + totalDurationSec * 1000;
+            saveExamAttemptState();
+        }
+        timeRemainingSec = Math.max(0, Math.ceil((examEndTimeMs - Date.now()) / 1000));
+
+        if (dismissTimeWarningBtn && examTimeWarningBanner) {
+            dismissTimeWarningBtn.addEventListener('click', () => {
+                warningDismissedAtTier = examTimeWarningBanner.classList.contains('critical') ? 'critical' : 'warning';
+                examTimeWarningBanner.style.display = 'none';
+            });
+        }
+
+        if (examCodingSubmissionInput) {
+            examCodingSubmissionInput.addEventListener('input', () => {
+                saveExamAttemptState();
+                updateExamProgressUI();
+            });
+        }
+
         // Setup Anti-Cheating Protection
         setupSecurityProtections();
 
         // Initialize Live Webcam Stream
         initWebcamStream();
 
-        // Render Questions
+        // Render Questions & Progress Tracker
         renderQuestions();
+        updateExamProgressUI();
 
-        // Start Countdown Timer
-        const durationMins = parseInt(examData.durationMins, 10) || 15;
-        timeRemainingSec = durationMins * 60;
+        // Start Persistent Countdown Timer
         startTimer();
 
         // Form Submit
@@ -331,14 +442,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Timer Countdown
+    // Persistent Timer Countdown with Expiration Warning Notifications
     function startTimer() {
         if (timerInterval) clearInterval(timerInterval);
-        updateTimerDisplay();
+        syncRemainingTimeAndAlerts();
+
+        if (timeRemainingSec <= 0) {
+            showViolation('⏳ Time expired! Auto-submitting your examination.');
+            submitExam();
+            return;
+        }
 
         timerInterval = setInterval(() => {
-            timeRemainingSec--;
-            updateTimerDisplay();
+            syncRemainingTimeAndAlerts();
 
             if (timeRemainingSec <= 0) {
                 clearInterval(timerInterval);
@@ -348,13 +464,155 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 1000);
     }
 
+    function syncRemainingTimeAndAlerts() {
+        timeRemainingSec = Math.max(0, Math.ceil((examEndTimeMs - Date.now()) / 1000));
+        updateTimerDisplay();
+        updateTimeWarningState();
+    }
+
     function updateTimerDisplay() {
         if (!examTimer) return;
-        const mins = Math.floor(timeRemainingSec / 60);
+        const hrs = Math.floor(timeRemainingSec / 3600);
+        const mins = Math.floor((timeRemainingSec % 3600) / 60);
         const secs = timeRemainingSec % 60;
         const formattedMins = mins < 10 ? `0${mins}` : `${mins}`;
         const formattedSecs = secs < 10 ? `0${secs}` : `${secs}`;
-        examTimer.textContent = `${formattedMins}:${formattedSecs}`;
+        examTimer.textContent = hrs > 0
+            ? `${hrs}:${formattedMins}:${formattedSecs}`
+            : `${formattedMins}:${formattedSecs}`;
+    }
+
+    function updateTimeWarningState() {
+        const warningThreshold = Math.min(120, Math.max(45, Math.floor(totalDurationSec * 0.2)));
+        const criticalThreshold = Math.min(60, Math.max(20, Math.floor(totalDurationSec * 0.1)));
+
+        if (timeRemainingSec <= criticalThreshold && timeRemainingSec > 0) {
+            if (examTimerBadge) {
+                examTimerBadge.classList.remove('warning');
+                examTimerBadge.classList.add('critical');
+            }
+            if (examTimeWarningBanner && examTimeWarningText) {
+                examTimeWarningBanner.classList.add('critical');
+                examTimeWarningText.textContent = `Urgent: Only ${timeRemainingSec}s remaining! Your examination will auto-submit when time runs out.`;
+                if (warningDismissedAtTier !== 'critical') {
+                    examTimeWarningBanner.style.display = 'flex';
+                }
+            }
+            if (!criticalToastShown) {
+                criticalToastShown = true;
+                showExamToast(`⏳ Final ${timeRemainingSec}s left! Submit your answers soon.`, 'danger');
+            }
+        } else if (timeRemainingSec <= warningThreshold && timeRemainingSec > 0) {
+            if (examTimerBadge) {
+                examTimerBadge.classList.add('warning');
+                examTimerBadge.classList.remove('critical');
+            }
+            if (examTimeWarningBanner && examTimeWarningText) {
+                examTimeWarningBanner.classList.remove('critical');
+                const minsLeft = Math.ceil(timeRemainingSec / 60);
+                examTimeWarningText.textContent = `Time Warning: Less than ${minsLeft} minute${minsLeft > 1 ? 's' : ''} remaining (${examTimer ? examTimer.textContent : ''}). Your exam will auto-submit at 00:00.`;
+                if (!warningDismissedAtTier) {
+                    examTimeWarningBanner.style.display = 'flex';
+                }
+            }
+            if (!warningToastShown) {
+                warningToastShown = true;
+                showExamToast('⏳ Time is running low! Please review your remaining questions.', 'warning');
+            }
+        } else {
+            if (examTimerBadge) {
+                examTimerBadge.classList.remove('warning', 'critical');
+            }
+            if (examTimeWarningBanner && timeRemainingSec > warningThreshold) {
+                examTimeWarningBanner.style.display = 'none';
+                examTimeWarningBanner.classList.remove('critical');
+            }
+        }
+    }
+
+    // Progress Tracker: Completed vs Total Questions
+    function updateExamProgressUI() {
+        const total = questions.length;
+        let completed = 0;
+
+        if (total > 0) {
+            questions.forEach((_, idx) => {
+                if (userAnswers[idx] !== undefined && userAnswers[idx] !== null) {
+                    completed++;
+                }
+            });
+        } else if (isCompilerActive) {
+            const hasCode = examCodingSubmissionInput && examCodingSubmissionInput.value.trim().length > 0;
+            const totalTasks = 1;
+            const doneTasks = hasCode ? 1 : 0;
+            const pct = Math.round((doneTasks / totalTasks) * 100);
+            if (examHeaderProgressText) examHeaderProgressText.textContent = hasCode ? '1 / 1 Code Notes Added' : 'Coding Task Open';
+            if (examProgressCounts) examProgressCounts.textContent = hasCode ? '1 of 1 Practical Coding Submission Ready' : '0 of 1 Practical Coding Submission Saved';
+            if (examProgressRemaining) examProgressRemaining.textContent = hasCode ? 'Ready to submit' : 'Use compiler & paste solution (optional)';
+            if (examProgressPercent) examProgressPercent.textContent = `${pct}%`;
+            if (examProgressFill) examProgressFill.style.width = `${pct}%`;
+            if (examQuestionNavDots) examQuestionNavDots.innerHTML = '';
+            return;
+        }
+
+        const remaining = Math.max(0, total - completed);
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        if (examHeaderProgressText) {
+            examHeaderProgressText.textContent = `${completed} / ${total} Answered`;
+        }
+        if (examProgressCounts) {
+            examProgressCounts.textContent = `${completed} of ${total} Question${total === 1 ? '' : 's'} Completed`;
+        }
+        if (examProgressRemaining) {
+            examProgressRemaining.textContent = remaining === 0 && total > 0
+                ? 'All questions answered!'
+                : `${remaining} remaining`;
+        }
+        if (examProgressPercent) {
+            examProgressPercent.textContent = `${pct}%`;
+        }
+        if (examProgressFill) {
+            examProgressFill.style.width = `${pct}%`;
+        }
+
+        if (examQuestionNavDots) {
+            if (total === 0) {
+                examQuestionNavDots.innerHTML = '';
+            } else {
+                examQuestionNavDots.innerHTML = questions.map((_, idx) => {
+                    const isAnswered = userAnswers[idx] !== undefined && userAnswers[idx] !== null;
+                    return `<button type="button" class="exam-q-dot ${isAnswered ? 'answered' : ''}" data-jump-q="${idx}" title="Jump to Question ${idx + 1}">${idx + 1}</button>`;
+                }).join('');
+
+                examQuestionNavDots.querySelectorAll('.exam-q-dot').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const qIdx = btn.getAttribute('data-jump-q');
+                        const targetCard = questionsWrap ? questionsWrap.querySelector(`.exam-card[data-question-idx="${qIdx}"]`) : null;
+                        if (targetCard) {
+                            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    });
+                });
+            }
+        }
+
+        if (questionsWrap) {
+            questions.forEach((_, idx) => {
+                const isAnswered = userAnswers[idx] !== undefined && userAnswers[idx] !== null;
+                const card = questionsWrap.querySelector(`.exam-card[data-question-idx="${idx}"]`);
+                if (card) {
+                    card.classList.toggle('answered', isAnswered);
+                    const statusPill = card.querySelector('.exam-q-status-pill');
+                    if (statusPill) {
+                        statusPill.classList.toggle('answered', isAnswered);
+                        statusPill.innerHTML = isAnswered
+                            ? '<i class="fa-solid fa-circle-check"></i> Answered'
+                            : '<i class="fa-regular fa-circle"></i> Unanswered';
+                    }
+                }
+            });
+        }
     }
 
     // Render Quiz Questions (with optional code snippet blocks)
@@ -378,15 +636,27 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 `;
             }
+            if (examProgressCard && !isCompilerActive) {
+                examProgressCard.style.display = 'none';
+            }
             return;
         }
 
         questionsWrap.innerHTML = questions.map((q, qIdx) => {
             const snippet = String(q.codeSnippet || '').trim();
+            const savedChoice = userAnswers[qIdx];
+            const isAnswered = savedChoice !== undefined && savedChoice !== null;
             return `
-            <div class="exam-card" data-question-idx="${qIdx}">
-                <div style="font-size: 0.8rem; color: var(--accent-cyan); font-weight: 700; margin-bottom: 0.4rem;">
-                    QUESTION ${qIdx + 1} OF ${questions.length}
+            <div class="exam-card ${isAnswered ? 'answered' : ''}" data-question-idx="${qIdx}">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem;">
+                    <div style="font-size: 0.8rem; color: var(--accent-cyan); font-weight: 700;">
+                        QUESTION ${qIdx + 1} OF ${questions.length}
+                    </div>
+                    <span class="exam-q-status-pill ${isAnswered ? 'answered' : ''}">
+                        ${isAnswered
+                            ? '<i class="fa-solid fa-circle-check"></i> Answered'
+                            : '<i class="fa-regular fa-circle"></i> Unanswered'}
+                    </span>
                 </div>
                 <h3 style="font-size: 1.1rem; color: #fff; margin-bottom: ${snippet ? '0.85rem' : '1.25rem'}; font-weight: 600; line-height: 1.5; white-space: pre-line;">
                     ${escapeHtml(q.question)}
@@ -394,12 +664,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${snippet ? `<pre class="exam-code-block"><code>${escapeHtml(snippet)}</code></pre>` : ''}
 
                 <div class="options-group">
-                    ${(q.options || []).map((optText, optIdx) => `
-                        <label class="option-label" data-q-idx="${qIdx}" data-opt-idx="${optIdx}">
-                            <input type="radio" name="q_${qIdx}" value="${optIdx}">
+                    ${(q.options || []).map((optText, optIdx) => {
+                        const isSelected = savedChoice !== undefined && parseInt(savedChoice, 10) === optIdx;
+                        return `
+                        <label class="option-label ${isSelected ? 'selected' : ''}" data-q-idx="${qIdx}" data-opt-idx="${optIdx}">
+                            <input type="radio" name="q_${qIdx}" value="${optIdx}" ${isSelected ? 'checked' : ''}>
                             <span><strong>${String.fromCharCode(65 + optIdx)}.</strong> ${escapeHtml(optText)}</span>
                         </label>
-                    `).join('')}
+                    `;
+                    }).join('')}
                 </div>
             </div>
         `;
@@ -422,13 +695,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (radio) radio.checked = true;
 
                 userAnswers[qIdx] = optIdx;
+                saveExamAttemptState();
+                updateExamProgressUI();
             });
         });
     }
 
     // Submit Exam & Calculate Score
     function submitExam() {
+        if (isExamSubmitted) return;
+        isExamSubmitted = true;
         if (timerInterval) clearInterval(timerInterval);
+        clearExamAttemptState();
+        if (examTimeWarningBanner) examTimeWarningBanner.style.display = 'none';
 
         let correctCount = 0;
         const totalQuestions = questions.length;
