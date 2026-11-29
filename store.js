@@ -1,18 +1,8 @@
 /**
  * useas - Data Store & State Management Module (store.js)
- * Safely merges LocalStorage + Firebase Realtime Database so newly created courses & videos never get overwritten.
+ * Real-time Firebase Firestore & Firebase Auth cloud backend across all admin and student devices.
+ * Zero localStorage or sessionStorage app data persistence.
  */
-
-const STORAGE_KEYS = {
-    COURSES: 'useas_courses_v1',
-    PROGRESS: 'useas_progress_v1',
-    STUDENTS: 'useas_students_v1',
-    CURRENT_STUDENT: 'useas_current_student_v1',
-    REGISTRATIONS: 'useas_registrations_v1',
-    ADMIN_PROFILE: 'useas_admin_profile_v1',
-    ADMIN_SESSION: 'useas_admin_session_v1',
-    SITE_SETTINGS: 'useas_site_settings_v1'
-};
 
 const DEFAULT_SITE_SETTINGS = {
     showAbhyasLogin: false,
@@ -20,132 +10,10 @@ const DEFAULT_SITE_SETTINGS = {
 };
 
 const DEFAULT_ADMIN_PROFILE = {
-    email: 'ssrdevelopers@gmail.com',
-    name: 'SSR Developers Admin',
-    password: 'adminpassword',
+    email: 'regulabandhas@gmail.com',
+    name: 'Superadmin',
     photo: ''
 };
-
-const DEFAULT_THUMB_FULLSTACK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234338ca'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g1)'/%3E%3Ccircle cx='680' cy='90' r='120' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='120' cy='380' r='140' fill='rgba(255,255,255,0.06)'/%3E%3Ctext x='60' y='205' fill='%23ffffff' font-family='Arial,sans-serif' font-size='44' font-weight='bold'%3EFull-Stack Web Dev%3C/text%3E%3Ctext x='60' y='258' fill='%23e0e7ff' font-family='Arial,sans-serif' font-size='24'%3EHTML · CSS · JavaScript · React · Node.js%3C/text%3E%3C/svg%3E";
-const DEFAULT_THUMB_PYTHON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g2)'/%3E%3Ccircle cx='690' cy='360' r='130' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='110' cy='90' r='110' fill='rgba(255,255,255,0.06)'/%3E%3Ctext x='60' y='205' fill='%23ffffff' font-family='Arial,sans-serif' font-size='44' font-weight='bold'%3EPython Essentials%3C/text%3E%3Ctext x='60' y='258' fill='%23dbeafe' font-family='Arial,sans-serif' font-size='24'%3ECore Syntax · Data Structures · Practice%3C/text%3E%3C/svg%3E";
-
-const DEFAULT_COURSES = [
-    {
-        id: 'course-101',
-        title: 'Full-Stack Web Development Bootcamp',
-        category: 'Web Development',
-        level: 'Beginner',
-        isTop: true,
-        isScrolling: true,
-        isPublished: true,
-        thumbnail: DEFAULT_THUMB_FULLSTACK,
-        description: 'Learn HTML, CSS, JavaScript, React, and Node.js to build modern web applications from scratch.',
-        lessons: [
-            {
-                id: 'les-101-1',
-                type: 'video',
-                title: '1. HTML5 & CSS3 Masterclass (Video)',
-                videoUrl: 'https://www.youtube.com/watch?v=G3e-cpL7ofc',
-                videoId: 'G3e-cpL7ofc',
-                duration: '15 mins',
-                description: 'Introduction to document structures, semantic markup, CSS Grid and Flexbox.'
-            },
-            {
-                id: 'les-101-2',
-                type: 'test',
-                title: '2. HTML & Web Architecture Proctored Test (Exam)',
-                duration: '15 mins',
-                description: 'Proctored online examination on HTML5 semantics and modern web browser architecture.',
-                examData: {
-                    durationMins: 15,
-                    passPercentage: 60,
-                    instructions: 'Rules: No cheating allowed. Camera & microphone MUST be active throughout the test. Tab switching is strictly monitored and flagged.',
-                    questions: [
-                        {
-                            id: 'q1',
-                            question: 'What does HTML stand for?',
-                            options: [
-                                'Hyper Text Markup Language',
-                                'High Tech Modern Language',
-                                'Hyperlink Text Machine Language',
-                                'Home Tool Markup Language'
-                            ],
-                            correctAnswer: 0
-                        },
-                        {
-                            id: 'q2',
-                            question: 'Which HTML element is used for the largest heading?',
-                            options: ['<heading>', '<h6>', '<h1>', '<head>'],
-                            correctAnswer: 2
-                        },
-                        {
-                            id: 'q3',
-                            question: 'What is the correct HTML element for inserting a line break?',
-                            options: ['<break>', '<br>', '<lb>', '<newline>'],
-                            correctAnswer: 1
-                        }
-                    ]
-                }
-            },
-            {
-                id: 'les-101-3',
-                type: 'text',
-                title: '3. Modern Frontend Architecture Notes (Article)',
-                duration: '5 mins',
-                description: 'Essential reading on Component-Based Architecture and State Management.',
-                textContent: '### Modern Web Architecture Overview\n\nModern frontend web applications rely on key principles:\n\n1. **Component-Driven Architecture**: Building user interfaces using small, isolated, and reusable component blocks.\n2. **Declarative State Management**: Keeping state localized or central while automatically re-rendering target DOM trees.\n3. **Single Page Applications (SPAs)**: Routing client-side without full page reloads to maximize user experience speed.'
-            }
-        ]
-    },
-    {
-        id: 'course-102',
-        title: 'Python Programming Essentials',
-        category: 'Programming',
-        level: 'All Levels',
-        isTop: false,
-        isScrolling: true,
-        isPublished: true,
-        thumbnail: DEFAULT_THUMB_PYTHON,
-        description: 'Master Python fundamentals, data structures, object-oriented programming, and automation scripts.',
-        lessons: [
-            {
-                id: 'les-102-1',
-                type: 'video',
-                title: '1. Python Installation & Fundamentals',
-                videoUrl: 'https://www.youtube.com/watch?v=rfscVS0vtbw',
-                videoId: 'rfscVS0vtbw',
-                duration: '12 mins',
-                description: 'Setting up Python environment, variables, data types, and basic operations.'
-            },
-            {
-                id: 'les-102-2',
-                type: 'test',
-                title: '2. Python Core Knowledge Test',
-                duration: '10 mins',
-                description: 'Assess your knowledge of Python variables, data structures, and loop statements.',
-                examData: {
-                    durationMins: 10,
-                    passPercentage: 60,
-                    instructions: 'Camera and microphone must be enabled. No switching tabs or opening external search tools.',
-                    questions: [
-                        {
-                            id: 'py-q1',
-                            question: 'What keyword is used to define a function in Python?',
-                            options: ['func', 'def', 'function', 'create'],
-                            correctAnswer: 1
-                        },
-                        {
-                            id: 'py-q2',
-                            question: 'Which data type is mutable in Python?',
-                            options: ['Tuple', 'String', 'List', 'Integer'],
-                            correctAnswer: 2
-                        }
-                    ]
-                }
-            }
-        ]
-    }
-];
 
 class StoreManager {
     constructor() {
@@ -153,109 +21,313 @@ class StoreManager {
         this.progress = {};
         this.students = [];
         this.registrations = [];
+        this.sessions = [];
         this.currentStudent = null;
         this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
         this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
-        this.firebaseAttached = false;
         this.deletedCourseIds = new Set();
         this.deletedStudentKeys = new Set();
         this.deletedRegistrationIds = new Set();
         this._adminAuthenticated = false;
-        this._lastServerSyncAt = 0;
-        this._serverEventSource = null;
-        this._syncInFlight = null;
-        this._hasSeenCloudCourses = false;
-        this._explicitCloudReset = false;
-        this._initialAdminCloudSynced = false;
+        this._cachedDeviceId = '';
+        this._cachedSessionId = '';
+        this._sessionHeartbeatTimer = null;
         this._cloudTimestampSyncMap = new Map();
         this._cloudTimestampTimers = new Map();
+        this._coursesFirstSnapResolve = null;
+        this._handlingAuthUid = null;
 
-        this.initStore();
-        this.readyPromise = this.setupServerSync();
-        this.setupFirebaseSync();
-    }
-
-    initStore() {
-        try {
-            const savedSettings = localStorage.getItem(STORAGE_KEYS.SITE_SETTINGS);
-            if (savedSettings) {
-                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(savedSettings) };
-            } else {
-                this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
-                localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings));
-            }
-
-            const savedAdmin = localStorage.getItem(STORAGE_KEYS.ADMIN_PROFILE);
-            if (savedAdmin) {
-                this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...JSON.parse(savedAdmin) };
-            } else {
-                this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
-                localStorage.setItem(STORAGE_KEYS.ADMIN_PROFILE, JSON.stringify(this.adminProfile));
-            }
-
-            const savedCourses = localStorage.getItem(STORAGE_KEYS.COURSES);
-            if (savedCourses !== null) {
-                const parsed = JSON.parse(savedCourses);
-                const defaultThumbMap = new Map(DEFAULT_COURSES.map(dc => [dc.id, dc.thumbnail]));
-                this.courses = Array.isArray(parsed)
-                    ? parsed
-                        .filter(c => c && typeof c === 'object' && c.id)
-                        .map(c => {
-                            if (typeof c.thumbnail === 'string' && c.thumbnail.startsWith('/src/assets/images/')) {
-                                return { ...c, thumbnail: defaultThumbMap.get(c.id) || DEFAULT_THUMB_FULLSTACK };
-                            }
-                            return c;
-                        })
-                    : [];
-            } else {
-                this.courses = [...DEFAULT_COURSES];
-                localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-            }
-
-            const savedProgress = localStorage.getItem(STORAGE_KEYS.PROGRESS);
-            this.progress = savedProgress ? JSON.parse(savedProgress) : {};
-
-            const savedStudents = localStorage.getItem(STORAGE_KEYS.STUDENTS);
-            this.students = savedStudents ? JSON.parse(savedStudents) : [];
-
-            const savedCurrentStudent = localStorage.getItem(STORAGE_KEYS.CURRENT_STUDENT);
-            this.currentStudent = savedCurrentStudent ? JSON.parse(savedCurrentStudent) : null;
-
-            const savedRegistrations = localStorage.getItem(STORAGE_KEYS.REGISTRATIONS);
-            this.registrations = savedRegistrations ? JSON.parse(savedRegistrations) : [];
-        } catch (e) {
-            console.error('Store initialization error:', e);
-            this.courses = [...DEFAULT_COURSES];
-            this.progress = {};
-            this.students = [];
-            this.currentStudent = null;
-            this.registrations = [];
-            this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
-            this.siteSettings = { ...DEFAULT_SITE_SETTINGS };
-        }
+        this.readyPromise = this.setupFirebaseSync();
     }
 
     ready() {
         return this.readyPromise || Promise.resolve();
     }
 
+    _getFb() {
+        return (typeof window !== 'undefined' && window.UseasFirebase && window.UseasFirebase.isConnected)
+            ? window.UseasFirebase
+            : null;
+    }
+
+    async _waitForFirebase(timeoutMs = 6000) {
+        if (typeof window === 'undefined') return null;
+        if (this._getFb()) return this._getFb();
+
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                window.removeEventListener('firebase-ready', onReady);
+                clearTimeout(timer);
+                resolve(this._getFb());
+            };
+            const onReady = () => finish();
+            window.addEventListener('firebase-ready', onReady, { once: true });
+            const timer = setTimeout(finish, timeoutMs);
+        });
+    }
+
+    async setupFirebaseSync() {
+        if (typeof window === 'undefined') return;
+
+        const fb = await this._waitForFirebase(6000);
+        if (!fb) {
+            console.warn('Firebase SDK is not available. Please verify firebase-applet-config.json.');
+            return;
+        }
+
+        // Public site settings listener
+        fb.listenSiteSettings((settings) => {
+            if (settings && typeof settings === 'object') {
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...settings };
+                window.dispatchEvent(new CustomEvent('site-settings-updated'));
+            }
+        });
+
+        // Public/Admin courses listener
+        const firstCoursesPromise = new Promise((resolve) => {
+            this._coursesFirstSnapResolve = resolve;
+            setTimeout(() => {
+                if (this._coursesFirstSnapResolve) {
+                    const r = this._coursesFirstSnapResolve;
+                    this._coursesFirstSnapResolve = null;
+                    r();
+                }
+            }, 2500);
+        });
+
+        this._attachCoursesListener(fb);
+
+        window.addEventListener('firebase-auth-changed', (e) => {
+            const nextUser = e && e.detail ? e.detail.user : fb.getCurrentAuthUser();
+            this._handleFirebaseAuthState(fb, nextUser);
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (this.currentStudent && this._cachedSessionId) {
+                try {
+                    fb.deleteSessionFromCloud(this._cachedSessionId);
+                } catch (e) {}
+            }
+        });
+
+        await Promise.all([
+            firstCoursesPromise,
+            this._handleFirebaseAuthState(fb, fb.getCurrentAuthUser())
+        ]);
+    }
+
+    _attachCoursesListener(fb) {
+        if (!fb) return;
+        fb.listenCourses((cloudCourses) => {
+            const list = Array.isArray(cloudCourses)
+                ? cloudCourses.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id))
+                : [];
+            list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+            this.courses = list;
+
+            if (this._coursesFirstSnapResolve) {
+                const r = this._coursesFirstSnapResolve;
+                this._coursesFirstSnapResolve = null;
+                r();
+            }
+            window.dispatchEvent(new CustomEvent('courses-updated'));
+        });
+    }
+
+    async _handleFirebaseAuthState(fb, authUser) {
+        if (!fb) return;
+
+        // Re-attach courses query so Admin vs Published filter immediately matches auth state
+        this._attachCoursesListener(fb);
+
+        if (!authUser || !authUser.uid) {
+            fb.clearPrivateListeners();
+            this._stopSessionHeartbeat();
+            this._adminAuthenticated = false;
+            this.currentStudent = null;
+            this.students = [];
+            this.registrations = [];
+            this.progress = {};
+            this.sessions = [];
+            this.adminProfile = { ...DEFAULT_ADMIN_PROFILE };
+
+            window.dispatchEvent(new CustomEvent('admin-auth-changed'));
+            window.dispatchEvent(new CustomEvent('admin-profile-updated'));
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+            window.dispatchEvent(new CustomEvent('progress-updated'));
+            window.dispatchEvent(new CustomEvent('sessions-updated'));
+            return;
+        }
+
+        const isAdmin = Boolean(authUser.isAdmin);
+        this._adminAuthenticated = isAdmin;
+
+        if (isAdmin) {
+            fb.listenAdminProfile((profile) => {
+                if (profile && typeof profile === 'object') {
+                    this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...profile };
+                } else {
+                    this.adminProfile = {
+                        ...DEFAULT_ADMIN_PROFILE,
+                        email: authUser.email || DEFAULT_ADMIN_PROFILE.email,
+                        name: authUser.displayName || DEFAULT_ADMIN_PROFILE.name,
+                        photo: authUser.photoURL || ''
+                    };
+                }
+                window.dispatchEvent(new CustomEvent('admin-profile-updated'));
+            });
+        }
+
+        // Load and listen to students
+        fb.listenStudents((cloudStudents) => {
+            const list = Array.isArray(cloudStudents) ? cloudStudents : [];
+            this.students = list.filter(s => !this._isDeletedStudent(s));
+
+            if (!isAdmin && this.currentStudent) {
+                if (this._isDeletedStudent(this.currentStudent)) {
+                    this.currentStudent = null;
+                    this._stopSessionHeartbeat();
+                } else {
+                    const updated = this.students.find(s =>
+                        s.id === this.currentStudent.id ||
+                        (s.uid && s.uid === authUser.uid)
+                    );
+                    if (updated) {
+                        this.currentStudent = updated;
+                    }
+                }
+            }
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+        });
+
+        // Load and listen to registrations
+        fb.listenRegistrations((cloudRegs) => {
+            const list = Array.isArray(cloudRegs) ? cloudRegs : [];
+            this.registrations = list.filter(r => r && !this.deletedRegistrationIds.has(r.id));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+        });
+
+        // Load and listen to learning progress
+        fb.listenProgress((cloudProgressMap) => {
+            if (cloudProgressMap && typeof cloudProgressMap === 'object') {
+                this.mergeProgressMap(cloudProgressMap);
+                window.dispatchEvent(new CustomEvent('progress-updated'));
+            }
+        });
+
+        // Load and listen to connected device sessions
+        fb.listenSessions((cloudSessions) => {
+            this.sessions = Array.isArray(cloudSessions) ? cloudSessions : [];
+            window.dispatchEvent(new CustomEvent('sessions-updated'));
+        });
+
+        // Resolve student profile + initial progress/registrations for student sessions
+        if (!isAdmin) {
+            try {
+                let studentDoc = await fb.getStudentByUidFromCloud(authUser.uid);
+                if (!studentDoc && !authUser.isAnonymous && authUser.email) {
+                    const fallbackStudent = {
+                        id: 'std-' + authUser.uid.slice(0, 16),
+                        uid: authUser.uid,
+                        fullName: authUser.displayName || authUser.email.split('@')[0] || 'Student',
+                        sucCode: '',
+                        email: authUser.email.toLowerCase(),
+                        collegeName: '',
+                        presentStudy: '',
+                        group: ''
+                    };
+                    await fb.saveStudentToCloud(fallbackStudent);
+                    studentDoc = fallbackStudent;
+                }
+
+                if (studentDoc) {
+                    this.currentStudent = studentDoc;
+                    if (!this.students.some(s => s.id === studentDoc.id)) {
+                        this.students = [studentDoc, ...this.students];
+                    }
+                    const [regs, prog] = await Promise.all([
+                        fb.getRegistrationsByUidFromCloud(authUser.uid),
+                        fb.getProgressByUidFromCloud(authUser.uid)
+                    ]);
+                    if (Array.isArray(regs) && regs.length > 0) {
+                        const byId = new Map(this.registrations.map(r => [r.id, r]));
+                        regs.forEach(r => byId.set(r.id, r));
+                        this.registrations = Array.from(byId.values());
+                    }
+                    if (prog && typeof prog === 'object') {
+                        this.mergeProgressMap(prog);
+                    }
+                    this._reportSessionLogin(studentDoc);
+                }
+            } catch (err) {
+                console.warn('Error hydrating student session from Firestore:', err);
+            }
+        }
+
+        window.dispatchEvent(new CustomEvent('admin-auth-changed'));
+        window.dispatchEvent(new CustomEvent('student-auth-changed'));
+        window.dispatchEvent(new CustomEvent('registrations-updated'));
+        window.dispatchEvent(new CustomEvent('progress-updated'));
+    }
+
+    _isDeletedStudent(s) {
+        if (!s || typeof s !== 'object') return true;
+        const sId = s.id ? String(s.id) : '';
+        const sSuc = s.sucCode ? String(s.sucCode).trim().toUpperCase() : '';
+        const sEmail = s.email ? String(s.email).trim().toLowerCase() : '';
+        return (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
+            (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
+            (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`));
+    }
+
+    async syncFromServer() {
+        const fb = this._getFb();
+        if (!fb) return;
+        const user = fb.getCurrentAuthUser();
+        if (user && user.uid && !user.isAdmin) {
+            try {
+                const [studentDoc, regs, prog] = await Promise.all([
+                    fb.getStudentByUidFromCloud(user.uid),
+                    fb.getRegistrationsByUidFromCloud(user.uid),
+                    fb.getProgressByUidFromCloud(user.uid)
+                ]);
+                if (studentDoc) this.currentStudent = studentDoc;
+                if (Array.isArray(regs)) this.registrations = regs;
+                if (prog && typeof prog === 'object') this.mergeProgressMap(prog);
+            } catch (e) {}
+        }
+        window.dispatchEvent(new CustomEvent('courses-updated'));
+        window.dispatchEvent(new CustomEvent('registrations-updated'));
+        window.dispatchEvent(new CustomEvent('progress-updated'));
+        window.dispatchEvent(new CustomEvent('sessions-updated'));
+        window.dispatchEvent(new CustomEvent('site-settings-updated'));
+    }
+
     normalizeImageUrl(rawUrl) {
         if (!rawUrl) return '';
-        let trimmed = String(rawUrl).trim().replace(/^["']+|["']+$/g, '').trim();
+        const trimmed = String(rawUrl).trim().replace(/^["']+|["']+$/g, '').trim();
         if (!trimmed) return '';
 
-        // Allow local paths and inline image data URLs
-        if (trimmed.startsWith('data:image/') || trimmed.startsWith('/uploads/') || trimmed.startsWith('./') || trimmed.startsWith('/')) {
+        if (
+            trimmed.startsWith('firestore-img://') ||
+            trimmed.startsWith('data:image/') ||
+            trimmed.startsWith('/uploads/') ||
+            trimmed.startsWith('./') ||
+            trimmed.startsWith('/')
+        ) {
             return trimmed;
         }
 
-        // Convert Google Drive share links into direct thumbnail image URLs
         const driveMatch = trimmed.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([a-zA-Z0-9_-]{15,})/i);
         if (driveMatch && driveMatch[1]) {
             return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
         }
 
-        // Convert Dropbox share links into raw image URLs
         if (/dropbox\.com/i.test(trimmed)) {
             if (/[?&]dl=0/i.test(trimmed)) {
                 return trimmed.replace(/([?&])dl=0/i, '$1raw=1');
@@ -265,7 +337,6 @@ class StoreManager {
             }
         }
 
-        // Convert YouTube video URLs pasted as thumbnail into YouTube thumbnail image
         const ytId = this.extractYoutubeId(trimmed);
         if (ytId && /youtu\.?be/i.test(trimmed)) {
             return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
@@ -274,266 +345,157 @@ class StoreManager {
         return trimmed;
     }
 
-    async uploadImageDataUrl(dataUrl, filename = 'course-thumb.jpg') {
+    async uploadImageDataUrl(dataUrl) {
         if (!dataUrl || typeof dataUrl !== 'string') return '';
-        // Inline compact data URLs load reliably across all devices and origins (dev & shared URLs)
         if (dataUrl.startsWith('data:image/') && dataUrl.length <= 185000) {
             return dataUrl;
         }
-        if (typeof window !== 'undefined' && window.UseasFirebase &&
-            typeof window.UseasFirebase.saveCourseImageToCloud === 'function' &&
-            typeof window.UseasFirebase.isCurrentUserAdmin === 'function' &&
-            window.UseasFirebase.isCurrentUserAdmin()) {
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
             try {
-                const cloudRef = await window.UseasFirebase.saveCourseImageToCloud(dataUrl);
-                if (cloudRef) return cloudRef;
-            } catch (e) {}
-        }
-        try {
-            const resp = await fetch('/api/upload-image', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ dataUrl, filename })
-            });
-            if (resp.ok) {
-                const json = await resp.json();
-                if (json && json.url) return json.url;
+                const cloudUri = await fb.saveCourseImageToCloud(dataUrl);
+                if (cloudUri) return cloudUri;
+            } catch (e) {
+                console.warn('Cloud image upload fallback to inline dataUrl:', e);
             }
-        } catch (e) {}
+        }
         return dataUrl;
     }
 
-    _sendServerRequest(url, method = 'POST', body = undefined) {
-        if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve(null);
-        const options = {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            keepalive: true
+    getDeviceId() {
+        if (typeof window === 'undefined') return 'dev-server';
+        if (!this._cachedDeviceId) {
+            const rand = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+                ? crypto.randomUUID().slice(0, 12)
+                : Math.random().toString(36).slice(2, 10);
+            this._cachedDeviceId = `dev-${Date.now().toString(36)}-${rand}`;
+        }
+        return this._cachedDeviceId;
+    }
+
+    getSessionId() {
+        if (typeof window === 'undefined') return 'sess-server';
+        if (!this._cachedSessionId) {
+            const rand = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+                ? crypto.randomUUID().slice(0, 12)
+                : Math.random().toString(36).slice(2, 10);
+            this._cachedSessionId = `sess-${Date.now().toString(36)}-${rand}`;
+        }
+        return this._cachedSessionId;
+    }
+
+    getDeviceLabel() {
+        if (typeof navigator === 'undefined') return 'Web Browser';
+        const ua = navigator.userAgent || '';
+        let os = 'Desktop';
+        if (/iPhone/i.test(ua)) os = 'iPhone';
+        else if (/iPad/i.test(ua)) os = 'iPad';
+        else if (/Android/i.test(ua)) os = 'Android';
+        else if (/Windows/i.test(ua)) os = 'Windows';
+        else if (/Mac OS X|Macintosh/i.test(ua)) os = 'Mac';
+        else if (/Linux/i.test(ua)) os = 'Linux';
+
+        let browser = 'Browser';
+        if (/Edg\//i.test(ua)) browser = 'Edge';
+        else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+        else if (/Chrome|CriOS/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
+        else if (/Firefox|FxiOS/i.test(ua)) browser = 'Firefox';
+        else if (/Safari/i.test(ua) && !/Chrome|CriOS/i.test(ua)) browser = 'Safari';
+
+        return `${os} · ${browser}`;
+    }
+
+    getSessions() {
+        return Array.isArray(this.sessions) ? this.sessions : [];
+    }
+
+    async _reportSessionLogin(student) {
+        if (typeof window === 'undefined' || !student) return;
+        const fb = this._getFb();
+        if (!fb || !fb.getCurrentAuthUser()) return;
+
+        const sessionId = this.getSessionId();
+        const payload = {
+            sessionId,
+            deviceId: this.getDeviceId(),
+            studentId: student.id || '',
+            fullName: student.fullName || 'Student',
+            email: student.email || '',
+            sucCode: student.sucCode || '',
+            deviceLabel: this.getDeviceLabel(),
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+            loginAt: Date.now(),
+            lastSeenAt: Date.now()
         };
-        if (body !== undefined) {
-            options.body = JSON.stringify(body);
-        }
-        return fetch(url, options)
-            .then(r => (r.ok ? r.json() : null))
-            .catch(() => null);
-    }
 
-    applyServerSnapshot(serverData) {
-        if (!serverData || typeof serverData !== 'object') return;
-
-        if (Array.isArray(serverData.deletedCourseIds)) {
-            serverData.deletedCourseIds.forEach(id => this.deletedCourseIds.add(id));
-        }
-        if (Array.isArray(serverData.deletedStudentKeys)) {
-            serverData.deletedStudentKeys.forEach(k => this.deletedStudentKeys.add(k));
-        }
-        if (Array.isArray(serverData.deletedRegistrationIds)) {
-            serverData.deletedRegistrationIds.forEach(id => this.deletedRegistrationIds.add(id));
-        }
-
-        // 1. Admin profile
-        if (serverData.adminProfile && typeof serverData.adminProfile === 'object' && serverData.adminProfile.email) {
-            this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...serverData.adminProfile };
-            try { localStorage.setItem(STORAGE_KEYS.ADMIN_PROFILE, JSON.stringify(this.adminProfile)); } catch (e) {}
-            window.dispatchEvent(new CustomEvent('admin-profile-updated'));
-        } else if (this.adminProfile) {
-            this._sendServerRequest('/api/admin-profile', 'PUT', this.adminProfile);
-        }
-
-        // 2. Site settings
-        if (serverData.siteSettings && typeof serverData.siteSettings === 'object') {
-            this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...serverData.siteSettings };
-            try { localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings)); } catch (e) {}
-            window.dispatchEvent(new CustomEvent('site-settings-updated'));
-        }
-
-        // 3. Courses (shared catalog: only admins push local courses; students always mirror authoritative catalog)
-        const isAdminClient = this.isAdminAuthenticated() || (
-            typeof window !== 'undefined' &&
-            window.UseasFirebase &&
-            typeof window.UseasFirebase.isCurrentUserAdmin === 'function' &&
-            window.UseasFirebase.isCurrentUserAdmin()
-        );
-        const localCourses = this.getCourses();
-
-        if (this._hasSeenCloudCourses && !isAdminClient) {
-            // Cloud Firestore has already delivered authoritative published courses for students across all devices
-        } else if (serverData.courses === null) {
-            if (isAdminClient && localCourses.length > 0) {
-                this._sendServerRequest('/api/courses/sync', 'PUT', { courses: localCourses });
+        try {
+            const res = await fb.saveSessionToCloud(payload);
+            if (res && res.revoked) {
+                await this.logoutStudent(true);
+                window.dispatchEvent(new CustomEvent('session-revoked'));
+                return;
             }
-        } else if (Array.isArray(serverData.courses)) {
-            const validServer = serverData.courses.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
-            if (isAdminClient) {
-                const mergedMap = new Map();
-                validServer.forEach(c => mergedMap.set(c.id, c));
-
-                let needsPushBack = false;
-                localCourses.forEach(localC => {
-                    if (!localC || !localC.id || this.deletedCourseIds.has(localC.id)) return;
-                    const serverC = mergedMap.get(localC.id);
-                    if (!serverC && localC.updatedAt) {
-                        mergedMap.set(localC.id, localC);
-                        needsPushBack = true;
-                    } else if (serverC && (localC.updatedAt || 0) > (serverC.updatedAt || 0)) {
-                        mergedMap.set(localC.id, localC);
-                        needsPushBack = true;
-                    }
-                });
-
-                this.courses = Array.from(mergedMap.values());
-                if (needsPushBack) {
-                    this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
-                }
-            } else {
-                // Non-admin clients strictly mirror the authoritative server catalog so all users see the exact same courses
-                this.courses = validServer;
-            }
-            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
-            window.dispatchEvent(new CustomEvent('courses-updated'));
-        }
-
-        // 4. Students
-        if (Array.isArray(serverData.students)) {
-            const isDeletedStudent = (s) => {
-                if (!s || typeof s !== 'object') return true;
-                const sId = s.id ? String(s.id) : '';
-                const sSuc = s.sucCode ? String(s.sucCode).trim().toUpperCase() : '';
-                const sEmail = s.email ? String(s.email).trim().toLowerCase() : '';
-                return (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
-                    (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
-                    (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`));
-            };
-
-            const mergedStudents = new Map();
-            this.getStudents().forEach(s => {
-                if (!isDeletedStudent(s)) mergedStudents.set(s.id || s.sucCode || s.email, s);
+            fb.listenMySession(sessionId, async () => {
+                await this.logoutStudent(true);
+                window.dispatchEvent(new CustomEvent('session-revoked'));
             });
-            serverData.students.forEach(s => {
-                if (!isDeletedStudent(s)) {
-                    const key = s.id || s.sucCode || s.email;
-                    const prev = mergedStudents.get(key);
-                    mergedStudents.set(key, prev ? { ...prev, ...s } : s);
-                }
-            });
-
-            const nextStudents = Array.from(mergedStudents.values());
-            const localCount = this.getStudents().filter(s => !isDeletedStudent(s)).length;
-            this.students = nextStudents;
-            try { localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students)); } catch (e) {}
-
-            if (localCount > serverData.students.length) {
-                this._sendServerRequest('/api/students/sync', 'PUT', { students: this.students });
-            }
-
-            if (this.currentStudent) {
-                if (isDeletedStudent(this.currentStudent)) {
-                    this.currentStudent = null;
-                    try { localStorage.removeItem(STORAGE_KEYS.CURRENT_STUDENT); } catch (e) {}
-                } else {
-                    const updated = this.students.find(s =>
-                        s.id === this.currentStudent.id ||
-                        (s.uid && this.currentStudent.uid && s.uid === this.currentStudent.uid) ||
-                        (s.sucCode && this.currentStudent.sucCode && s.sucCode.toLowerCase() === this.currentStudent.sucCode.toLowerCase()) ||
-                        (s.email && this.currentStudent.email && s.email.toLowerCase() === this.currentStudent.email.toLowerCase())
-                    );
-                    if (updated) {
-                        this.currentStudent = updated;
-                        try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updated)); } catch (e) {}
-                    }
-                }
-            }
-            window.dispatchEvent(new CustomEvent('student-auth-changed'));
-        }
-
-        // 5. Registrations
-        if (Array.isArray(serverData.registrations)) {
-            const isValidReg = (r) => {
-                if (!r || typeof r !== 'object') return false;
-                const rId = r.id ? String(r.id) : '';
-                if (rId && this.deletedRegistrationIds.has(rId)) return false;
-                const sId = r.studentId ? String(r.studentId) : '';
-                const sSuc = r.sucCode ? String(r.sucCode).trim().toUpperCase() : '';
-                const sEmail = r.email ? String(r.email).trim().toLowerCase() : '';
-                if ((sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
-                    (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
-                    (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`))) {
-                    return false;
-                }
-                return true;
-            };
-
-            const mergedRegs = new Map();
-            this.getCourseRegistrations().forEach(r => {
-                if (isValidReg(r)) mergedRegs.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
-            });
-            serverData.registrations.forEach(r => {
-                if (isValidReg(r)) mergedRegs.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
-            });
-
-            const localRegCount = this.getCourseRegistrations().filter(isValidReg).length;
-            this.registrations = Array.from(mergedRegs.values());
-            try { localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations)); } catch (e) {}
-
-            if (localRegCount > serverData.registrations.length) {
-                this._sendServerRequest('/api/registrations/sync', 'PUT', { registrations: this.registrations });
-            }
-            window.dispatchEvent(new CustomEvent('registrations-updated'));
-        }
-
-        // 6. Progress
-        if (serverData.progress && typeof serverData.progress === 'object') {
-            this.mergeProgressMap(serverData.progress);
-            try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
-            window.dispatchEvent(new CustomEvent('progress-updated'));
+            this._startSessionHeartbeat();
+        } catch (e) {
+            console.warn('Could not register device session in Firestore:', e);
         }
     }
 
-    syncFromServer(force = false) {
-        if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve();
-        const now = Date.now();
-        if (!force && this._syncInFlight) return this._syncInFlight;
-        if (!force && now - this._lastServerSyncAt < 1200) return Promise.resolve();
-
-        this._lastServerSyncAt = now;
-        this._syncInFlight = fetch('/api/store', { cache: 'no-store' })
-            .then(resp => (resp.ok ? resp.json() : null))
-            .then(data => {
-                if (data) this.applyServerSnapshot(data);
-            })
-            .catch(() => {})
-            .finally(() => {
-                this._syncInFlight = null;
-            });
-        return this._syncInFlight;
-    }
-
-    setupServerSync() {
-        if (typeof window === 'undefined') return Promise.resolve();
-
-        const initial = this.syncFromServer(true);
-
-        if (typeof EventSource !== 'undefined') {
+    _startSessionHeartbeat() {
+        if (typeof window === 'undefined') return;
+        if (this._sessionHeartbeatTimer) return;
+        this._sessionHeartbeatTimer = setInterval(async () => {
+            const cur = this.getCurrentStudent();
+            const fb = this._getFb();
+            if (!cur || !fb || !fb.getCurrentAuthUser()) {
+                this._stopSessionHeartbeat();
+                return;
+            }
+            if (document.hidden) return;
             try {
-                const es = new EventSource('/api/events');
-                this._serverEventSource = es;
-                const handleRemoteEvent = () => {
-                    this.syncFromServer(true);
-                };
-                ['courses-updated', 'students-updated', 'registrations-updated', 'progress-updated', 'site-settings-updated', 'admin-profile-updated']
-                    .forEach(evtName => es.addEventListener(evtName, handleRemoteEvent));
+                const res = await fb.heartbeatSessionInCloud(this.getSessionId(), {
+                    deviceId: this.getDeviceId(),
+                    studentId: cur.id || '',
+                    fullName: cur.fullName || 'Student',
+                    email: cur.email || '',
+                    sucCode: cur.sucCode || '',
+                    deviceLabel: this.getDeviceLabel(),
+                    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
+                });
+                if (res && res.revoked) {
+                    await this.logoutStudent(true);
+                    window.dispatchEvent(new CustomEvent('session-revoked'));
+                }
             } catch (e) {}
+        }, 25000);
+    }
+
+    _stopSessionHeartbeat() {
+        if (this._sessionHeartbeatTimer) {
+            clearInterval(this._sessionHeartbeatTimer);
+            this._sessionHeartbeatTimer = null;
         }
+    }
 
-        window.addEventListener('focus', () => this.syncFromServer());
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) this.syncFromServer();
-        });
-        setInterval(() => {
-            if (!document.hidden) this.syncFromServer();
-        }, 15000);
-
-        return initial;
+    async revokeStudentSession({ sessionId = '', studentId = '', clearInactive = false } = {}) {
+        const fb = this._getFb();
+        if (!fb) return { sessions: this.getSessions() };
+        try {
+            if (clearInactive) {
+                await fb.clearInactiveSessionsInCloud(120000);
+            } else if (sessionId) {
+                await fb.revokeSessionInCloud(sessionId);
+            } else if (studentId) {
+                await fb.revokeSessionsForStudentInCloud(studentId);
+            }
+        } catch (err) {
+            console.warn('Error revoking session:', err);
+        }
+        return { sessions: this.getSessions() };
     }
 
     mergeProgressEntry(localRec, incomingRec) {
@@ -599,10 +561,7 @@ class StoreManager {
     mergeProgressMap(incomingMap) {
         if (!incomingMap || typeof incomingMap !== 'object') return;
         const curStudent = this.getCurrentStudent();
-        const authUser = (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function')
-            ? window.UseasFirebase.getCurrentAuthUser()
-            : null;
-        const activeUid = (curStudent && curStudent.uid) || (authUser && authUser.uid) || '';
+        const activeUid = (curStudent && curStudent.uid) || '';
 
         for (const [k, rec] of Object.entries(incomingMap)) {
             if (k && rec && typeof rec === 'object') {
@@ -617,253 +576,12 @@ class StoreManager {
         }
     }
 
-    setupFirebaseSync() {
-        const attachListeners = () => {
-            if (typeof window === 'undefined' || !window.UseasFirebase) return;
-            const fb = window.UseasFirebase;
-            const isAdminCloud = typeof fb.isCurrentUserAdmin === 'function' && fb.isCurrentUserAdmin();
-            this.firebaseAttached = true;
-
-            if (isAdminCloud && typeof fb.listenAdminProfile === 'function') {
-                fb.listenAdminProfile((cloudAdmin) => {
-                    if (cloudAdmin && typeof cloudAdmin === 'object' && cloudAdmin.email) {
-                        this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...this.adminProfile, ...cloudAdmin };
-                        try { localStorage.setItem(STORAGE_KEYS.ADMIN_PROFILE, JSON.stringify(this.adminProfile)); } catch (e) {}
-                        window.dispatchEvent(new CustomEvent('admin-profile-updated'));
-                    } else {
-                        fb.saveAdminProfileToCloud(this.adminProfile);
-                    }
-                });
-            }
-
-            if (typeof fb.listenCourses === 'function') {
-                fb.listenCourses((cloudCourses) => {
-                    const localCourses = this.getCourses();
-                    const list = Array.isArray(cloudCourses) ? cloudCourses : [];
-                    const validCloud = list.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
-
-                    if (validCloud.length > 0) {
-                        this._hasSeenCloudCourses = true;
-                        this._explicitCloudReset = false;
-
-                        if (isAdminCloud) {
-                            const mergedMap = new Map();
-                            validCloud.forEach(c => mergedMap.set(c.id, c));
-                            const coursesToPush = [];
-                            localCourses.forEach(localC => {
-                                if (!localC || !localC.id || this.deletedCourseIds.has(localC.id)) return;
-                                const cloudC = mergedMap.get(localC.id);
-                                if (!cloudC || (!this._initialAdminCloudSynced && (localC.updatedAt || 0) > (cloudC.updatedAt || 0) + 2000)) {
-                                    mergedMap.set(localC.id, localC);
-                                    coursesToPush.push(localC);
-                                }
-                            });
-                            this._initialAdminCloudSynced = true;
-                            this.courses = Array.from(mergedMap.values());
-                            if (coursesToPush.length > 0) {
-                                fb.syncCoursesToCloud(coursesToPush);
-                            }
-                        } else {
-                            // Authoritative shared catalog from Cloud Firestore so all students see the exact same N courses
-                            this.courses = validCloud;
-                        }
-                        try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
-                        if (isAdminCloud) {
-                            this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
-                        }
-                    } else {
-                        // Cloud returned empty list
-                        if (isAdminCloud && localCourses.length > 0 && !this._explicitCloudReset) {
-                            this._initialAdminCloudSynced = true;
-                            fb.syncCoursesToCloud(localCourses);
-                        } else if (this._hasSeenCloudCourses) {
-                            this.courses = [];
-                            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify([])); } catch (e) {}
-                        }
-                    }
-
-                    window.dispatchEvent(new CustomEvent('courses-updated'));
-                });
-            }
-
-            if (typeof fb.listenSiteSettings === 'function') {
-                fb.listenSiteSettings((cloudSettings) => {
-                    if (cloudSettings && typeof cloudSettings === 'object') {
-                        this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...cloudSettings };
-                        try { localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings)); } catch (e) {}
-                        if (isAdminCloud) {
-                            this._sendServerRequest('/api/site-settings', 'PUT', this.siteSettings);
-                        }
-                        window.dispatchEvent(new CustomEvent('site-settings-updated'));
-                    } else if (isAdminCloud) {
-                        fb.saveSiteSettingsToCloud(this.siteSettings);
-                    }
-                });
-            }
-
-            const authUser = typeof fb.getCurrentAuthUser === 'function' ? fb.getCurrentAuthUser() : null;
-            if (!authUser || !authUser.uid) {
-                return;
-            }
-
-            if (this.currentStudent && !this.currentStudent.uid) {
-                const normCurEmail = String(this.currentStudent.email || '').trim().toLowerCase();
-                const normAuthEmail = String(authUser.email || '').trim().toLowerCase();
-                if (!normCurEmail || !normAuthEmail || normCurEmail === normAuthEmail) {
-                    this.currentStudent.uid = authUser.uid;
-                    try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(this.currentStudent)); } catch (e) {}
-                }
-            }
-
-            if (typeof fb.listenProgress === 'function') {
-                fb.listenProgress((cloudProgress) => {
-                    if (cloudProgress && typeof cloudProgress === 'object') {
-                        this.mergeProgressMap(cloudProgress);
-                        try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
-                        window.dispatchEvent(new CustomEvent('progress-updated'));
-                    }
-                });
-            }
-
-            if (typeof fb.listenStudents === 'function') {
-                fb.listenStudents((cloudStudents) => {
-                    if (Array.isArray(cloudStudents) && cloudStudents.length > 0) {
-                        const validStudents = cloudStudents.filter(s => {
-                            if (!s || typeof s !== 'object' || (!s.id && !s.sucCode && !s.email)) return false;
-                            const sId = s.id ? String(s.id) : '';
-                            const sSuc = s.sucCode ? String(s.sucCode).trim().toUpperCase() : '';
-                            const sEmail = s.email ? String(s.email).trim().toLowerCase() : '';
-                            return !(
-                                (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
-                                (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
-                                (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`))
-                            );
-                        });
-                        if (validStudents.length > 0) {
-                            const mergedMap = new Map();
-                            this.getStudents().forEach(s => mergedMap.set(s.id || s.sucCode || s.email, s));
-                            validStudents.forEach(s => {
-                                const key = s.id || s.sucCode || s.email;
-                                const prev = mergedMap.get(key);
-                                mergedMap.set(key, prev ? { ...prev, ...s } : s);
-                            });
-                            this.students = Array.from(mergedMap.values());
-                            try { localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students)); } catch (e) {}
-
-                            const normAuthEmail = String(authUser.email || '').trim().toLowerCase();
-                            if (this.currentStudent) {
-                                const updated = this.students.find(s =>
-                                    s.id === this.currentStudent.id ||
-                                    (s.uid && this.currentStudent.uid && s.uid === this.currentStudent.uid) ||
-                                    (s.email && this.currentStudent.email && s.email.toLowerCase() === this.currentStudent.email.toLowerCase()) ||
-                                    (s.sucCode && this.currentStudent.sucCode && s.sucCode.toLowerCase() === this.currentStudent.sucCode.toLowerCase())
-                                );
-                                if (updated) {
-                                    this.currentStudent = updated;
-                                    try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updated)); } catch (e) {}
-                                }
-                            } else {
-                                // Auto-restore verified Google student account on a new device/session
-                                const restored = this.students.find(s =>
-                                    (s.uid && s.uid === authUser.uid) ||
-                                    (normAuthEmail && s.email && s.email.toLowerCase() === normAuthEmail)
-                                );
-                                if (restored) {
-                                    this.currentStudent = restored;
-                                    try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(restored)); } catch (e) {}
-                                }
-                            }
-                            window.dispatchEvent(new CustomEvent('student-auth-changed'));
-                        }
-                    }
-                });
-            }
-
-            if (typeof fb.listenRegistrations === 'function') {
-                fb.listenRegistrations((cloudRegistrations) => {
-                    if (Array.isArray(cloudRegistrations)) {
-                        const validRegs = cloudRegistrations.filter(r => {
-                            if (!r || typeof r !== 'object') return false;
-                            const rId = r.id ? String(r.id) : '';
-                            const sId = r.studentId ? String(r.studentId) : '';
-                            const sSuc = r.sucCode ? String(r.sucCode).trim().toUpperCase() : '';
-                            const sEmail = r.email ? String(r.email).trim().toLowerCase() : '';
-                            if (rId && this.deletedRegistrationIds.has(rId)) return false;
-                            if (
-                                (sId && this.deletedStudentKeys.has(`id:${sId}`)) ||
-                                (sSuc && this.deletedStudentKeys.has(`suc:${sSuc}`)) ||
-                                (sEmail && this.deletedStudentKeys.has(`email:${sEmail}`))
-                            ) {
-                                return false;
-                            }
-                            return true;
-                        });
-                        const mergedMap = new Map();
-                        this.getCourseRegistrations().forEach(r => mergedMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r));
-                        validRegs.forEach(r => mergedMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r));
-                        this.registrations = Array.from(mergedMap.values());
-                        try { localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations)); } catch (e) {}
-                        window.dispatchEvent(new CustomEvent('registrations-updated'));
-                    }
-                });
-            }
-        };
-
-        if (typeof window !== 'undefined') {
-            window.addEventListener('firebase-ready', attachListeners);
-            window.addEventListener('firebase-auth-changed', attachListeners);
-            if (window.UseasFirebase) attachListeners();
-        }
-    }
-
-    async syncAllToCloud() {
-        if (typeof window === 'undefined' || !window.UseasFirebase) return false;
-        const fb = window.UseasFirebase;
-        const authUser = typeof fb.getCurrentAuthUser === 'function' ? fb.getCurrentAuthUser() : null;
-        if (!authUser || !authUser.uid) return false;
-
-        try {
-            if (fb.isCurrentUserAdmin()) {
-                await fb.syncCoursesToCloud(this.getCourses());
-                await fb.saveSiteSettingsToCloud(this.getSiteSettings());
-                await fb.saveAdminProfileToCloud(this.getAdminProfile());
-            }
-            const cur = this.getCurrentStudent();
-            if (cur) {
-                const enriched = { ...cur, uid: cur.uid || authUser.uid };
-                await fb.saveStudentToCloud(enriched);
-            }
-            const regs = this.getCourseRegistrations().filter(r =>
-                fb.isCurrentUserAdmin() || !r.uid || r.uid === authUser.uid || (cur && (r.studentId === cur.id || (cur.email && r.email === cur.email)))
-            );
-            for (const r of regs) {
-                await fb.saveRegistrationToCloud({ ...r, uid: r.uid || authUser.uid });
-            }
-            const progMap = this.getAllProgress();
-            for (const [k, v] of Object.entries(progMap)) {
-                if (k && v && typeof v === 'object' && (fb.isCurrentUserAdmin() || !cur || k.startsWith(`${cur.id}_`) || v.uid === authUser.uid)) {
-                    await fb.saveProgressToCloud(k, v);
-                }
-            }
-            return true;
-        } catch (e) {
-            console.warn('syncAllToCloud warning:', e);
-            return false;
-        }
-    }
-
     // ==================== SITE SETTINGS METHODS ====================
     getSiteSettings() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.SITE_SETTINGS);
-            if (saved) {
-                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(saved) };
-            }
-        } catch (e) {}
         return { ...DEFAULT_SITE_SETTINGS, ...(this.siteSettings || {}) };
     }
 
-    updateSiteSettings(updates) {
+    async updateSiteSettings(updates) {
         const current = this.getSiteSettings();
         this.siteSettings = {
             ...current,
@@ -876,14 +594,9 @@ class StoreManager {
             this.siteSettings.showStudentSucField = Boolean(updates.showStudentSucField);
         }
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/site-settings', 'PUT', this.siteSettings);
-
-        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.saveSiteSettingsToCloud === 'function') {
-            window.UseasFirebase.saveSiteSettingsToCloud(this.siteSettings);
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            await fb.saveSiteSettingsToCloud(this.siteSettings);
         }
 
         if (typeof window !== 'undefined') {
@@ -894,80 +607,116 @@ class StoreManager {
 
     // ==================== ADMIN METHODS ====================
     getAdminProfile() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.ADMIN_PROFILE);
-            if (saved) {
-                this.adminProfile = { ...DEFAULT_ADMIN_PROFILE, ...JSON.parse(saved) };
-            }
-        } catch (e) {}
         return { ...DEFAULT_ADMIN_PROFILE, ...(this.adminProfile || {}) };
     }
 
-    verifyAdminLogin(identifier, password) {
-        const profile = this.getAdminProfile();
-        const normId = (identifier || '').trim().toLowerCase();
-        const validEmail = (profile.email || DEFAULT_ADMIN_PROFILE.email).trim().toLowerCase();
-        const validName = (profile.name || DEFAULT_ADMIN_PROFILE.name).trim().toLowerCase();
-        const expectedPassword = (profile.password !== undefined && profile.password !== null && String(profile.password) !== '')
-            ? String(profile.password)
-            : DEFAULT_ADMIN_PROFILE.password;
+    async verifyAdminLogin(identifier, password) {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable. Please refresh the page.' };
+        }
+        const email = String(identifier || '').trim().toLowerCase();
+        const pw = String(password || '');
 
-        if (!normId || !password) {
-            return { error: 'Please enter both Admin Email/Name and Password.' };
+        if (!email || !pw) {
+            return { error: 'Please enter both Superadmin Email and Password.' };
+        }
+        if (!email.includes('@')) {
+            return { error: 'Please enter your Superadmin email address (e.g. regulabandhas@gmail.com).' };
         }
 
-        if ((normId === validEmail || normId === validName) && String(password) === expectedPassword) {
-            this._adminAuthenticated = true;
-            try {
-                sessionStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, 'true');
-            } catch (e) {}
-            return { success: true, profile };
+        const res = await fb.signInWithEmail(email, pw);
+        if (res.error) {
+            return { error: res.error };
         }
-        return { error: 'Invalid Admin Email/Name or Password.' };
+
+        const user = res.user;
+        if (!user) {
+            return { error: 'Superadmin authentication failed.' };
+        }
+
+        if (!user.emailVerified && fb.isAdminEmail(user.email)) {
+            await fb.sendVerificationEmailForCurrentUser();
+            await fb.signOutGoogle();
+            return {
+                error: 'Your Superadmin email requires verification before password login, or click "Sign In with Google" below. A verification email has been sent to your inbox.'
+            };
+        }
+
+        if (!fb.isCurrentUserAdmin()) {
+            await fb.signOutGoogle();
+            return { error: 'This account is not authorized for Superadmin access.' };
+        }
+
+        await this._handleFirebaseAuthState(fb, user);
+        return { success: true, profile: this.getAdminProfile() };
+    }
+
+    async signInAdminWithGoogle() {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable. Please refresh the page.' };
+        }
+        try {
+            const user = await fb.signInWithGoogle();
+            if (!user || !fb.isCurrentUserAdmin()) {
+                await fb.signOutGoogle();
+                return { error: 'Selected Google account is not authorized as Superadmin.' };
+            }
+            await this._handleFirebaseAuthState(fb, user);
+            return { success: true, profile: this.getAdminProfile() };
+        } catch (err) {
+            const msg = (err && err.message) ? err.message : 'Google Sign-In cancelled or failed.';
+            return { error: msg };
+        }
     }
 
     isAdminAuthenticated() {
-        if (this._adminAuthenticated) return true;
-        try {
-            const authed = sessionStorage.getItem(STORAGE_KEYS.ADMIN_SESSION) === 'true';
-            if (authed) this._adminAuthenticated = true;
-            return authed;
-        } catch (e) {
-            return Boolean(this._adminAuthenticated);
+        const fb = this._getFb();
+        if (fb) {
+            return fb.isCurrentUserAdmin();
+        }
+        return Boolean(this._adminAuthenticated);
+    }
+
+    async logoutAdmin() {
+        this._adminAuthenticated = false;
+        const fb = this._getFb();
+        if (fb) {
+            fb.clearPrivateListeners();
+            await fb.signOutGoogle();
+        }
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('admin-auth-changed'));
         }
     }
 
-    logoutAdmin() {
-        this._adminAuthenticated = false;
-        try {
-            sessionStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
-        } catch (e) {}
-    }
-
-    updateAdminProfile(updates) {
+    async updateAdminProfile(updates) {
+        const fb = this._getFb();
         const current = this.getAdminProfile();
         this.adminProfile = {
             ...current,
             email: (updates.email !== undefined && updates.email.trim() !== '') ? updates.email.trim() : current.email,
             name: (updates.name !== undefined && updates.name.trim() !== '') ? updates.name.trim() : current.name,
-            password: (updates.password && updates.password.trim() !== '') ? updates.password : current.password,
             photo: updates.photo !== undefined ? updates.photo : current.photo
         };
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.ADMIN_PROFILE, JSON.stringify(this.adminProfile));
-        } catch (e) {}
+        if (updates.password && updates.password.trim() !== '') {
+            if (!fb) return { error: 'Firebase not connected.' };
+            const pwRes = await fb.changePasswordWithEmail('', updates.password);
+            if (pwRes && pwRes.error) {
+                return { error: pwRes.error };
+            }
+        }
 
-        this._sendServerRequest('/api/admin-profile', 'PUT', this.adminProfile);
-
-        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.saveAdminProfileToCloud === 'function') {
-            window.UseasFirebase.saveAdminProfileToCloud(this.adminProfile);
+        if (fb && fb.isCurrentUserAdmin()) {
+            await fb.saveAdminProfileToCloud(this.adminProfile);
         }
 
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('admin-profile-updated'));
         }
-        return this.adminProfile;
+        return { success: true, profile: this.adminProfile };
     }
 
     // ==================== VIDEO SOURCE PARSERS ====================
@@ -1032,15 +781,6 @@ class StoreManager {
 
     // ==================== COURSE METHODS ====================
     getCourses() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.COURSES);
-            if (saved !== null) {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed)) {
-                    this.courses = parsed.filter(c => c && typeof c === 'object' && c.id);
-                }
-            }
-        } catch (e) {}
         return (this.courses || []).filter(c => c && typeof c === 'object' && c.id);
     }
 
@@ -1049,7 +789,6 @@ class StoreManager {
     }
 
     saveCourse(courseData) {
-        this._explicitCloudReset = false;
         const currentCourses = this.getCourses();
         const normalizedCourseData = { ...courseData };
         if (normalizedCourseData.thumbnail !== undefined) {
@@ -1057,7 +796,7 @@ class StoreManager {
         }
         const existingIndex = currentCourses.findIndex(c => c && c.id === normalizedCourseData.id);
         const now = Date.now();
-        
+
         let targetCourse;
         if (existingIndex >= 0) {
             const existingCourse = currentCourses[existingIndex];
@@ -1095,16 +834,9 @@ class StoreManager {
         this.deletedCourseIds.delete(targetCourse.id);
         this.courses = currentCourses.filter(c => c && typeof c === 'object' && c.id);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-        } catch (e) {
-            console.error('LocalStorage saveCourse error:', e);
-        }
-
-        this._sendServerRequest('/api/courses', 'POST', { course: targetCourse });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveCourseToCloud(targetCourse);
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            fb.saveCourseToCloud(targetCourse).catch(err => console.error('Cloud saveCourse failed:', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1132,20 +864,14 @@ class StoreManager {
     deleteCourse(courseId) {
         this.deletedCourseIds.add(courseId);
         this.courses = this.getCourses().filter(c => c && c.id !== courseId);
-        
+
         if (this.progress[courseId]) {
             delete this.progress[courseId];
         }
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
-        this._sendServerRequest(`/api/courses/${encodeURIComponent(courseId)}`, 'DELETE');
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.deleteCourseFromCloud(courseId);
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            fb.deleteCourseFromCloud(courseId).catch(err => console.error('Cloud deleteCourse failed:', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1189,18 +915,9 @@ class StoreManager {
         course.updatedAt = Date.now();
         this.courses = currentCourses;
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-        } catch (e) {
-            console.warn('LocalStorage saveLesson quota warning:', e);
-        }
-
-        this._sendServerRequest('/api/courses', 'POST', { course });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                window.UseasFirebase.saveCourseToCloud(course);
-            } catch (e) {}
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            fb.saveCourseToCloud(course).catch(err => console.error('Cloud saveLesson failed:', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1260,33 +977,20 @@ class StoreManager {
             return { addedCount: 0, skippedCount, storageWarning: false };
         }
 
-        course.lessons = course.lessons.concat(newLessons);
+        course.lessons = course.lessons.concat(newLessons).slice(0, 300);
         course.updatedAt = Date.now();
         this.courses = currentCourses;
 
-        let storageWarning = false;
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-        } catch (e) {
-            storageWarning = true;
-            console.warn('LocalStorage quota reached while saving bulk lessons; full list kept in active memory.', e);
-        }
-
-        this._sendServerRequest('/api/courses', 'POST', { course });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                window.UseasFirebase.saveCourseToCloud(course);
-            } catch (e) {
-                console.warn('Firebase sync skipped for oversized course payload:', e);
-            }
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            fb.saveCourseToCloud(course).catch(err => console.error('Cloud saveLessonsBulk failed:', err));
         }
 
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('courses-updated'));
         }
 
-        return { addedCount, skippedCount, storageWarning, totalLessons: course.lessons.length };
+        return { addedCount, skippedCount, storageWarning: false, totalLessons: course.lessons.length };
     }
 
     deleteLesson(courseId, lessonId) {
@@ -1300,14 +1004,9 @@ class StoreManager {
 
         this.toggleLessonComplete(courseId, lessonId, false);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/courses', 'POST', { course });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveCourseToCloud(course);
+        const fb = this._getFb();
+        if (fb && fb.isCurrentUserAdmin()) {
+            fb.saveCourseToCloud(course).catch(err => console.error('Cloud deleteLesson failed:', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1318,21 +1017,20 @@ class StoreManager {
 
     // ==================== PROGRESS METHODS ====================
     getActiveUid() {
+        const fb = this._getFb();
+        const authUser = fb ? fb.getCurrentAuthUser() : null;
+        if (authUser && authUser.uid) return authUser.uid;
         const student = this.getCurrentStudent();
         if (student && student.uid) return student.uid;
-        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function') {
-            const authUser = window.UseasFirebase.getCurrentAuthUser();
-            if (authUser && authUser.uid) return authUser.uid;
-        }
         return '';
     }
 
     getProgressKey(courseId) {
+        const uid = this.getActiveUid();
         const student = this.getCurrentStudent();
         if (student && student.id) {
             return `${student.id}_${courseId}`;
         }
-        const uid = this.getActiveUid();
         if (uid) {
             return `${uid}_${courseId}`;
         }
@@ -1385,7 +1083,7 @@ class StoreManager {
         return record;
     }
 
-    saveExamResult(courseId, lessonId, scoreData) {
+    async saveExamResult(courseId, lessonId, scoreData) {
         const key = this.getProgressKey(courseId);
         if (!this.progress[key]) {
             this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
@@ -1415,14 +1113,13 @@ class StoreManager {
 
         this._attachProgressMeta(courseId, this.progress[key]);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
-        this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: this.progress[key] });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
+        const fb = this._getFb();
+        if (fb && fb.getCurrentAuthUser() && courseId !== 'demo-course') {
+            try {
+                await fb.saveProgressToCloud(key, this.progress[key], courseId);
+            } catch (e) {
+                console.warn('Could not save exam result to Firestore:', e);
+            }
         }
 
         if (typeof window !== 'undefined') {
@@ -1447,7 +1144,7 @@ class StoreManager {
     getCourseProgress(courseId) {
         const courseProgress = this.findProgressRecord(courseId) || { completedLessons: [], lastWatchedLessonId: null, timestamps: {} };
         const course = this.getCourseById(courseId);
-        
+
         if (!course || !course.lessons || course.lessons.length === 0) {
             return {
                 completedCount: 0,
@@ -1499,14 +1196,9 @@ class StoreManager {
         this.progress[key].lastWatchedLessonId = lessonId;
         this._attachProgressMeta(courseId, this.progress[key]);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
-        this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: this.progress[key] });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
+        const fb = this._getFb();
+        if (fb && fb.getCurrentAuthUser() && courseId !== 'demo-course') {
+            fb.saveProgressToCloud(key, this.progress[key], courseId).catch(err => console.warn('Cloud toggleLessonComplete error:', err));
         }
 
         if (typeof window !== 'undefined') {
@@ -1527,14 +1219,9 @@ class StoreManager {
         this.progress[key].lastWatchedLessonId = lessonId;
         this._attachProgressMeta(courseId, this.progress[key]);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
-        this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: this.progress[key] });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
+        const fb = this._getFb();
+        if (fb && fb.getCurrentAuthUser() && courseId !== 'demo-course') {
+            fb.saveProgressToCloud(key, this.progress[key], courseId).catch(() => {});
         }
     }
 
@@ -1561,10 +1248,6 @@ class StoreManager {
         this.progress[key].lastWatchedLessonId = lessonId;
         this._attachProgressMeta(courseId, this.progress[key]);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
         const flushRemote = () => {
             this._cloudTimestampSyncMap.set(key, Date.now());
             const pendingTimer = this._cloudTimestampTimers.get(key);
@@ -1573,11 +1256,9 @@ class StoreManager {
                 this._cloudTimestampTimers.delete(key);
             }
             const snapshot = this.progress[key];
-            if (!snapshot) return;
-            this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: snapshot });
-            if (typeof window !== 'undefined' && window.UseasFirebase) {
-                window.UseasFirebase.saveProgressToCloud(key, snapshot, courseId);
-            }
+            const fb = this._getFb();
+            if (!snapshot || !fb || !fb.getCurrentAuthUser() || courseId === 'demo-course') return;
+            fb.saveProgressToCloud(key, snapshot, courseId).catch(() => {});
         };
 
         const lastSync = this._cloudTimestampSyncMap.get(key) || 0;
@@ -1616,14 +1297,9 @@ class StoreManager {
         this.progress[key].notes[lessonId] = typeof notesText === 'string' ? notesText : '';
         this._attachProgressMeta(courseId, this.progress[key]);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
-        } catch (e) {}
-
-        this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: this.progress[key] });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
+        const fb = this._getFb();
+        if (fb && fb.getCurrentAuthUser() && courseId !== 'demo-course') {
+            fb.saveProgressToCloud(key, this.progress[key], courseId).catch(() => {});
         }
 
         if (typeof window !== 'undefined') {
@@ -1640,256 +1316,325 @@ class StoreManager {
         return '';
     }
 
+    // ==================== EXAM ATTEMPTS (CLOUD PERSISTED) ====================
+    async getExamAttempt(courseId, lessonId) {
+        const fb = this._getFb();
+        if (!fb || !fb.getCurrentAuthUser()) return null;
+        try {
+            return await fb.getExamAttemptFromCloud(courseId, lessonId);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async saveExamAttempt(courseId, lessonId, attempt) {
+        const fb = this._getFb();
+        if (!fb || !fb.getCurrentAuthUser()) return false;
+        try {
+            return await fb.saveExamAttemptToCloud(courseId, lessonId, attempt);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async clearExamAttempt(courseId, lessonId) {
+        const fb = this._getFb();
+        if (!fb || !fb.getCurrentAuthUser()) return false;
+        try {
+            return await fb.deleteExamAttemptFromCloud(courseId, lessonId);
+        } catch (e) {
+            return false;
+        }
+    }
+
     // ==================== STUDENT AUTH METHODS ====================
     getStudents() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.STUDENTS);
-            if (saved) this.students = JSON.parse(saved);
-        } catch (e) {}
         return this.students || [];
     }
 
     getCurrentStudent() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.CURRENT_STUDENT);
-            if (saved) this.currentStudent = JSON.parse(saved);
-        } catch (e) {}
         return this.currentStudent;
     }
 
-    registerStudent({ fullName, sucCode, email, password }) {
-        const allStudents = this.getStudents();
-        const normSuc = (sucCode || '').trim().toLowerCase();
+    async registerStudent({ fullName, sucCode, email, password }) {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable. Please refresh the page.' };
+        }
+        const normSuc = (sucCode || '').trim().toUpperCase();
         const normEmail = (email || '').trim().toLowerCase();
+        const nameVal = (fullName || '').trim();
+        const pw = String(password || '');
 
-        if (normSuc) {
-            const sucExists = allStudents.some(s => s.sucCode && s.sucCode.toLowerCase() === normSuc);
-            if (sucExists) {
-                return { error: 'This Student SUC Code is already registered. Please log in.' };
-            }
+        if (!nameVal || !normEmail || !pw) {
+            return { error: 'Please fill in all required student information fields.' };
         }
-        const emailExists = allStudents.some(s => s.email && s.email.toLowerCase() === normEmail);
-        if (emailExists) {
-            return { error: 'This Student Email is already registered. Please log in.' };
+        if (pw.length < 6) {
+            return { error: 'Password must be at least 6 characters long.' };
         }
 
-        const authUser = (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function')
-            ? window.UseasFirebase.getCurrentAuthUser()
-            : null;
+        const authRes = await fb.signUpWithEmail(normEmail, pw, nameVal);
+        if (authRes.error) {
+            return { error: authRes.error };
+        }
+        const authUser = authRes.user;
 
         const newStudent = {
-            id: 'std-' + Date.now(),
-            ...(authUser && authUser.uid ? { uid: authUser.uid } : {}),
-            fullName: fullName.trim(),
-            sucCode: normSuc ? normSuc.toUpperCase() : '',
+            id: 'std-' + authUser.uid.slice(0, 16),
+            uid: authUser.uid,
+            fullName: nameVal,
+            sucCode: normSuc,
             email: normEmail,
-            password: password,
+            collegeName: '',
+            presentStudy: '',
+            group: '',
+            isAbhyas: false,
             createdAt: Date.now()
         };
 
-        allStudents.push(newStudent);
-        this.students = allStudents;
+        await fb.saveStudentToCloud(newStudent);
         this.currentStudent = newStudent;
+        if (!this.students.some(s => s.id === newStudent.id)) {
+            this.students = [newStudent, ...this.students];
+        }
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-            localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(newStudent));
-        } catch (e) {}
+        await this._reportSessionLogin(newStudent);
 
-        this._sendServerRequest('/api/students', 'POST', { student: newStudent });
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+        }
+        return { success: true, student: newStudent };
+    }
 
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveStudentToCloud(newStudent);
+    async createStudentByAdmin({ fullName, sucCode = '', email = '', collegeName = '', presentStudy = '', password = '' } = {}) {
+        const fb = this._getFb();
+        if (!fb || !fb.isCurrentUserAdmin()) {
+            return { error: 'Superadmin authentication is required to create student accounts.' };
+        }
+
+        const nameVal = String(fullName || '').trim();
+        const normSuc = String(sucCode || '').trim().toUpperCase();
+        const normEmail = String(email || '').trim().toLowerCase();
+        const pw = String(password || '');
+
+        if (!nameVal) {
+            return { error: 'Student Full Name is required.' };
+        }
+        if (!normEmail || !normEmail.includes('@')) {
+            return { error: 'A valid Email ID is required for student cloud authentication.' };
+        }
+        if (pw.length < 6) {
+            return { error: 'Account Password must be at least 6 characters long.' };
+        }
+
+        const allStudents = this.getStudents();
+        if (normSuc && allStudents.some(s => s && s.sucCode && s.sucCode.toUpperCase() === normSuc)) {
+            return { error: `SUC Code "${normSuc}" already exists.` };
+        }
+        if (allStudents.some(s => s && s.email && s.email.toLowerCase() === normEmail)) {
+            return { error: `Email "${normEmail}" is already registered.` };
+        }
+
+        const authRes = await fb.createStudentAuthWithSecondaryApp(normEmail, pw, nameVal);
+        if (authRes.error) {
+            return { error: authRes.error };
+        }
+
+        const studentUid = authRes.uid;
+        const newStudent = {
+            id: 'std-' + studentUid.slice(0, 16),
+            uid: studentUid,
+            fullName: nameVal,
+            sucCode: normSuc,
+            email: normEmail,
+            collegeName: String(collegeName || '').trim(),
+            presentStudy: String(presentStudy || '').trim(),
+            group: String(presentStudy || '').trim(),
+            isAbhyas: false,
+            createdBySuperadmin: true,
+            createdAt: Date.now()
+        };
+
+        await fb.saveStudentToCloud(newStudent);
+
+        if (!this.students.some(s => s.id === newStudent.id)) {
+            this.students = [newStudent, ...this.students];
         }
 
         if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
         }
         return { success: true, student: newStudent };
     }
 
-    async loginWithGoogleStudent() {
-        if (typeof window === 'undefined' || !window.UseasFirebase || typeof window.UseasFirebase.signInWithGoogle !== 'function') {
-            return { error: 'Google Cloud authentication is not available right now.' };
+    async loginStudent(identifier, password) {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
-        try {
-            const fb = window.UseasFirebase;
-            const authUser = await fb.signInWithGoogle();
-            if (!authUser || !authUser.uid) {
-                return { error: 'Google sign-in was cancelled.' };
-            }
-            const normEmail = String(authUser.email || '').trim().toLowerCase();
+        const email = String(identifier || '').trim().toLowerCase();
+        const pw = String(password || '');
 
-            // Fetch authoritative student profile, registrations, and progress from Cloud Firestore before writing
-            const [cloudStudent, cloudRegs, cloudProgress] = await Promise.all([
-                typeof fb.getStudentByUidFromCloud === 'function' ? fb.getStudentByUidFromCloud(authUser.uid) : null,
-                typeof fb.getRegistrationsByUidFromCloud === 'function' ? fb.getRegistrationsByUidFromCloud(authUser.uid) : [],
-                typeof fb.getProgressByUidFromCloud === 'function' ? fb.getProgressByUidFromCloud(authUser.uid) : {}
-            ]);
-
-            const allStudents = this.getStudents();
-            let found = allStudents.find(s =>
-                (cloudStudent && s.id === cloudStudent.id) ||
-                (s.uid && s.uid === authUser.uid) ||
-                (normEmail && s.email && s.email.toLowerCase() === normEmail)
-            );
-
-            if (cloudStudent) {
-                found = {
-                    ...(found || {}),
-                    ...cloudStudent,
-                    uid: authUser.uid,
-                    fullName: cloudStudent.fullName || (found && found.fullName) || authUser.displayName || (normEmail ? normEmail.split('@')[0] : 'Student'),
-                    email: cloudStudent.email || normEmail || (found && found.email) || ''
-                };
-                const existingIdx = allStudents.findIndex(s => s && (s.id === found.id || (normEmail && s.email && s.email.toLowerCase() === normEmail)));
-                if (existingIdx >= 0) {
-                    allStudents[existingIdx] = found;
-                } else {
-                    allStudents.push(found);
-                }
-            } else if (!found) {
-                found = {
-                    id: `std-g-${authUser.uid.slice(0, 16)}`,
-                    uid: authUser.uid,
-                    fullName: authUser.displayName || (normEmail ? normEmail.split('@')[0] : 'Student'),
-                    sucCode: '',
-                    email: normEmail,
-                    createdAt: Date.now()
-                };
-                allStudents.push(found);
-            } else {
-                found.uid = authUser.uid;
-                found.fullName = found.fullName || authUser.displayName || 'Student';
-                found.email = normEmail || found.email;
-            }
-
-            if (Array.isArray(cloudRegs) && cloudRegs.length > 0) {
-                const regMap = new Map();
-                this.getCourseRegistrations().forEach(r => {
-                    if (r && !this.deletedRegistrationIds.has(r.id)) {
-                        regMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
-                    }
-                });
-                cloudRegs.forEach(r => {
-                    if (r && !this.deletedRegistrationIds.has(r.id)) {
-                        regMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
-                    }
-                });
-                this.registrations = Array.from(regMap.values());
-                try { localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations)); } catch (e) {}
-            }
-
-            if (cloudProgress && typeof cloudProgress === 'object') {
-                this.mergeProgressMap(cloudProgress);
-                try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
-            }
-
-            this.students = allStudents;
-            this.currentStudent = found;
-            try {
-                localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-                localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(found));
-            } catch (e) {}
-
-            this._sendServerRequest('/api/students', 'POST', { student: found });
-            await fb.saveStudentToCloud(found);
-            await this.syncAllToCloud();
-
-            window.dispatchEvent(new CustomEvent('student-auth-changed'));
-            window.dispatchEvent(new CustomEvent('registrations-updated'));
-            window.dispatchEvent(new CustomEvent('progress-updated'));
-            return { success: true, student: found, authUser };
-        } catch (err) {
-            return { error: (err && err.message) ? err.message : 'Google sign-in failed.' };
+        if (!email || !pw) {
+            return { error: 'Please enter your registered Email address and password.' };
         }
-    }
-
-    loginStudent(identifier, password) {
-        const allStudents = this.getStudents();
-        const normId = (identifier || '').trim().toLowerCase();
-
-        const found = allStudents.find(s => 
-            (s.email && s.email.trim().toLowerCase() === normId) ||
-            (s.fullName && s.fullName.trim().toLowerCase() === normId) ||
-            (s.sucCode && s.sucCode.trim().toLowerCase() === normId)
-        );
-
-        if (!found) {
-            return { error: 'No student account found with this Email or Student Name.' };
+        if (!email.includes('@')) {
+            return { error: 'Please enter your registered Email address (e.g. student@example.com).' };
         }
 
-        if (found.password !== password) {
-            return { error: 'Incorrect password. Please check and try again.' };
+        const authRes = await fb.signInWithEmail(email, pw);
+        if (authRes.error) {
+            return { error: authRes.error };
         }
 
-        this.currentStudent = found;
+        const authUser = authRes.user;
+        await this._handleFirebaseAuthState(fb, authUser);
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(found));
-        } catch (e) {}
-
-        if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('student-auth-changed'));
-        }
-        return { success: true, student: found };
-    }
-
-    loginOrRegisterAbhyasStudent({ name, email, group, sucCode, password }) {
-        const allStudents = this.getStudents();
-        const normSuc = (sucCode || '').trim().toUpperCase();
-        const normEmail = (email || '').trim().toLowerCase();
-        const authUser = (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function')
-            ? window.UseasFirebase.getCurrentAuthUser()
-            : null;
-
-        let found = allStudents.find(s => 
-            (s.sucCode && s.sucCode.toUpperCase() === normSuc) || 
-            (s.email && s.email.toLowerCase() === normEmail)
-        );
-
-        if (!found) {
-            found = {
-                id: 'std-abhyas-' + Date.now(),
-                ...(authUser && authUser.uid ? { uid: authUser.uid } : {}),
-                fullName: name || 'Abhyas Student',
-                sucCode: normSuc,
-                email: normEmail,
-                group: group || '',
-                presentStudy: group || '',
-                isAbhyas: true,
+        if (!this.currentStudent) {
+            const fallbackStudent = {
+                id: 'std-' + authUser.uid.slice(0, 16),
+                uid: authUser.uid,
+                fullName: authUser.displayName || authUser.email.split('@')[0] || 'Student',
+                sucCode: '',
+                email: authUser.email || email,
+                collegeName: '',
+                presentStudy: '',
+                group: '',
                 createdAt: Date.now()
             };
-            if (password) found.password = password;
-            allStudents.push(found);
-        } else {
-            if (authUser && authUser.uid && !found.uid) found.uid = authUser.uid;
-            found.fullName = name || found.fullName;
-            found.email = normEmail || found.email;
-            found.group = group || found.group;
-            found.presentStudy = group || found.presentStudy || found.group || '';
-            found.sucCode = normSuc || found.sucCode;
-            found.isAbhyas = true;
-            if (password) found.password = password;
-        }
-
-        this.students = allStudents;
-        this.currentStudent = found;
-        try {
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-            localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(found));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/students', 'POST', { student: found });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveStudentToCloud(found);
+            await fb.saveStudentToCloud(fallbackStudent);
+            this.currentStudent = fallbackStudent;
+            await this._reportSessionLogin(fallbackStudent);
         }
 
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
         }
-        return { success: true, student: found };
+        return { success: true, student: this.currentStudent };
+    }
+
+    async signInStudentWithGoogle() {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable. Please refresh the page.' };
+        }
+        try {
+            const authUser = await fb.signInWithGoogle();
+            if (!authUser) {
+                return { error: 'Google Sign-In did not return a user account.' };
+            }
+            await this._handleFirebaseAuthState(fb, authUser);
+
+            if (!this.currentStudent) {
+                const studentObj = {
+                    id: 'std-' + authUser.uid.slice(0, 16),
+                    uid: authUser.uid,
+                    fullName: authUser.displayName || (authUser.email ? authUser.email.split('@')[0] : 'Student'),
+                    sucCode: '',
+                    email: (authUser.email || '').toLowerCase(),
+                    collegeName: '',
+                    presentStudy: '',
+                    group: '',
+                    createdAt: Date.now()
+                };
+                await fb.saveStudentToCloud(studentObj);
+                this.currentStudent = studentObj;
+                await this._reportSessionLogin(studentObj);
+            }
+
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('student-auth-changed'));
+                window.dispatchEvent(new CustomEvent('registrations-updated'));
+            }
+            return { success: true, student: this.currentStudent };
+        } catch (err) {
+            return { error: (err && err.message) ? err.message : 'Google Sign-In failed or was cancelled.' };
+        }
+    }
+
+    async loginOrRegisterAbhyasStudent({ name, email, group, sucCode, silentSession = false }) {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable.' };
+        }
+        const normSuc = (sucCode || '').trim().toUpperCase();
+        const normEmail = (email || '').trim().toLowerCase();
+
+        if (!silentSession) {
+            const curUser = fb.getCurrentAuthUser();
+            let authUser = curUser;
+            if (!authUser) {
+                authUser = await fb.ensureAnonymousAuth();
+                if (!authUser || authUser.error) {
+                    return { error: (authUser && authUser.error) || 'Please log in with Email or Google to verify your cloud session.' };
+                }
+            }
+
+            const existingOwned = await fb.getStudentByUidFromCloud(authUser.uid);
+            const studentObj = {
+                id: (existingOwned && existingOwned.id) || ('std-' + authUser.uid.slice(0, 16)),
+                uid: authUser.uid,
+                fullName: name || (existingOwned && existingOwned.fullName) || 'Abhyas Student',
+                sucCode: normSuc,
+                email: normEmail || (existingOwned && existingOwned.email) || '',
+                group: group || (existingOwned && existingOwned.group) || '',
+                presentStudy: group || (existingOwned && existingOwned.presentStudy) || '',
+                collegeName: (existingOwned && existingOwned.collegeName) || '',
+                isAbhyas: true
+            };
+
+            await fb.saveStudentToCloud(studentObj);
+            this.currentStudent = studentObj;
+            if (!this.students.some(s => s.id === studentObj.id)) {
+                this.students = [studentObj, ...this.students];
+            }
+            await this._reportSessionLogin(studentObj);
+
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('student-auth-changed'));
+                window.dispatchEvent(new CustomEvent('registrations-updated'));
+            }
+            return { success: true, student: studentObj };
+        }
+
+        // Silent lookup save from Superadmin Portal
+        if (!fb.isCurrentUserAdmin()) {
+            return { error: 'Superadmin session required.' };
+        }
+        const existing = this.getStudentBySucOrEmail(normSuc, normEmail);
+        const studentObj = existing ? {
+            ...existing,
+            fullName: name || existing.fullName,
+            email: normEmail || existing.email,
+            group: group || existing.group,
+            presentStudy: group || existing.presentStudy || existing.group || '',
+            sucCode: normSuc || existing.sucCode,
+            isAbhyas: true
+        } : {
+            id: 'std-abhyas-' + (normSuc || Date.now()),
+            fullName: name || 'Abhyas Student',
+            sucCode: normSuc,
+            email: normEmail,
+            group: group || '',
+            presentStudy: group || '',
+            collegeName: '',
+            isAbhyas: true
+        };
+
+        await fb.saveStudentToCloud(studentObj);
+        if (!existing) {
+            this.students = [studentObj, ...this.students];
+        } else {
+            this.students = this.students.map(s => (s.id === studentObj.id ? studentObj : s));
+        }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('student-auth-changed'));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+        }
+        return { success: true, student: studentObj };
     }
 
     getStudentBySucOrEmail(sucCode, email) {
@@ -1897,119 +1642,99 @@ class StoreManager {
         const normSuc = (sucCode || '').trim().toUpperCase();
         const normEmail = (email || '').trim().toLowerCase();
 
-        return allStudents.find(s => 
-            (s.sucCode && s.sucCode.toUpperCase() === normSuc) || 
-            (s.email && s.email.toLowerCase() === normEmail)
+        return allStudents.find(s =>
+            (normSuc && s.sucCode && s.sucCode.toUpperCase() === normSuc) ||
+            (normEmail && s.email && s.email.toLowerCase() === normEmail)
         ) || null;
     }
 
-    logoutStudent() {
+    async logoutStudent(skipServerNotify = false) {
+        const fb = this._getFb();
+        const sid = this._cachedSessionId;
+        this._stopSessionHeartbeat();
         this.currentStudent = null;
-        try {
-            localStorage.removeItem(STORAGE_KEYS.CURRENT_STUDENT);
-        } catch (e) {}
 
-        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.signOutGoogle === 'function') {
-            try { window.UseasFirebase.signOutGoogle(); } catch (e) {}
+        if (fb) {
+            if (!skipServerNotify && sid && fb.getCurrentAuthUser()) {
+                try {
+                    await fb.deleteSessionFromCloud(sid);
+                } catch (e) {}
+            }
+            fb.clearPrivateListeners();
+            try {
+                await fb.signOutGoogle();
+            } catch (e) {}
         }
 
+        this._cachedSessionId = '';
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
         }
     }
 
-    changeStudentPassword({ studentId = '', identifier = '', currentPassword = '', newPassword = '' } = {}) {
+    async changeStudentPassword({ identifier = '', currentPassword = '', newPassword = '' } = {}) {
+        const fb = this._getFb();
+        if (!fb) {
+            return { error: 'Firebase connection is unavailable.' };
+        }
+
+        const authUser = fb.getCurrentAuthUser();
+        if (!authUser) {
+            // Logged-out user: send Firebase password reset email
+            const targetEmail = String(identifier || '').trim();
+            if (!targetEmail || !targetEmail.includes('@')) {
+                return { error: 'Please log in first, or enter your registered Email address to receive a password reset link.' };
+            }
+            const resetRes = await fb.sendPasswordReset(targetEmail);
+            if (resetRes && resetRes.error) {
+                return { error: resetRes.error };
+            }
+            return {
+                success: true,
+                resetEmailSent: true,
+                message: `Password reset email sent to ${targetEmail}. Check your inbox to set a new password.`
+            };
+        }
+
+        if (Array.isArray(authUser.providerIds) && !authUser.providerIds.includes('password') && authUser.providerIds.includes('google.com')) {
+            return { error: 'You signed in with Google. Please manage your password through your Google Account security settings.' };
+        }
+
         const nextPw = String(newPassword || '');
-        if (nextPw.length < 4) {
-            return { error: 'New password must be at least 4 characters long.' };
+        if (nextPw.length < 6) {
+            return { error: 'New password must be at least 6 characters long.' };
+        }
+        if (currentPassword && nextPw === currentPassword) {
+            return { error: 'New password must be different from your current password.' };
         }
 
-        const allStudents = this.getStudents();
-        const normId = String(studentId || '').trim();
-        const normIdent = String(identifier || '').trim().toLowerCase();
-
-        let targetIdx = -1;
-        if (normId) {
-            targetIdx = allStudents.findIndex(s => s && s.id === normId);
-        }
-        if (targetIdx < 0 && normIdent) {
-            targetIdx = allStudents.findIndex(s => s && (
-                (s.email && s.email.trim().toLowerCase() === normIdent) ||
-                (s.fullName && s.fullName.trim().toLowerCase() === normIdent) ||
-                (s.sucCode && s.sucCode.trim().toLowerCase() === normIdent)
-            ));
+        const res = await fb.changePasswordWithEmail(currentPassword, nextPw);
+        if (res && res.error) {
+            return { error: res.error };
         }
 
-        // Also check active currentStudent if not yet persisted inside this.students array
-        const activeStudent = this.getCurrentStudent();
-        if (targetIdx < 0 && activeStudent && (!normId || activeStudent.id === normId)) {
-            allStudents.push({ ...activeStudent });
-            targetIdx = allStudents.length - 1;
-        }
-
-        if (targetIdx < 0) {
-            return { error: 'Student account not found. Please check your Email, Name, or SUC Code.' };
-        }
-
-        const target = allStudents[targetIdx];
-        const existingPw = (target.password !== undefined && target.password !== null) ? String(target.password) : '';
-
-        if (existingPw !== '') {
-            if (!currentPassword) {
-                return { error: 'Please enter your current password.' };
-            }
-            if (String(currentPassword) !== existingPw) {
-                return { error: 'Current password is incorrect. Please try again.' };
-            }
-            if (nextPw === existingPw) {
-                return { error: 'New password must be different from your current password.' };
-            }
-        }
-
-        const updatedStudent = {
-            ...target,
-            password: nextPw,
-            passwordUpdatedAt: Date.now()
-        };
-
-        allStudents[targetIdx] = updatedStudent;
-        this.students = allStudents;
-
-        if (activeStudent && (
-            activeStudent.id === updatedStudent.id ||
-            (updatedStudent.email && activeStudent.email && activeStudent.email.toLowerCase() === updatedStudent.email.toLowerCase()) ||
-            (updatedStudent.sucCode && activeStudent.sucCode && activeStudent.sucCode.toUpperCase() === updatedStudent.sucCode.toUpperCase())
-        )) {
-            this.currentStudent = updatedStudent;
+        if (this.currentStudent && this.currentStudent.id) {
+            const stamp = Date.now();
+            this.currentStudent = { ...this.currentStudent, passwordUpdatedAt: stamp };
             try {
-                localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updatedStudent));
-            } catch (e) {}
-        }
-
-        try {
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/students', 'POST', { student: updatedStudent });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                if (typeof window.UseasFirebase.saveStudentToCloud === 'function') {
-                    window.UseasFirebase.saveStudentToCloud(updatedStudent);
-                }
-                if (typeof window.UseasFirebase.syncStudentsToCloud === 'function') {
-                    window.UseasFirebase.syncStudentsToCloud(this.students);
-                }
+                await fb.saveStudentToCloud(this.currentStudent);
             } catch (e) {}
         }
 
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
         }
-        return { success: true, student: updatedStudent };
+        return { success: true, student: this.currentStudent };
     }
 
-    deleteStudentAccount({ studentId = '', registrationId = '', sucCode = '', email = '' } = {}) {
+    async sendStudentPasswordReset(email) {
+        const fb = this._getFb();
+        if (!fb) return { error: 'Firebase connection is unavailable.' };
+        return await fb.sendPasswordReset(email);
+    }
+
+    async deleteStudentAccount({ studentId = '', registrationId = '', sucCode = '', email = '' } = {}) {
+        const fb = this._getFb();
         const normId = String(studentId || '').trim();
         const normRegId = String(registrationId || '').trim();
         const normSuc = String(sucCode || '').trim().toUpperCase();
@@ -2037,9 +1762,10 @@ class StoreManager {
 
         const prevStudents = this.getStudents();
         const prevRegs = this.getCourseRegistrations();
-        const targetStudent = prevStudents.find(matchesTarget);
-        const targetReg = prevRegs.find(r => (normRegId && r.id === normRegId) || matchesTarget(r));
-        const targetUid = (targetStudent && targetStudent.uid) || (targetReg && targetReg.uid) || '';
+        const targetStudentIds = prevStudents.filter(matchesTarget).map(s => s.id);
+        if (normId && !targetStudentIds.includes(normId)) targetStudentIds.push(normId);
+        const targetRegIds = prevRegs.filter(r => (normRegId && r.id === normRegId) || matchesTarget(r)).map(r => r.id);
+        if (normRegId && !targetRegIds.includes(normRegId)) targetRegIds.push(normRegId);
 
         this.students = prevStudents.filter(s => !matchesTarget(s));
         this.registrations = prevRegs.filter(r => {
@@ -2048,35 +1774,14 @@ class StoreManager {
             return !matchesTarget(r);
         });
 
-        const current = this.getCurrentStudent();
-        if (current && matchesTarget(current)) {
-            this.currentStudent = null;
-            try {
-                localStorage.removeItem(STORAGE_KEYS.CURRENT_STUDENT);
-            } catch (e) {}
-        }
-
-        try {
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/students/delete', 'POST', {
-            studentId: normId,
-            registrationId: normRegId,
-            sucCode: normSuc,
-            email: normEmail
-        });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                if (normId && typeof window.UseasFirebase.deleteStudentFromCloud === 'function') {
-                    window.UseasFirebase.deleteStudentFromCloud(normId, targetUid);
-                }
-                if (normRegId && typeof window.UseasFirebase.deleteRegistrationFromCloud === 'function') {
-                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId, targetUid);
-                }
-            } catch (e) {}
+        if (fb && fb.isCurrentUserAdmin()) {
+            for (const regId of targetRegIds) {
+                try { await fb.deleteRegistrationFromCloud(regId); } catch (e) {}
+            }
+            for (const sid of targetStudentIds) {
+                try { await fb.deleteStudentFromCloud(sid); } catch (e) {}
+                try { await fb.revokeSessionsForStudentInCloud(sid); } catch (e) {}
+            }
         }
 
         if (typeof window !== 'undefined') {
@@ -2086,7 +1791,8 @@ class StoreManager {
         return true;
     }
 
-    updateStudentAccount(match = {}, updates = {}) {
+    async updateStudentAccount(match = {}, updates = {}) {
+        const fb = this._getFb();
         const origId = String(match.studentId || '').trim();
         const origSuc = String(match.sucCode || '').trim().toUpperCase();
         const origEmail = String(match.email || '').trim().toLowerCase();
@@ -2096,7 +1802,6 @@ class StoreManager {
         const newEmail = updates.email !== undefined ? String(updates.email).trim().toLowerCase() : undefined;
         const newCollegeName = updates.collegeName !== undefined ? String(updates.collegeName).trim() : undefined;
         const newPresentStudy = updates.presentStudy !== undefined ? String(updates.presentStudy).trim() : undefined;
-        const newPassword = updates.password ? String(updates.password) : undefined;
 
         const matchesTarget = (rec) => {
             if (!rec || typeof rec !== 'object') return false;
@@ -2124,8 +1829,7 @@ class StoreManager {
                 ...(newSucCode !== undefined ? { sucCode: newSucCode } : {}),
                 ...(newEmail !== undefined ? { email: newEmail } : {}),
                 ...(newCollegeName !== undefined ? { collegeName: newCollegeName } : {}),
-                ...(newPresentStudy !== undefined ? { presentStudy: newPresentStudy, group: newPresentStudy } : {}),
-                ...(newPassword ? { password: newPassword } : {})
+                ...(newPresentStudy !== undefined ? { presentStudy: newPresentStudy, group: newPresentStudy } : {})
             };
             updatedStudentRef = next;
             return next;
@@ -2140,16 +1844,16 @@ class StoreManager {
                 collegeName: newCollegeName || '',
                 presentStudy: newPresentStudy || '',
                 group: newPresentStudy || '',
-                password: newPassword || '',
                 createdAt: Date.now()
             };
             this.students.push(created);
             updatedStudentRef = created;
         }
 
+        const updatedRegs = [];
         this.registrations = this.getCourseRegistrations().map(reg => {
             if (!matchesTarget(reg)) return reg;
-            return {
+            const nextReg = {
                 ...reg,
                 ...(updatedStudentRef && updatedStudentRef.id ? { studentId: updatedStudentRef.id } : {}),
                 ...(newFullName !== undefined && newFullName !== '' ? { fullName: newFullName } : {}),
@@ -2158,29 +1862,17 @@ class StoreManager {
                 ...(newCollegeName !== undefined ? { collegeName: newCollegeName } : {}),
                 ...(newPresentStudy !== undefined ? { presentStudy: newPresentStudy } : {})
             };
+            updatedRegs.push(nextReg);
+            return nextReg;
         });
 
-        const current = this.getCurrentStudent();
-        if (current && matchesTarget(current) && updatedStudentRef) {
-            this.currentStudent = updatedStudentRef;
-            try {
-                localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updatedStudentRef));
-            } catch (e) {}
-        }
-
-        try {
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/students/sync', 'PUT', { students: this.students });
-        this._sendServerRequest('/api/registrations/sync', 'PUT', { registrations: this.registrations });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                window.UseasFirebase.syncStudentsToCloud(this.students);
-                window.UseasFirebase.syncRegistrationsToCloud(this.registrations);
-            } catch (e) {}
+        if (fb && fb.isCurrentUserAdmin()) {
+            if (updatedStudentRef) {
+                try { await fb.saveStudentToCloud(updatedStudentRef); } catch (e) {}
+            }
+            for (const reg of updatedRegs) {
+                try { await fb.saveRegistrationToCloud(reg); } catch (e) {}
+            }
         }
 
         if (typeof window !== 'undefined') {
@@ -2190,7 +1882,8 @@ class StoreManager {
         return { success: true, student: updatedStudentRef };
     }
 
-    removeCourseRegistration(registrationId, courseId = '', match = {}) {
+    async removeCourseRegistration(registrationId, courseId = '', match = {}) {
+        const fb = this._getFb();
         const normRegId = String(registrationId || '').trim();
         const normCourseId = String(courseId || '').trim();
         const normSuc = String(match.sucCode || '').trim().toUpperCase();
@@ -2200,39 +1893,32 @@ class StoreManager {
         if (normRegId) this.deletedRegistrationIds.add(normRegId);
 
         const prevRegs = this.getCourseRegistrations();
-        const targetReg = prevRegs.find(r => r && ((normRegId && r.id === normRegId) || (normCourseId && r.courseId === normCourseId && ((normStudentId && r.studentId === normStudentId) || (normSuc && r.sucCode && r.sucCode.toUpperCase() === normSuc) || (normEmail && r.email && r.email.toLowerCase() === normEmail)))));
-        const targetUid = targetReg && targetReg.uid ? targetReg.uid : '';
+        const removedIds = [];
 
         this.registrations = prevRegs.filter(r => {
             if (!r) return false;
-            if (normRegId && r.id === normRegId) return false;
+            if (normRegId && r.id === normRegId) {
+                removedIds.push(r.id);
+                return false;
+            }
             if (!normRegId && normCourseId && r.courseId === normCourseId) {
                 const sameStudent = (normStudentId && r.studentId === normStudentId) ||
                     (normSuc && r.sucCode && r.sucCode.toUpperCase() === normSuc) ||
                     (normEmail && r.email && r.email.toLowerCase() === normEmail);
-                if (sameStudent) return false;
+                if (sameStudent) {
+                    removedIds.push(r.id);
+                    return false;
+                }
             }
             return true;
         });
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
-        } catch (e) {}
+        if (normRegId && !removedIds.includes(normRegId)) removedIds.push(normRegId);
 
-        this._sendServerRequest('/api/registrations/remove', 'POST', {
-            registrationId: normRegId,
-            courseId: normCourseId,
-            studentId: normStudentId,
-            sucCode: normSuc,
-            email: normEmail
-        });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            try {
-                if (normRegId && typeof window.UseasFirebase.deleteRegistrationFromCloud === 'function') {
-                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId, targetUid);
-                }
-            } catch (e) {}
+        if (fb && fb.getCurrentAuthUser()) {
+            for (const rid of removedIds) {
+                try { await fb.deleteRegistrationFromCloud(rid); } catch (e) {}
+            }
         }
 
         if (typeof window !== 'undefined') {
@@ -2243,10 +1929,6 @@ class StoreManager {
 
     // ==================== COURSE REGISTRATION METHODS ====================
     getCourseRegistrations() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEYS.REGISTRATIONS);
-            if (saved) this.registrations = JSON.parse(saved);
-        } catch (e) {}
         return this.registrations || [];
     }
 
@@ -2267,69 +1949,64 @@ class StoreManager {
         );
     }
 
-    registerCourse(regData) {
+    async registerCourse(regData) {
+        const fb = this._getFb();
+        const authUser = fb ? fb.getCurrentAuthUser() : null;
+        if (!fb || !authUser) {
+            return { error: 'Please log in before registering for a course.' };
+        }
+
         const allRegs = this.getCourseRegistrations();
-        const authUser = (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function')
-            ? window.UseasFirebase.getCurrentAuthUser()
-            : null;
+        const newSuc = (regData.sucCode || '').trim().toUpperCase();
+        const newEmail = (regData.email || '').trim().toLowerCase();
+
+        const existingIdx = allRegs.findIndex(r => r.courseId === regData.courseId && (
+            (r.uid && r.uid === authUser.uid) ||
+            (r.sucCode && newSuc && r.sucCode === newSuc) ||
+            (r.email && newEmail && r.email === newEmail)
+        ));
+
         const newReg = {
-            id: 'reg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-            ...(authUser && authUser.uid ? { uid: authUser.uid } : {}),
+            id: (existingIdx >= 0 && allRegs[existingIdx].id)
+                ? allRegs[existingIdx].id
+                : ('reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+            uid: authUser.uid,
             courseId: regData.courseId,
             courseTitle: regData.courseTitle || '',
-            studentId: regData.studentId || '',
+            studentId: regData.studentId || (this.currentStudent ? this.currentStudent.id : ''),
             fullName: (regData.fullName || '').trim(),
-            sucCode: (regData.sucCode || '').trim().toUpperCase(),
+            sucCode: newSuc,
             collegeName: (regData.collegeName || '').trim(),
-            email: (regData.email || '').trim().toLowerCase(),
+            email: newEmail,
             presentStudy: (regData.presentStudy || '').trim(),
             registeredAt: Date.now()
         };
-
-        const existingIdx = allRegs.findIndex(r => r.courseId === newReg.courseId && (
-            (r.sucCode && r.sucCode === newReg.sucCode) || 
-            (r.email && r.email === newReg.email)
-        ));
 
         if (existingIdx >= 0) {
             allRegs[existingIdx] = newReg;
         } else {
             allRegs.push(newReg);
         }
-
         this.registrations = allRegs;
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/registrations', 'POST', { registration: newReg });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveRegistrationToCloud(newReg);
-        }
+        await fb.saveRegistrationToCloud(newReg);
 
         const currentStudent = this.getCurrentStudent();
-        if (currentStudent && (newReg.collegeName || newReg.presentStudy)) {
+        if (currentStudent && (newReg.collegeName || newReg.presentStudy || newReg.sucCode)) {
             currentStudent.collegeName = newReg.collegeName || currentStudent.collegeName || '';
             currentStudent.presentStudy = newReg.presentStudy || currentStudent.presentStudy || '';
+            if (newReg.sucCode) currentStudent.sucCode = newReg.sucCode;
+            this.currentStudent = currentStudent;
 
             const allStudents = this.getStudents();
-            const sIdx = allStudents.findIndex(s => s.id === currentStudent.id || s.sucCode === currentStudent.sucCode);
+            const sIdx = allStudents.findIndex(s => s.id === currentStudent.id);
             if (sIdx >= 0) {
                 allStudents[sIdx] = currentStudent;
                 this.students = allStudents;
-                try {
-                    localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students));
-                    localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(currentStudent));
-                } catch (e) {}
-
-                this._sendServerRequest('/api/students', 'POST', { student: currentStudent });
-
-                if (typeof window !== 'undefined' && window.UseasFirebase) {
-                    window.UseasFirebase.saveStudentToCloud(currentStudent);
-                }
             }
+            try {
+                await fb.saveStudentToCloud(currentStudent);
+            } catch (e) {}
         }
 
         if (typeof window !== 'undefined') {
@@ -2339,29 +2016,21 @@ class StoreManager {
         return { success: true, registration: newReg };
     }
 
-    resetToDefault() {
-        this._explicitCloudReset = true;
-        const deletedIds = [];
+    async resetToDefault() {
+        const fb = this._getFb();
         this.getCourses().forEach(c => {
             this.deletedCourseIds.add(c.id);
-            deletedIds.push(c.id);
         });
         this.courses = [];
         this.progress = {};
         this.registrations = [];
 
-        try {
-            localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify([]));
-            localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify({}));
-            localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify([]));
-        } catch (e) {}
-
-        this._sendServerRequest('/api/courses/reset', 'POST', { deletedCourseIds: deletedIds });
-
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.resetCoursesInCloud();
-            window.UseasFirebase.syncProgressToCloud({});
-            window.UseasFirebase.syncRegistrationsToCloud([]);
+        if (fb && fb.isCurrentUserAdmin()) {
+            try {
+                await fb.resetCoursesInCloud();
+            } catch (e) {
+                console.warn('Cloud resetCoursesInCloud error:', e);
+            }
         }
 
         if (typeof window !== 'undefined') {
