@@ -1241,13 +1241,13 @@ button, input, select, textarea {
 .video-container-wrapper:fullscreen .video-wrapper,
 .video-container-wrapper:-webkit-full-screen .video-wrapper,
 .video-container-wrapper.is-fullscreen .video-wrapper {
-    flex: 0 1 auto !important;
+    flex: 1 1 auto !important;
     width: 100% !important;
-    max-width: calc((100vh - 76px) * 16 / 9) !important;
+    max-width: calc((100vh - 82px) * 16 / 9) !important;
     padding-top: 0 !important;
     aspect-ratio: 16 / 9 !important;
-    height: auto !important;
-    max-height: calc(100vh - 76px) !important;
+    height: calc(100vh - 82px) !important;
+    max-height: calc(100vh - 82px) !important;
     margin: auto !important;
     display: flex !important;
     align-items: center !important;
@@ -1267,6 +1267,20 @@ button, input, select, textarea {
     height: 100% !important;
     max-width: 100% !important;
     max-height: 100% !important;
+    margin: 0 !important;
+}
+
+.video-container-wrapper:fullscreen .video-wrapper.is-youtube-source iframe,
+.video-container-wrapper:-webkit-full-screen .video-wrapper.is-youtube-source iframe,
+.video-container-wrapper.is-fullscreen .video-wrapper.is-youtube-source iframe {
+    inset: auto !important;
+    top: -96px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: calc(100% + 192px) !important;
+    max-width: 100% !important;
+    max-height: none !important;
     margin: 0 !important;
 }
 
@@ -1321,12 +1335,16 @@ button, input, select, textarea {
     object-fit: contain;
 }
 
-.video-wrapper.yt-passthrough iframe {
-    pointer-events: auto !important;
-}
-
-.video-wrapper.yt-passthrough .video-click-overlay {
-    pointer-events: none !important;
+/* Push YouTube's top (title/logo) and bottom (link/More videos/YouTube logo) chrome outside 16:9 overflow bounds without zooming video */
+.video-wrapper.is-youtube-source iframe,
+.video-wrapper.is-youtube-source #youtubeIframe {
+    inset: auto !important;
+    top: -96px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: calc(100% + 192px) !important;
+    max-height: none !important;
 }
 
 /* Big Center Play/Pause Overlay Button */
@@ -3104,73 +3122,6 @@ textarea.form-control {
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
 }
 
-/* Top & Bottom Shields covering embedded source titles, channel avatars, Watch Later, Share, Copy Link, More Videos, and YouTube logos */
-.yt-top-bar-shield {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: clamp(64px, 16%, 84px);
-    background: linear-gradient(180deg, #090e1a 0%, #090e1a 78%, rgba(9, 14, 26, 0) 100%);
-    z-index: 13;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.22s ease;
-}
-
-.yt-top-bar-shield.active {
-    opacity: 1;
-}
-
-.yt-top-right-shield {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 170px;
-    height: 54px;
-    background: linear-gradient(225deg, #090e1a 0%, #090e1a 58%, rgba(9, 14, 26, 0) 100%);
-    z-index: 13;
-    pointer-events: none;
-    display: none;
-}
-
-.yt-bottom-bar-shield {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: clamp(62px, 14.5%, 76px);
-    background: linear-gradient(0deg, #090e1a 0%, #090e1a 82%, rgba(9, 14, 26, 0) 100%);
-    z-index: 13;
-    pointer-events: none;
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-}
-
-.yt-corner-logo-shield {
-    min-width: 120px;
-    height: 36px;
-    padding: 0 14px;
-    margin: 0 8px 6px 0;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #e2e8f0;
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    pointer-events: none;
-}
-
-.yt-corner-logo-shield i {
-    color: #60a5fa;
-}
-
 /* Pre-Pause Live Looking/Gaze Warning Banner */
 .proctor-live-alert-banner {
     position: absolute;
@@ -3380,23 +3331,6 @@ textarea.form-control {
     }
     .analysis-val {
         font-size: 0.8rem;
-    }
-    .yt-top-bar-shield {
-        height: 58px;
-    }
-    .yt-top-right-shield {
-        width: 132px;
-        height: 44px;
-    }
-    .yt-bottom-bar-shield {
-        height: 56px;
-    }
-    .yt-corner-logo-shield {
-        min-width: 96px;
-        height: 30px;
-        font-size: 0.68rem;
-        padding: 0 10px;
-        margin: 0 6px 5px 0;
     }
     .proctor-live-alert-banner {
         font-size: 0.72rem;
