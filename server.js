@@ -500,6 +500,7 @@ app.get('/api/firebase-config', (req, res) => {
           config: {
             apiKey: parsed.apiKey || '',
             authDomain: parsed.authDomain || '',
+            databaseURL: parsed.databaseURL || '',
             projectId: parsed.projectId || '',
             firestoreDatabaseId: parsed.firestoreDatabaseId || '',
             storageBucket: parsed.storageBucket || '',
