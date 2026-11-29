@@ -548,6 +548,7 @@ class StoreManager {
             ...(Array.isArray(localRec.completedLessons) ? localRec.completedLessons : []),
             ...(Array.isArray(incomingRec.completedLessons) ? incomingRec.completedLessons : [])
         ]);
+        const completedLessons = Array.from(completedSet);
 
         const mergedTimestamps = { ...(localRec.timestamps || {}) };
         if (incomingRec.timestamps && typeof incomingRec.timestamps === 'object') {
@@ -566,11 +567,27 @@ class StoreManager {
             ? { ...(localRec.examResults || {}), ...(incomingRec.examResults || {}) }
             : { ...(incomingRec.examResults || {}), ...(localRec.examResults || {}) };
 
+        const courseId = incomingRec.courseId || localRec.courseId || '';
+        const course = courseId ? this.getCourseById(courseId) : null;
+        const totalLessons = (course && Array.isArray(course.lessons) && course.lessons.length > 0)
+            ? course.lessons.length
+            : Number((incIsNewer ? incomingRec.completionStatus : localRec.completionStatus)?.totalLessons || 0);
+        const completedCount = completedLessons.length;
+        const percentage = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
+
         return {
             ...(incIsNewer ? localRec : incomingRec),
             ...(incIsNewer ? incomingRec : localRec),
-            courseId: incomingRec.courseId || localRec.courseId || '',
-            completedLessons: Array.from(completedSet),
+            uid: incomingRec.uid || localRec.uid || '',
+            studentId: incomingRec.studentId || localRec.studentId || '',
+            courseId,
+            completedLessons,
+            completionStatus: {
+                completedCount,
+                totalLessons,
+                percentage,
+                isCompleted: totalLessons > 0 ? percentage >= 100 : Boolean((incIsNewer ? incomingRec.completionStatus : localRec.completionStatus)?.isCompleted)
+            },
             timestamps: mergedTimestamps,
             notes: mergedNotes,
             examResults: mergedExams,
@@ -581,9 +598,21 @@ class StoreManager {
 
     mergeProgressMap(incomingMap) {
         if (!incomingMap || typeof incomingMap !== 'object') return;
+        const curStudent = this.getCurrentStudent();
+        const authUser = (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function')
+            ? window.UseasFirebase.getCurrentAuthUser()
+            : null;
+        const activeUid = (curStudent && curStudent.uid) || (authUser && authUser.uid) || '';
+
         for (const [k, rec] of Object.entries(incomingMap)) {
             if (k && rec && typeof rec === 'object') {
                 this.progress[k] = this.mergeProgressEntry(this.progress[k], rec);
+                if (rec.courseId && activeUid && (!rec.uid || rec.uid === activeUid)) {
+                    const activeKey = this.getProgressKey(rec.courseId);
+                    if (activeKey && activeKey !== k) {
+                        this.progress[activeKey] = this.mergeProgressEntry(this.progress[activeKey], this.progress[k]);
+                    }
+                }
             }
         }
     }
@@ -673,8 +702,17 @@ class StoreManager {
             }
 
             const authUser = typeof fb.getCurrentAuthUser === 'function' ? fb.getCurrentAuthUser() : null;
-            if (!authUser || !authUser.emailVerified) {
+            if (!authUser || !authUser.uid) {
                 return;
+            }
+
+            if (this.currentStudent && !this.currentStudent.uid) {
+                const normCurEmail = String(this.currentStudent.email || '').trim().toLowerCase();
+                const normAuthEmail = String(authUser.email || '').trim().toLowerCase();
+                if (!normCurEmail || !normAuthEmail || normCurEmail === normAuthEmail) {
+                    this.currentStudent.uid = authUser.uid;
+                    try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(this.currentStudent)); } catch (e) {}
+                }
             }
 
             if (typeof fb.listenProgress === 'function') {
@@ -782,7 +820,7 @@ class StoreManager {
         if (typeof window === 'undefined' || !window.UseasFirebase) return false;
         const fb = window.UseasFirebase;
         const authUser = typeof fb.getCurrentAuthUser === 'function' ? fb.getCurrentAuthUser() : null;
-        if (!authUser || !authUser.emailVerified) return false;
+        if (!authUser || !authUser.uid) return false;
 
         try {
             if (fb.isCurrentUserAdmin()) {
@@ -1279,21 +1317,79 @@ class StoreManager {
     }
 
     // ==================== PROGRESS METHODS ====================
+    getActiveUid() {
+        const student = this.getCurrentStudent();
+        if (student && student.uid) return student.uid;
+        if (typeof window !== 'undefined' && window.UseasFirebase && typeof window.UseasFirebase.getCurrentAuthUser === 'function') {
+            const authUser = window.UseasFirebase.getCurrentAuthUser();
+            if (authUser && authUser.uid) return authUser.uid;
+        }
+        return '';
+    }
+
     getProgressKey(courseId) {
         const student = this.getCurrentStudent();
         if (student && student.id) {
             return `${student.id}_${courseId}`;
         }
+        const uid = this.getActiveUid();
+        if (uid) {
+            return `${uid}_${courseId}`;
+        }
         return courseId;
+    }
+
+    findProgressRecord(courseId) {
+        if (!courseId) return null;
+        const key = this.getProgressKey(courseId);
+        if (this.progress[key]) return this.progress[key];
+
+        const student = this.getCurrentStudent();
+        const uid = this.getActiveUid();
+        if (uid && this.progress[`${uid}_${courseId}`]) {
+            return this.progress[`${uid}_${courseId}`];
+        }
+        if (uid || (student && student.id)) {
+            const match = Object.values(this.progress || {}).find(rec =>
+                rec &&
+                rec.courseId === courseId &&
+                ((uid && rec.uid === uid) || (student && student.id && rec.studentId === student.id))
+            );
+            if (match) return match;
+        }
+        return this.progress[courseId] || null;
+    }
+
+    _attachProgressMeta(courseId, record) {
+        if (!record || typeof record !== 'object') return record;
+        const student = this.getCurrentStudent();
+        const uid = record.uid || this.getActiveUid();
+        const studentId = record.studentId || (student && student.id ? student.id : '');
+        const course = this.getCourseById(courseId);
+        const totalLessons = course && Array.isArray(course.lessons) ? course.lessons.length : 0;
+        const lessonIdSet = course && Array.isArray(course.lessons) ? new Set(course.lessons.map(l => l.id)) : null;
+        const completedList = Array.isArray(record.completedLessons) ? record.completedLessons : [];
+        const validCompletedCount = lessonIdSet ? completedList.filter(id => lessonIdSet.has(id)).length : completedList.length;
+        const percentage = totalLessons > 0 ? Math.min(100, Math.round((validCompletedCount / totalLessons) * 100)) : 0;
+
+        record.courseId = courseId;
+        if (uid) record.uid = uid;
+        if (studentId) record.studentId = studentId;
+        record.completionStatus = {
+            completedCount: validCompletedCount,
+            totalLessons,
+            percentage,
+            isCompleted: totalLessons > 0 && percentage >= 100
+        };
+        record.updatedAt = Date.now();
+        return record;
     }
 
     saveExamResult(courseId, lessonId, scoreData) {
         const key = this.getProgressKey(courseId);
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, examResults: {} };
+            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
         }
-        this.progress[key].courseId = courseId;
-        this.progress[key].updatedAt = Date.now();
         if (!this.progress[key].examResults) {
             this.progress[key].examResults = {};
         }
@@ -1309,10 +1405,15 @@ class StoreManager {
         };
 
         if (scoreData.passed) {
+            if (!Array.isArray(this.progress[key].completedLessons)) {
+                this.progress[key].completedLessons = [];
+            }
             if (!this.progress[key].completedLessons.includes(lessonId)) {
                 this.progress[key].completedLessons.push(lessonId);
             }
         }
+
+        this._attachProgressMeta(courseId, this.progress[key]);
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1332,8 +1433,7 @@ class StoreManager {
     }
 
     getExamResult(courseId, lessonId) {
-        const key = this.getProgressKey(courseId);
-        const courseProgress = this.progress[key] || this.progress[courseId];
+        const courseProgress = this.findProgressRecord(courseId);
         if (courseProgress && courseProgress.examResults && courseProgress.examResults[lessonId]) {
             return courseProgress.examResults[lessonId];
         }
@@ -1345,8 +1445,7 @@ class StoreManager {
     }
 
     getCourseProgress(courseId) {
-        const key = this.getProgressKey(courseId);
-        const courseProgress = this.progress[key] || this.progress[courseId] || { completedLessons: [], lastWatchedLessonId: null, timestamps: {} };
+        const courseProgress = this.findProgressRecord(courseId) || { completedLessons: [], lastWatchedLessonId: null, timestamps: {} };
         const course = this.getCourseById(courseId);
         
         if (!course || !course.lessons || course.lessons.length === 0) {
@@ -1379,14 +1478,16 @@ class StoreManager {
     toggleLessonComplete(courseId, lessonId, forceState = null) {
         const key = this.getProgressKey(courseId);
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {} };
+            const existing = this.findProgressRecord(courseId);
+            this.progress[key] = existing
+                ? { ...existing, completedLessons: [...(existing.completedLessons || [])] }
+                : { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
         }
-        this.progress[key].courseId = courseId;
 
-        let completed = this.progress[key].completedLessons || [];
+        let completed = Array.isArray(this.progress[key].completedLessons) ? [...this.progress[key].completedLessons] : [];
         const isAlreadyComplete = completed.includes(lessonId);
 
-        let newState = forceState !== null ? forceState : !isAlreadyComplete;
+        const newState = forceState !== null ? forceState : !isAlreadyComplete;
 
         if (newState && !isAlreadyComplete) {
             completed.push(lessonId);
@@ -1396,7 +1497,7 @@ class StoreManager {
 
         this.progress[key].completedLessons = completed;
         this.progress[key].lastWatchedLessonId = lessonId;
-        this.progress[key].updatedAt = Date.now();
+        this._attachProgressMeta(courseId, this.progress[key]);
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1418,12 +1519,13 @@ class StoreManager {
     setLastWatched(courseId, lessonId) {
         const key = this.getProgressKey(courseId);
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, updatedAt: Date.now() };
-        } else {
-            this.progress[key].courseId = courseId;
-            this.progress[key].lastWatchedLessonId = lessonId;
-            this.progress[key].updatedAt = Date.now();
+            const existing = this.findProgressRecord(courseId);
+            this.progress[key] = existing
+                ? { ...existing }
+                : { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
         }
+        this.progress[key].lastWatchedLessonId = lessonId;
+        this._attachProgressMeta(courseId, this.progress[key]);
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1441,21 +1543,23 @@ class StoreManager {
         const key = this.getProgressKey(courseId);
 
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, updatedAt: Date.now() };
+            const existing = this.findProgressRecord(courseId);
+            this.progress[key] = existing
+                ? { ...existing }
+                : { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
         }
-        this.progress[key].courseId = courseId;
         if (!this.progress[key].timestamps) {
             this.progress[key].timestamps = {};
         }
 
-        const existing = this.progress[key].timestamps[lessonId] || 0;
+        const existingTs = this.progress[key].timestamps[lessonId] || 0;
         const floorTime = Math.floor(timeInSeconds);
 
-        if (!forceCloud && Math.abs(existing - floorTime) < 2) return;
+        if (!forceCloud && Math.abs(existingTs - floorTime) < 2) return;
 
         this.progress[key].timestamps[lessonId] = floorTime;
         this.progress[key].lastWatchedLessonId = lessonId;
-        this.progress[key].updatedAt = Date.now();
+        this._attachProgressMeta(courseId, this.progress[key]);
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1488,8 +1592,7 @@ class StoreManager {
 
     getLessonTimestamp(courseId, lessonId) {
         if (!courseId || !lessonId) return 0;
-        const key = this.getProgressKey(courseId);
-        const courseProgress = this.progress[key] || this.progress[courseId];
+        const courseProgress = this.findProgressRecord(courseId);
         if (courseProgress && courseProgress.timestamps && courseProgress.timestamps[lessonId]) {
             return courseProgress.timestamps[lessonId] || 0;
         }
@@ -1501,15 +1604,17 @@ class StoreManager {
         const key = this.getProgressKey(courseId);
 
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, updatedAt: Date.now() };
+            const existing = this.findProgressRecord(courseId);
+            this.progress[key] = existing
+                ? { ...existing }
+                : { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, examResults: {} };
         }
-        this.progress[key].courseId = courseId;
-        this.progress[key].updatedAt = Date.now();
         if (!this.progress[key].notes) {
             this.progress[key].notes = {};
         }
 
         this.progress[key].notes[lessonId] = typeof notesText === 'string' ? notesText : '';
+        this._attachProgressMeta(courseId, this.progress[key]);
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1520,12 +1625,15 @@ class StoreManager {
         if (typeof window !== 'undefined' && window.UseasFirebase) {
             window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
         }
+
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('progress-updated'));
+        }
     }
 
     getLessonNotes(courseId, lessonId) {
         if (!courseId || !lessonId) return '';
-        const key = this.getProgressKey(courseId);
-        const courseProgress = this.progress[key] || this.progress[courseId];
+        const courseProgress = this.findProgressRecord(courseId);
         if (courseProgress && courseProgress.notes && typeof courseProgress.notes[lessonId] === 'string') {
             return courseProgress.notes[lessonId];
         }
@@ -1927,8 +2035,14 @@ class StoreManager {
             );
         };
 
-        this.students = this.getStudents().filter(s => !matchesTarget(s));
-        this.registrations = this.getCourseRegistrations().filter(r => {
+        const prevStudents = this.getStudents();
+        const prevRegs = this.getCourseRegistrations();
+        const targetStudent = prevStudents.find(matchesTarget);
+        const targetReg = prevRegs.find(r => (normRegId && r.id === normRegId) || matchesTarget(r));
+        const targetUid = (targetStudent && targetStudent.uid) || (targetReg && targetReg.uid) || '';
+
+        this.students = prevStudents.filter(s => !matchesTarget(s));
+        this.registrations = prevRegs.filter(r => {
             if (!r) return false;
             if (normRegId && r.id === normRegId) return false;
             return !matchesTarget(r);
@@ -1957,10 +2071,10 @@ class StoreManager {
         if (typeof window !== 'undefined' && window.UseasFirebase) {
             try {
                 if (normId && typeof window.UseasFirebase.deleteStudentFromCloud === 'function') {
-                    window.UseasFirebase.deleteStudentFromCloud(normId);
+                    window.UseasFirebase.deleteStudentFromCloud(normId, targetUid);
                 }
                 if (normRegId && typeof window.UseasFirebase.deleteRegistrationFromCloud === 'function') {
-                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId);
+                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId, targetUid);
                 }
             } catch (e) {}
         }
@@ -2085,7 +2199,11 @@ class StoreManager {
 
         if (normRegId) this.deletedRegistrationIds.add(normRegId);
 
-        this.registrations = this.getCourseRegistrations().filter(r => {
+        const prevRegs = this.getCourseRegistrations();
+        const targetReg = prevRegs.find(r => r && ((normRegId && r.id === normRegId) || (normCourseId && r.courseId === normCourseId && ((normStudentId && r.studentId === normStudentId) || (normSuc && r.sucCode && r.sucCode.toUpperCase() === normSuc) || (normEmail && r.email && r.email.toLowerCase() === normEmail)))));
+        const targetUid = targetReg && targetReg.uid ? targetReg.uid : '';
+
+        this.registrations = prevRegs.filter(r => {
             if (!r) return false;
             if (normRegId && r.id === normRegId) return false;
             if (!normRegId && normCourseId && r.courseId === normCourseId) {
@@ -2112,7 +2230,7 @@ class StoreManager {
         if (typeof window !== 'undefined' && window.UseasFirebase) {
             try {
                 if (normRegId && typeof window.UseasFirebase.deleteRegistrationFromCloud === 'function') {
-                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId);
+                    window.UseasFirebase.deleteRegistrationFromCloud(normRegId, targetUid);
                 }
             } catch (e) {}
         }
