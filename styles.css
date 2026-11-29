@@ -1241,12 +1241,14 @@ button, input, select, textarea {
 .video-container-wrapper:fullscreen .video-wrapper,
 .video-container-wrapper:-webkit-full-screen .video-wrapper,
 .video-container-wrapper.is-fullscreen .video-wrapper {
-    flex: 1 1 auto !important;
+    flex: 0 1 auto !important;
     width: 100% !important;
+    max-width: calc((100vh - 76px) * 16 / 9) !important;
     padding-top: 0 !important;
-    aspect-ratio: auto !important;
-    height: calc(100vh - 76px) !important;
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
     max-height: calc(100vh - 76px) !important;
+    margin: auto !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1259,13 +1261,13 @@ button, input, select, textarea {
 .video-container-wrapper:fullscreen .video-wrapper video.native-course-video,
 .video-container-wrapper:-webkit-full-screen .video-wrapper video.native-course-video,
 .video-container-wrapper.is-fullscreen .video-wrapper video.native-course-video {
-    position: relative !important;
-    inset: auto !important;
+    position: absolute !important;
+    inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
-    max-width: calc((100vh - 76px) * 16 / 9) !important;
+    max-width: 100% !important;
     max-height: 100% !important;
-    margin: auto !important;
+    margin: 0 !important;
 }
 
 /* PiP Header Title Bar */
@@ -2952,7 +2954,7 @@ textarea.form-control {
 
 /* Responsive breakpoints moved to unified section below */
 
-/* Dark Curtain Mask hiding YouTube titles, channel avatars, share, more videos, and logos */
+/* Dark Curtain Mask hiding YouTube titles, channel avatars, share, more videos, ads, and logos */
 .video-paused-mask {
     position: absolute;
     inset: 0;
@@ -2964,7 +2966,11 @@ textarea.form-control {
     justify-content: flex-end;
     padding-bottom: 1.5rem;
     pointer-events: none;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.2s ease;
+}
+
+.video-paused-mask.instant {
+    transition: none !important;
 }
 
 .video-mask-caption {
@@ -3098,36 +3104,49 @@ textarea.form-control {
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
 }
 
-/* Top & Corner Shields covering embedded source titles, channel avatars, and corner logos */
+/* Top & Corner Shields covering embedded source titles, channel avatars, Watch Later, Share, and YouTube logos */
 .yt-top-bar-shield {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 72px;
-    background: linear-gradient(180deg, #090e1a 0%, rgba(9, 14, 26, 0.97) 64%, rgba(9, 14, 26, 0) 100%);
+    height: 70px;
+    background: linear-gradient(180deg, #090e1a 0%, rgba(9, 14, 26, 0.98) 68%, rgba(9, 14, 26, 0) 100%);
     z-index: 13;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.22s ease;
 }
 
 .yt-top-bar-shield.active {
     opacity: 1;
 }
 
+.yt-top-right-shield {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 170px;
+    height: 54px;
+    background: linear-gradient(225deg, #090e1a 0%, rgba(9, 14, 26, 0.96) 58%, rgba(9, 14, 26, 0) 100%);
+    z-index: 13;
+    pointer-events: none;
+    display: none;
+}
+
 .yt-corner-logo-shield {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    min-width: 112px;
-    height: 32px;
-    padding: 0 11px;
-    border-radius: 8px;
-    background: rgba(9, 14, 26, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    bottom: 0;
+    right: 0;
+    min-width: 136px;
+    height: 44px;
+    padding: 0 14px;
+    border-top-left-radius: 12px;
+    background: linear-gradient(135deg, rgba(9, 14, 26, 0.96) 0%, #090e1a 60%);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
     color: #e2e8f0;
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     font-weight: 800;
     letter-spacing: 0.4px;
     display: flex;
@@ -3355,11 +3374,15 @@ textarea.form-control {
     .yt-top-bar-shield {
         height: 56px;
     }
+    .yt-top-right-shield {
+        width: 132px;
+        height: 44px;
+    }
     .yt-corner-logo-shield {
-        min-width: 92px;
-        height: 28px;
+        min-width: 108px;
+        height: 36px;
         font-size: 0.68rem;
-        padding: 0 8px;
+        padding: 0 10px;
     }
     .proctor-live-alert-banner {
         font-size: 0.72rem;
