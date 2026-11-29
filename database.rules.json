@@ -4,25 +4,25 @@
     ".write": false,
     "courses": {
       ".read": true,
-      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
     },
     "course_images": {
       ".read": true,
-      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
     },
     "site_settings": {
       ".read": true,
-      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
     },
     "admin_profile": {
-      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')",
-      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')"
     },
     "users": {
-      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')",
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')",
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && (auth.uid == $uid || (auth.token.email_verified == true && (auth.token.email == 'ssrsdevelopers@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')))",
+        ".write": "auth != null && (auth.uid == $uid || (auth.token.email_verified == true && (auth.token.email == 'developers.ssr.in@gmail.com' || auth.token.email == 'sairegulabandha@gmail.com' || auth.token.email == 'regulabandhas@gmail.com' || auth.token.email == 'saisandeep6781@gmail.com')))",
         "profile": {
           ".validate": "newData.hasChildren(['id', 'uid', 'fullName']) && newData.child('uid').val() == $uid"
         },
