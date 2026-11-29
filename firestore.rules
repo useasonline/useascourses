@@ -29,12 +29,16 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'saisandeep6781@gmail.com';
+      return isVerifiedUser() && (
+        request.auth.token.email == 'saisandeep6781@gmail.com' ||
+        request.auth.token.email == 'regulabandhas@gmail.com'
+      );
     }
 
     function isAdmin() {
       return isVerifiedUser() && (
         request.auth.token.email == 'saisandeep6781@gmail.com' ||
+        request.auth.token.email == 'regulabandhas@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -102,7 +106,8 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'uid', 'fullName', 'email', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
           'id', 'uid', 'fullName', 'sucCode', 'email',
-          'collegeName', 'presentStudy', 'group', 'isAbhyas', 'createdAt', 'updatedAt'
+          'collegeName', 'presentStudy', 'group', 'isAbhyas',
+          'createdBySuperadmin', 'passwordUpdatedAt', 'createdAt', 'updatedAt'
         ]) &&
         data.id is string && isValidId(data.id) && data.id == studentId &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
@@ -113,6 +118,8 @@ service cloud.firestore {
         (!('presentStudy' in data) || (data.presentStudy is string && data.presentStudy.size() <= 120)) &&
         (!('group' in data) || (data.group is string && data.group.size() <= 120)) &&
         (!('isAbhyas' in data) || data.isAbhyas is bool) &&
+        (!('createdBySuperadmin' in data) || data.createdBySuperadmin is bool) &&
+        (!('passwordUpdatedAt' in data) || data.passwordUpdatedAt is number) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -139,11 +146,12 @@ service cloud.firestore {
     function isValidProgress(data, progressId) {
       return data.keys().hasAll(['id', 'uid', 'courseId', 'completedLessons', 'updatedAt']) &&
         data.keys().hasOnly([
-          'id', 'uid', 'courseId', 'completedLessons',
-          'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'updatedAt'
+          'id', 'uid', 'studentId', 'courseId', 'completedLessons',
+          'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'completionStatus', 'updatedAt'
         ]) &&
         data.id is string && isValidId(data.id) && data.id == progressId &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128)) &&
         data.courseId is string && isValidId(data.courseId) &&
         data.completedLessons is list && data.completedLessons.size() <= 500 &&
         (data.completedLessons.size() == 0 || data.completedLessons[0] is string) &&
@@ -151,6 +159,45 @@ service cloud.firestore {
         (!('timestamps' in data) || data.timestamps is map) &&
         (!('notes' in data) || data.notes is map) &&
         (!('examResults' in data) || data.examResults is map) &&
+        (!('completionStatus' in data) || data.completionStatus is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, sessDocId) {
+      return data.keys().hasAll(['id', 'sessionId', 'uid', 'deviceLabel', 'loginAt', 'lastSeenAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sessionId', 'deviceId', 'uid', 'studentId', 'fullName',
+          'email', 'sucCode', 'deviceLabel', 'userAgent', 'loginAt', 'lastSeenAt', 'revoked', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) && data.id == sessDocId &&
+        data.sessionId is string && isValidId(data.sessionId) && data.sessionId == sessDocId &&
+        (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128)) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128)) &&
+        (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 160)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('sucCode' in data) || (data.sucCode is string && data.sucCode.size() <= 40)) &&
+        data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 120 &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 600)) &&
+        data.loginAt is number &&
+        data.lastSeenAt is number &&
+        (!('revoked' in data) || data.revoked is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data, attemptId) {
+      return data.keys().hasAll(['id', 'uid', 'courseId', 'lessonId', 'endTimeMs', 'durationSec', 'answers', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'courseId', 'lessonId', 'endTimeMs', 'durationSec', 'answers', 'codingNotes', 'updatedAt'
+        ]) &&
+        data.id is string && isValidId(data.id) && data.id == attemptId &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.courseId is string && isValidId(data.courseId) &&
+        data.lessonId is string && isValidId(data.lessonId) &&
+        data.endTimeMs is number &&
+        data.durationSec is number && data.durationSec >= 1 && data.durationSec <= 86400 &&
+        data.answers is map &&
+        (!('codingNotes' in data) || (data.codingNotes is string && data.codingNotes.size() <= 50000)) &&
         data.updatedAt is timestamp;
     }
 
@@ -241,15 +288,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Student profiles (PII isolated to owner or admin)
+    // Student profiles (PII isolated to owner or admin, strictly UID-bound)
     match /students/{studentId} {
       allow get: if isSignedIn() && isValidId(studentId) && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isVerifiedUser() && isValidId(studentId) && isValidStudent(incoming(), studentId) &&
+      allow create: if isSignedIn() && isValidId(studentId) && isValidStudent(incoming(), studentId) &&
         (incoming().uid == request.auth.uid || isAdmin()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(studentId) && isValidStudent(incoming(), studentId) &&
+      allow update: if isSignedIn() && isValidId(studentId) && isValidStudent(incoming(), studentId) &&
         incoming().id == existing().id &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
@@ -257,7 +304,7 @@ service cloud.firestore {
         (
           (existing().uid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'sucCode', 'email', 'collegeName', 'presentStudy', 'group', 'updatedAt'
+              'fullName', 'sucCode', 'email', 'collegeName', 'presentStudy', 'group', 'passwordUpdatedAt', 'updatedAt'
             ])) ||
           (isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -271,11 +318,11 @@ service cloud.firestore {
     match /registrations/{registrationId} {
       allow get: if isSignedIn() && isValidId(registrationId) && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isVerifiedUser() && isValidId(registrationId) && isValidRegistration(incoming(), registrationId) &&
+      allow create: if isSignedIn() && isValidId(registrationId) && isValidRegistration(incoming(), registrationId) &&
         (incoming().uid == request.auth.uid || isAdmin()) &&
         incoming().registeredAt == request.time &&
         exists(/databases/$(database)/documents/courses/$(incoming().courseId));
-      allow update: if isVerifiedUser() && isValidId(registrationId) && isValidRegistration(incoming(), registrationId) &&
+      allow update: if isSignedIn() && isValidId(registrationId) && isValidRegistration(incoming(), registrationId) &&
         incoming().id == existing().id &&
         incoming().uid == existing().uid &&
         incoming().courseId == existing().courseId &&
@@ -284,18 +331,18 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'courseTitle', 'studentId', 'fullName', 'sucCode', 'collegeName', 'email', 'presentStudy'
         ]);
-      allow delete: if isVerifiedUser() && isValidId(registrationId) && (existing().uid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(registrationId) && (existing().uid == request.auth.uid || isAdmin());
     }
 
     // Student learning progress (isolated to owner or admin, bound to existing course)
     match /progress/{progressId} {
       allow get: if isSignedIn() && isValidId(progressId) && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isVerifiedUser() && isValidId(progressId) && isValidProgress(incoming(), progressId) &&
+      allow create: if isSignedIn() && isValidId(progressId) && isValidProgress(incoming(), progressId) &&
         incoming().uid == request.auth.uid &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/courses/$(incoming().courseId));
-      allow update: if isVerifiedUser() && isValidId(progressId) && isValidProgress(incoming(), progressId) &&
+      allow update: if isSignedIn() && isValidId(progressId) && isValidProgress(incoming(), progressId) &&
         incoming().id == existing().id &&
         incoming().uid == existing().uid &&
         incoming().courseId == existing().courseId &&
@@ -303,14 +350,62 @@ service cloud.firestore {
         (
           (existing().uid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'completedLessons', 'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'updatedAt'
+              'studentId', 'completedLessons', 'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'completionStatus', 'updatedAt'
             ])) ||
           (isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'completedLessons', 'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'updatedAt'
+              'studentId', 'completedLessons', 'lastWatchedLessonId', 'timestamps', 'notes', 'examResults', 'completionStatus', 'updatedAt'
             ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(progressId) && (existing().uid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(progressId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // Connected device sessions (isolated to owner or admin)
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isSignedIn() && isValidId(sessionId) && isValidSession(incoming(), sessionId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(sessionId) && isValidSession(incoming(), sessionId) &&
+        incoming().id == existing().id &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().uid == existing().uid &&
+        incoming().loginAt == existing().loginAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (existing().uid == request.auth.uid &&
+            incoming().revoked == existing().get('revoked', false) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'deviceId', 'studentId', 'fullName', 'email', 'sucCode', 'deviceLabel', 'userAgent', 'lastSeenAt', 'updatedAt'
+            ])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'revoked', 'lastSeenAt', 'updatedAt'
+            ]))
+        );
+      allow delete: if isSignedIn() && isValidId(sessionId) && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // Proctored exam attempts (isolated to owner or admin)
+    match /exam_attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isSignedIn() && isValidId(attemptId) && isValidExamAttempt(incoming(), attemptId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (incoming().courseId == 'demo-course' || exists(/databases/$(database)/documents/courses/$(incoming().courseId)));
+      allow update: if isSignedIn() && isValidId(attemptId) && isValidExamAttempt(incoming(), attemptId) &&
+        incoming().id == existing().id &&
+        incoming().uid == existing().uid &&
+        incoming().courseId == existing().courseId &&
+        incoming().lessonId == existing().lessonId &&
+        existing().uid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'endTimeMs', 'durationSec', 'answers', 'codingNotes', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(attemptId) && (existing().uid == request.auth.uid || isAdmin());
     }
   }
 }
