@@ -24,6 +24,8 @@ function createInitialStoreState() {
     registrations: [],
     deletedRegistrationIds: [],
     progress: {},
+    sessions: [],
+    revokedSessionIds: [],
     adminProfile: null,
     siteSettings: {
       showAbhyasLogin: false,
@@ -48,6 +50,8 @@ function loadStoreState() {
           registrations: Array.isArray(parsed.registrations) ? parsed.registrations : [],
           deletedRegistrationIds: Array.isArray(parsed.deletedRegistrationIds) ? parsed.deletedRegistrationIds : [],
           progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {},
+          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+          revokedSessionIds: Array.isArray(parsed.revokedSessionIds) ? parsed.revokedSessionIds : [],
           siteSettings: {
             showAbhyasLogin: false,
             showStudentSucField: false,
@@ -97,6 +101,7 @@ app.get('/api/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
   res.write(`event: connected\ndata: ${JSON.stringify({ updatedAt: storeState.updatedAt })}\n\n`);
@@ -488,6 +493,144 @@ app.put('/api/admin-profile', (req, res) => {
   return res.json({ success: true, adminProfile: storeState.adminProfile });
 });
 
+// Active Logged-In User Sessions (Multi-device tracking for Superadmin Portal)
+app.post('/api/sessions/login', (req, res) => {
+  const payload = req.body && typeof req.body === 'object' ? req.body : {};
+  const sessionId = String(payload.sessionId || '').trim();
+  const studentId = String(payload.studentId || '').trim();
+  if (!sessionId || (!studentId && !payload.email && !payload.sucCode)) {
+    return res.status(400).json({ error: 'Invalid session payload.' });
+  }
+
+  const now = Date.now();
+  storeState.revokedSessionIds = storeState.revokedSessionIds.filter(id => id !== sessionId);
+  if (!Array.isArray(storeState.sessions)) storeState.sessions = [];
+
+  const sessionRecord = {
+    sessionId,
+    deviceId: String(payload.deviceId || '').trim(),
+    studentId,
+    fullName: String(payload.fullName || 'Student').trim(),
+    email: String(payload.email || '').trim().toLowerCase(),
+    sucCode: String(payload.sucCode || '').trim().toUpperCase(),
+    deviceLabel: String(payload.deviceLabel || 'Web Browser').trim(),
+    userAgent: String(payload.userAgent || req.headers['user-agent'] || '').slice(0, 220),
+    loginAt: Number(payload.loginAt) || now,
+    lastSeenAt: now
+  };
+
+  const idx = storeState.sessions.findIndex(s => s && s.sessionId === sessionId);
+  if (idx >= 0) {
+    storeState.sessions[idx] = {
+      ...storeState.sessions[idx],
+      ...sessionRecord,
+      loginAt: storeState.sessions[idx].loginAt || sessionRecord.loginAt
+    };
+  } else {
+    storeState.sessions.unshift(sessionRecord);
+  }
+  if (storeState.sessions.length > 250) {
+    storeState.sessions = storeState.sessions.slice(0, 250);
+  }
+
+  // Update lastLoginAt & lastDevice on matching student record
+  const sIdx = storeState.students.findIndex(s =>
+    s && (
+      (studentId && s.id === studentId) ||
+      (sessionRecord.email && s.email && s.email.toLowerCase() === sessionRecord.email) ||
+      (sessionRecord.sucCode && s.sucCode && s.sucCode.toUpperCase() === sessionRecord.sucCode)
+    )
+  );
+  if (sIdx >= 0) {
+    storeState.students[sIdx] = {
+      ...storeState.students[sIdx],
+      lastLoginAt: now,
+      lastDevice: sessionRecord.deviceLabel
+    };
+  }
+
+  persistStoreState();
+  broadcastEvent('sessions-updated', { sessionId });
+  if (sIdx >= 0) broadcastEvent('students-updated');
+  return res.json({ success: true, session: sessionRecord });
+});
+
+app.post('/api/sessions/heartbeat', (req, res) => {
+  const payload = req.body && typeof req.body === 'object' ? req.body : {};
+  const sessionId = String(payload.sessionId || '').trim();
+  if (!sessionId) return res.status(400).json({ error: 'Missing sessionId.' });
+  if (storeState.revokedSessionIds.includes(sessionId)) {
+    return res.json({ success: false, revoked: true });
+  }
+
+  const now = Date.now();
+  if (!Array.isArray(storeState.sessions)) storeState.sessions = [];
+  const idx = storeState.sessions.findIndex(s => s && s.sessionId === sessionId);
+  if (idx >= 0) {
+    storeState.sessions[idx].lastSeenAt = now;
+    if (payload.deviceLabel) storeState.sessions[idx].deviceLabel = String(payload.deviceLabel).trim();
+  } else if (payload.studentId || payload.email || payload.sucCode) {
+    storeState.sessions.unshift({
+      sessionId,
+      deviceId: String(payload.deviceId || '').trim(),
+      studentId: String(payload.studentId || '').trim(),
+      fullName: String(payload.fullName || 'Student').trim(),
+      email: String(payload.email || '').trim().toLowerCase(),
+      sucCode: String(payload.sucCode || '').trim().toUpperCase(),
+      deviceLabel: String(payload.deviceLabel || 'Web Browser').trim(),
+      userAgent: String(payload.userAgent || req.headers['user-agent'] || '').slice(0, 220),
+      loginAt: now,
+      lastSeenAt: now
+    });
+  }
+
+  persistStoreState();
+  broadcastEvent('sessions-updated', { sessionId });
+  return res.json({ success: true });
+});
+
+app.post('/api/sessions/logout', (req, res) => {
+  const sessionId = String((req.body && req.body.sessionId) || '').trim();
+  if (!sessionId) return res.json({ success: true });
+
+  if (Array.isArray(storeState.sessions)) {
+    storeState.sessions = storeState.sessions.filter(s => s && s.sessionId !== sessionId);
+  }
+  persistStoreState();
+  broadcastEvent('sessions-updated', { sessionId });
+  return res.json({ success: true });
+});
+
+app.post('/api/sessions/revoke', (req, res) => {
+  const { sessionId = '', studentId = '', clearInactive = false } = req.body || {};
+  const normSessionId = String(sessionId || '').trim();
+  const normStudentId = String(studentId || '').trim();
+
+  if (!Array.isArray(storeState.sessions)) storeState.sessions = [];
+
+  if (clearInactive) {
+    const cutoff = Date.now() - 2 * 60 * 1000;
+    storeState.sessions = storeState.sessions.filter(s => s && (s.lastSeenAt || 0) >= cutoff);
+  } else if (normSessionId) {
+    uniquePush(storeState.revokedSessionIds, normSessionId);
+    if (storeState.revokedSessionIds.length > 250) {
+      storeState.revokedSessionIds = storeState.revokedSessionIds.slice(-250);
+    }
+    storeState.sessions = storeState.sessions.filter(s => s && s.sessionId !== normSessionId);
+  } else if (normStudentId) {
+    storeState.sessions.forEach(s => {
+      if (s && s.studentId === normStudentId && s.sessionId) {
+        uniquePush(storeState.revokedSessionIds, s.sessionId);
+      }
+    });
+    storeState.sessions = storeState.sessions.filter(s => s && s.studentId !== normStudentId);
+  }
+
+  persistStoreState();
+  broadcastEvent('sessions-updated');
+  return res.json({ success: true, sessions: storeState.sessions });
+});
+
 app.get('/api/firebase-config', (req, res) => {
   const appletConfigPath = path.join(__dirname, 'firebase-applet-config.json');
   try {
@@ -635,6 +778,14 @@ app.get('/admin', (req, res) => {
 
 app.get('/admin/', (req, res) => {
   res.redirect('/admin');
+});
+
+app.get('/superadmin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'admin.html'));
+});
+
+app.get('/superadmin/', (req, res) => {
+  res.redirect('/superadmin');
 });
 
 app.get('/exam', (req, res) => {
