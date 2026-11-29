@@ -10,7 +10,7 @@ const DEFAULT_SITE_SETTINGS = {
 };
 
 const DEFAULT_ADMIN_PROFILE = {
-    email: 'ssrsdevelopers@gmail.com',
+    email: 'developers.ssr.in@gmail.com',
     name: 'Superadmin',
     photo: ''
 };
@@ -266,12 +266,6 @@ class StoreManager {
             }
         });
 
-        // Load and listen to connected device sessions
-        fb.listenSessions((cloudSessions) => {
-            this.sessions = Array.isArray(cloudSessions) ? cloudSessions : [];
-            window.dispatchEvent(new CustomEvent('sessions-updated'));
-        });
-
         // Resolve student profile + initial progress/registrations for student sessions
         if (!isAdmin) {
             try {
@@ -455,40 +449,9 @@ class StoreManager {
         return Array.isArray(this.sessions) ? this.sessions : [];
     }
 
-    async _reportSessionLogin(student) {
-        if (typeof window === 'undefined' || !student) return;
-        const fb = this._getFb();
-        if (!fb || !fb.getCurrentAuthUser()) return;
-
-        const sessionId = this.getSessionId();
-        const payload = {
-            sessionId,
-            deviceId: this.getDeviceId(),
-            studentId: student.id || '',
-            fullName: student.fullName || 'Student',
-            email: student.email || '',
-            sucCode: student.sucCode || '',
-            deviceLabel: this.getDeviceLabel(),
-            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-            loginAt: Date.now(),
-            lastSeenAt: Date.now()
-        };
-
-        try {
-            const res = await fb.saveSessionToCloud(payload);
-            if (res && res.revoked) {
-                await this.logoutStudent(true);
-                window.dispatchEvent(new CustomEvent('session-revoked'));
-                return;
-            }
-            fb.listenMySession(sessionId, async () => {
-                await this.logoutStudent(true);
-                window.dispatchEvent(new CustomEvent('session-revoked'));
-            });
-            this._startSessionHeartbeat();
-        } catch (e) {
-            console.warn('Could not register device session in Firestore:', e);
-        }
+    async _reportSessionLogin() {
+        // Device session monitoring removed from Superadmin Portal.
+        return;
     }
 
     _startSessionHeartbeat() {
@@ -668,7 +631,7 @@ class StoreManager {
             return { error: 'Please enter both Superadmin Email and Password.' };
         }
         if (!email.includes('@')) {
-            return { error: 'Please enter your Superadmin email address (e.g. ssrsdevelopers@gmail.com).' };
+            return { error: 'Please enter your Superadmin email address (e.g. developers.ssr.in@gmail.com).' };
         }
 
         const res = await fb.signInWithEmail(email, pw);
