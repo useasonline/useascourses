@@ -13,7 +13,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const examTitle = document.getElementById('examTitle');
     const examTimer = document.getElementById('examTimer');
     const examInstructions = document.getElementById('examInstructions');
+    const examMetaSummaryBadge = document.getElementById('examMetaSummaryBadge');
+    const examWorkspaceGrid = document.getElementById('examWorkspaceGrid');
+    const examCodingTaskBox = document.getElementById('examCodingTaskBox');
+    const examCodingTaskText = document.getElementById('examCodingTaskText');
     const questionsWrap = document.getElementById('questionsWrap');
+    const examCodingNotesWrap = document.getElementById('examCodingNotesWrap');
+    const examCodingSubmissionInput = document.getElementById('examCodingSubmissionInput');
+    const examCompilerPane = document.getElementById('examCompilerPane');
+    const examCompilerLangBadge = document.getElementById('examCompilerLangBadge');
+    const examCompilerIframe = document.getElementById('examCompilerIframe');
+    const reloadCompilerBtn = document.getElementById('reloadCompilerBtn');
+    const toggleCompilerWidthBtn = document.getElementById('toggleCompilerWidthBtn');
     const examSubmitForm = document.getElementById('examSubmitForm');
     const examWebcamVideo = document.getElementById('examWebcamVideo');
     const violationBanner = document.getElementById('violationBanner');
@@ -29,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const resultScoreFraction = document.getElementById('resultScoreFraction');
     const closeExamResultBtn = document.getElementById('closeExamResultBtn');
 
+    const COMPILER_BASE_URL = 'https://saisandeep647.github.io/compiler/';
+
     // State
     let course = null;
     let lesson = null;
@@ -39,6 +52,42 @@ document.addEventListener('DOMContentLoaded', () => {
     let timeRemainingSec = 15 * 60;
     let violationCount = 0;
     let webcamStream = null;
+    let activeCompilerUrl = '';
+    let isCompilerActive = false;
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatCompilerLabel(lang) {
+        const map = {
+            python: 'Python',
+            html: 'HTML / CSS / JS',
+            javascript: 'JavaScript',
+            java: 'Java',
+            mysql: 'MySQL',
+            c: 'C',
+            cpp: 'C++',
+            php: 'PHP',
+            csharp: 'C#',
+            assembly: 'Assembly',
+            lua: 'Lua',
+            plsql: 'PL/SQL',
+            nodejs: 'Node.js',
+            mongodb: 'MongoDB',
+            groovy: 'Groovy',
+            react: 'React',
+            postgresql: 'PostgreSQL',
+            ruby: 'Ruby'
+        };
+        const key = String(lang || '').toLowerCase().trim();
+        return map[key] || (key ? key.toUpperCase() : 'Live Compiler');
+    }
 
     initExam();
 
@@ -75,6 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 examData: {
                     durationMins: 15,
                     passPercentage: 60,
+                    examMode: 'mcq',
                     instructions: 'Mandatory Guidelines: Web camera and microphone MUST be active. Switching tabs or opening external developer tools is strictly monitored.',
                     questions: [
                         {
@@ -106,12 +156,80 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         examData = lesson.examData;
-        questions = examData.questions || [];
+        questions = Array.isArray(examData.questions) ? examData.questions : [];
 
         // Set Headers
         if (examCourseTitle) examCourseTitle.textContent = course.title;
         if (examTitle) examTitle.textContent = lesson.title;
-        if (examInstructions) examInstructions.textContent = examData.instructions || 'No cheating allowed. Camera & microphone MUST be on. Tab switching is strictly monitored.';
+        if (examInstructions) {
+            examInstructions.textContent = examData.instructions || 'No cheating allowed. Camera & microphone MUST be on. Tab switching is strictly monitored.';
+        }
+
+        // Configure Compiler Workspace if enabled
+        const lang = String(examData.compilerLanguage || '').trim();
+        const mode = examData.examMode || (examData.useCompiler ? 'combined' : 'mcq');
+        isCompilerActive = Boolean(
+            examData.useCompiler ||
+            mode === 'compiler' ||
+            (mode === 'combined' && (lang || examData.compilerUrl))
+        );
+
+        if (examMetaSummaryBadge) {
+            const parts = [];
+            if (questions.length > 0) parts.push(`${questions.length} MCQ${questions.length > 1 ? 's' : ''}`);
+            if (isCompilerActive) parts.push(`${formatCompilerLabel(lang)} Compiler`);
+            parts.push(`Pass: ${examData.passPercentage || 60}%`);
+            examMetaSummaryBadge.textContent = parts.join(' • ');
+            examMetaSummaryBadge.style.display = 'inline-flex';
+        }
+
+        if (isCompilerActive && examCompilerPane && examCompilerIframe) {
+            const targetUrl = String(examData.compilerUrl || '').trim() ||
+                `${COMPILER_BASE_URL}${lang ? `#${encodeURIComponent(lang)}` : ''}`;
+            activeCompilerUrl = targetUrl;
+            examCompilerIframe.src = targetUrl;
+            examCompilerPane.style.display = 'flex';
+            if (examWorkspaceGrid) examWorkspaceGrid.classList.add('with-compiler');
+            if (examCompilerLangBadge) {
+                examCompilerLangBadge.innerHTML = `<i class="fa-solid fa-terminal"></i> ${escapeHtml(formatCompilerLabel(lang))} Compiler`;
+            }
+            if (examCodingNotesWrap) examCodingNotesWrap.style.display = 'block';
+        } else {
+            if (examCompilerPane) examCompilerPane.style.display = 'none';
+            if (examWorkspaceGrid) examWorkspaceGrid.classList.remove('with-compiler');
+            if (examCodingNotesWrap) examCodingNotesWrap.style.display = 'none';
+        }
+
+        // Coding Prompt Banner
+        const codingPrompt = String(examData.codingPrompt || '').trim();
+        if (examCodingTaskBox && examCodingTaskText) {
+            if (codingPrompt) {
+                examCodingTaskText.textContent = codingPrompt;
+                examCodingTaskBox.style.display = 'block';
+            } else {
+                examCodingTaskBox.style.display = 'none';
+            }
+        }
+
+        // Compiler Toolbar Actions
+        if (reloadCompilerBtn && examCompilerIframe) {
+            reloadCompilerBtn.addEventListener('click', () => {
+                if (!activeCompilerUrl) return;
+                examCompilerIframe.src = 'about:blank';
+                setTimeout(() => {
+                    examCompilerIframe.src = activeCompilerUrl;
+                }, 60);
+            });
+        }
+
+        if (toggleCompilerWidthBtn && examWorkspaceGrid) {
+            toggleCompilerWidthBtn.addEventListener('click', () => {
+                const expanded = examWorkspaceGrid.classList.toggle('compiler-expanded');
+                toggleCompilerWidthBtn.innerHTML = expanded
+                    ? '<i class="fa-solid fa-table-columns"></i> Side-by-Side'
+                    : '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand';
+            });
+        }
 
         // Setup Anti-Cheating Protection
         setupSecurityProtections();
@@ -165,9 +283,18 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        // Ignore focus shift when clicking inside the embedded compiler iframe
         window.addEventListener('blur', () => {
-            violationCount++;
-            showViolation(`⚠️ Warning: Focus left exam window! (Violation ${violationCount}/3)`);
+            setTimeout(() => {
+                const activeEl = document.activeElement;
+                if (activeEl && activeEl.tagName === 'IFRAME') {
+                    return;
+                }
+                if (document.hidden || !document.hasFocus()) {
+                    violationCount++;
+                    showViolation(`⚠️ Warning: Focus left exam window! (Violation ${violationCount}/3)`);
+                }
+            }, 80);
         });
     }
 
@@ -215,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (timeRemainingSec <= 0) {
                 clearInterval(timerInterval);
-                alert('⏳ Time expired! Auto-submitting your examination.');
+                showViolation('⏳ Time expired! Auto-submitting your examination.');
                 submitExam();
             }
         }, 1000);
@@ -230,45 +357,60 @@ document.addEventListener('DOMContentLoaded', () => {
         examTimer.textContent = `${formattedMins}:${formattedSecs}`;
     }
 
-    // Render Quiz Questions
+    // Render Quiz Questions (with optional code snippet blocks)
     function renderQuestions() {
         if (!questionsWrap) return;
 
         if (questions.length === 0) {
-            questionsWrap.innerHTML = `
-                <div class="exam-card" style="text-align: center;">
-                    <p style="color: var(--text-dim);">No questions configured for this exam.</p>
-                </div>
-            `;
+            if (isCompilerActive) {
+                questionsWrap.innerHTML = `
+                    <div class="exam-card" style="text-align: center;">
+                        <p style="color: #cbd5e1; font-size: 0.95rem;">
+                            <i class="fa-solid fa-terminal" style="color: var(--accent-cyan); margin-right: 6px;"></i>
+                            Coding Compiler Exam — solve the practical task in the live compiler panel and click Submit Examination when done.
+                        </p>
+                    </div>
+                `;
+            } else {
+                questionsWrap.innerHTML = `
+                    <div class="exam-card" style="text-align: center;">
+                        <p style="color: var(--text-dim);">No questions configured for this exam.</p>
+                    </div>
+                `;
+            }
             return;
         }
 
-        questionsWrap.innerHTML = questions.map((q, qIdx) => `
+        questionsWrap.innerHTML = questions.map((q, qIdx) => {
+            const snippet = String(q.codeSnippet || '').trim();
+            return `
             <div class="exam-card" data-question-idx="${qIdx}">
                 <div style="font-size: 0.8rem; color: var(--accent-cyan); font-weight: 700; margin-bottom: 0.4rem;">
                     QUESTION ${qIdx + 1} OF ${questions.length}
                 </div>
-                <h3 style="font-size: 1.15rem; color: #fff; margin-bottom: 1.25rem; font-weight: 600;">
-                    ${q.question}
+                <h3 style="font-size: 1.1rem; color: #fff; margin-bottom: ${snippet ? '0.85rem' : '1.25rem'}; font-weight: 600; line-height: 1.5; white-space: pre-line;">
+                    ${escapeHtml(q.question)}
                 </h3>
+                ${snippet ? `<pre class="exam-code-block"><code>${escapeHtml(snippet)}</code></pre>` : ''}
 
                 <div class="options-group">
                     ${(q.options || []).map((optText, optIdx) => `
                         <label class="option-label" data-q-idx="${qIdx}" data-opt-idx="${optIdx}">
                             <input type="radio" name="q_${qIdx}" value="${optIdx}">
-                            <span><strong>${String.fromCharCode(65 + optIdx)}.</strong> ${optText}</span>
+                            <span><strong>${String.fromCharCode(65 + optIdx)}.</strong> ${escapeHtml(optText)}</span>
                         </label>
                     `).join('')}
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
         // Attach option click listeners
         questionsWrap.querySelectorAll('.option-label').forEach(label => {
             label.addEventListener('click', () => {
                 const qIdx = parseInt(label.getAttribute('data-q-idx'), 10);
                 const optIdx = parseInt(label.getAttribute('data-opt-idx'), 10);
-                
+
                 // Highlight option
                 const parentCard = label.closest('.exam-card');
                 if (parentCard) {
@@ -301,28 +443,39 @@ document.addEventListener('DOMContentLoaded', () => {
         const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 100;
         const passPercentage = examData.passPercentage || 60;
         const passed = percentage >= passPercentage;
+        const codingNotes = examCodingSubmissionInput ? examCodingSubmissionInput.value.trim() : '';
 
         const resultPayload = {
             score: correctCount,
             totalQuestions: totalQuestions,
             percentage: percentage,
-            passed: passed
+            passed: passed,
+            compilerLanguage: isCompilerActive ? (examData.compilerLanguage || 'compiler') : '',
+            codingNotes: codingNotes
         };
 
         // Save result in Store
         window.UseasStore.saveExamResult(course.id, lesson.id, resultPayload);
 
         // Show Results Modal
-        if (resultScorePct) resultScorePct.textContent = `${percentage}%`;
-        if (resultScoreFraction) resultScoreFraction.textContent = `${correctCount} of ${totalQuestions} Correct Answers`;
+        if (resultScorePct) {
+            resultScorePct.textContent = totalQuestions > 0 ? `${percentage}%` : 'Submitted';
+        }
+        if (resultScoreFraction) {
+            resultScoreFraction.textContent = totalQuestions > 0
+                ? `${correctCount} of ${totalQuestions} Correct Answers`
+                : 'Coding & Compiler Exam Completed';
+        }
 
         if (resultsModal && resultIconWrap && resultIcon && resultTitle && resultSubtitle) {
             if (passed) {
                 resultIconWrap.style.background = 'rgba(16, 185, 129, 0.2)';
                 resultIconWrap.style.color = 'var(--accent-green)';
                 resultIcon.className = 'fa-solid fa-trophy';
-                resultTitle.textContent = '🎉 Examination Passed!';
-                resultSubtitle.textContent = `Congratulations! You scored ${percentage}% (Passing score is ${passPercentage}%).`;
+                resultTitle.textContent = totalQuestions > 0 ? '🎉 Examination Passed!' : '🎉 Coding Exam Submitted!';
+                resultSubtitle.textContent = totalQuestions > 0
+                    ? `Congratulations! You scored ${percentage}% (Passing score is ${passPercentage}%).`
+                    : 'Your coding examination has been recorded and marked complete.';
             } else {
                 resultIconWrap.style.background = 'rgba(239, 68, 68, 0.2)';
                 resultIconWrap.style.color = 'var(--accent-red)';
@@ -337,7 +490,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (closeExamResultBtn) {
             closeExamResultBtn.onclick = () => {
-                window.close();
+                if (window.opener) {
+                    window.close();
+                }
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 150);
             };
         }
     }
