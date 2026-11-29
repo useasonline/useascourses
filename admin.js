@@ -32,19 +32,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const statTotalLessons = document.getElementById('statTotalLessons');
     const statTotalCategories = document.getElementById('statTotalCategories');
     const statTotalRegistrations = document.getElementById('statTotalRegistrations');
+    const statActiveSessions = document.getElementById('statActiveSessions');
     const adminCoursesTableBody = document.getElementById('adminCoursesTableBody');
     const adminRegistrationsTableBody = document.getElementById('adminRegistrationsTableBody');
     const adminRegSearchInput = document.getElementById('adminRegSearchInput');
+    const adminSessionsTableBody = document.getElementById('adminSessionsTableBody');
+    const adminSessionSearchInput = document.getElementById('adminSessionSearchInput');
 
     // Buttons & View Switcher Tabs
     const openAddCourseBtn = document.getElementById('openAddCourseBtn');
     const resetDemoBtn = document.getElementById('resetDemoBtn');
+    const directSyncBadge = document.getElementById('directSyncBadge');
+    const tabMasterControlBtn = document.getElementById('tabMasterControlBtn');
     const tabAllCoursesBtn = document.getElementById('tabAllCoursesBtn');
     const tabRegistrationsBtn = document.getElementById('tabRegistrationsBtn');
+    const tabSessionsBtn = document.getElementById('tabSessionsBtn');
+    const adminOverviewSection = document.getElementById('adminOverviewSection');
     const adminCoursesSection = document.getElementById('adminCoursesSection');
     const adminRegistrationsSection = document.getElementById('adminRegistrationsSection');
+    const adminSessionsSection = document.getElementById('adminSessionsSection');
     const tabCoursesCount = document.getElementById('tabCoursesCount');
     const tabRegistrationsCount = document.getElementById('tabRegistrationsCount');
+    const tabSessionsCount = document.getElementById('tabSessionsCount');
 
     // Course Modal Elements
     const courseModal = document.getElementById('courseModal');
@@ -95,6 +104,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // State
     let activeManagingCourseId = null;
     let regSearchQuery = '';
+    let sessionSearchQuery = '';
+    let activeAdminTab = 'overview';
     let tempAdminPhotoData = '';
     let groupedAccountsCache = [];
     let activeConfirmCallback = null;
@@ -114,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return String(rawUrl || '').trim();
     }
 
-    function compressImageFileToDataUrl(file, maxW = 960, maxH = 540, quality = 0.85) {
+    function compressImageFileToDataUrl(file, maxW = 800, maxH = 450, quality = 0.82) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onerror = () => reject(new Error('Could not read file'));
@@ -128,19 +139,35 @@ document.addEventListener('DOMContentLoaded', () => {
                 img.onerror = () => resolve(rawDataUrl);
                 img.onload = () => {
                     try {
-                        let w = img.naturalWidth || img.width || maxW;
-                        let h = img.naturalHeight || img.height || maxH;
-                        const scale = Math.min(1, maxW / w, maxH / h);
-                        w = Math.max(1, Math.round(w * scale));
-                        h = Math.max(1, Math.round(h * scale));
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-                        const compressed = canvas.toDataURL(outType, quality);
-                        resolve(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                        let curW = img.naturalWidth || img.width || maxW;
+                        let curH = img.naturalHeight || img.height || maxH;
+                        const initScale = Math.min(1, maxW / curW, maxH / curH);
+                        curW = Math.max(1, Math.round(curW * initScale));
+                        curH = Math.max(1, Math.round(curH * initScale));
+
+                        const encodeAt = (w, h, q) => {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            return canvas.toDataURL('image/jpeg', q);
+                        };
+
+                        let q = quality;
+                        let out = encodeAt(curW, curH, q);
+                        while (out.length > 175000 && q > 0.45) {
+                            q -= 0.12;
+                            out = encodeAt(curW, curH, q);
+                        }
+                        if (out.length > 175000) {
+                            curW = Math.max(320, Math.round(curW * 0.72));
+                            curH = Math.max(180, Math.round(curH * 0.72));
+                            out = encodeAt(curW, curH, 0.65);
+                        }
+                        resolve(out || rawDataUrl);
                     } catch (e) {
                         resolve(rawDataUrl);
                     }
@@ -148,6 +175,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 img.src = rawDataUrl;
             };
             reader.readAsDataURL(file);
+        });
+    }
+
+    const adminCloudThumbCache = new Map();
+
+    function hydrateAdminCloudThumbImages(rootEl) {
+        if (!rootEl || !window.UseasFirebase || typeof window.UseasFirebase.getCourseImageFromCloud !== 'function') return;
+        rootEl.querySelectorAll('img[data-cloud-img-id]').forEach(img => {
+            const imgId = img.getAttribute('data-cloud-img-id');
+            if (!imgId) return;
+            if (adminCloudThumbCache.has(imgId)) {
+                img.src = adminCloudThumbCache.get(imgId);
+                img.removeAttribute('data-cloud-img-id');
+                return;
+            }
+            window.UseasFirebase.getCourseImageFromCloud(imgId).then(dataUrl => {
+                if (dataUrl) {
+                    adminCloudThumbCache.set(imgId, dataUrl);
+                    img.src = dataUrl;
+                }
+                img.removeAttribute('data-cloud-img-id');
+            }).catch(() => {});
         });
     }
 
@@ -169,6 +218,36 @@ document.addEventListener('DOMContentLoaded', () => {
             if (statusText) {
                 statusText.style.color = 'var(--text-muted)';
                 statusText.textContent = 'Default studio card will be used unless you upload an image or paste an image URL.';
+            }
+            return;
+        }
+
+        if (normalized.startsWith('firestore-img://')) {
+            const imgId = normalized.slice('firestore-img://'.length);
+            if (adminCloudThumbCache.has(imgId)) {
+                previewImg.src = adminCloudThumbCache.get(imgId);
+                if (statusText) {
+                    statusText.style.color = '#059669';
+                    statusText.textContent = 'Cloud image loaded and ready across all devices.';
+                }
+                return;
+            }
+            previewImg.src = DEFAULT_COURSE_THUMB;
+            if (statusText) {
+                statusText.style.color = 'var(--text-muted)';
+                statusText.textContent = 'Loading cloud thumbnail from Firestore...';
+            }
+            if (window.UseasFirebase && typeof window.UseasFirebase.getCourseImageFromCloud === 'function') {
+                window.UseasFirebase.getCourseImageFromCloud(imgId).then(dataUrl => {
+                    if (dataUrl) {
+                        adminCloudThumbCache.set(imgId, dataUrl);
+                        previewImg.src = dataUrl;
+                        if (statusText) {
+                            statusText.style.color = '#059669';
+                            statusText.textContent = 'Cloud image loaded and ready across all devices.';
+                        }
+                    }
+                }).catch(() => {});
             }
             return;
         }
@@ -236,6 +315,29 @@ document.addEventListener('DOMContentLoaded', () => {
     function initAdminAuth() {
         checkAdminSession();
 
+        if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
+            Promise.race([
+                window.UseasStore.ready(),
+                new Promise(resolve => setTimeout(resolve, 3500))
+            ]).then(() => {
+                checkAdminSession();
+                renderAdminDashboard();
+                renderAdminRegistrations();
+                renderAdminSessions();
+                renderAbhyasLoginPublishBar();
+                renderSucFieldControlBar();
+            });
+        }
+
+        window.addEventListener('admin-auth-changed', () => {
+            checkAdminSession();
+            renderAdminDashboard();
+            renderAdminRegistrations();
+            renderAdminSessions();
+            renderAbhyasLoginPublishBar();
+            renderSucFieldControlBar();
+        });
+
         const adminLoginPasswordToggle = document.getElementById('adminLoginPasswordToggle');
         if (adminLoginPasswordToggle && adminLoginPasswordInput) {
             adminLoginPasswordToggle.addEventListener('click', () => {
@@ -246,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        const handleAdminLoginSubmit = (e) => {
+        const handleAdminLoginSubmit = async (e) => {
             if (e) e.preventDefault();
             if (adminLoginError) {
                 adminLoginError.style.display = 'none';
@@ -266,23 +368,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!emailOrName || !password) {
                 if (adminLoginError) {
-                    adminLoginError.textContent = 'Please enter both Admin Email/Name and Password.';
+                    adminLoginError.textContent = 'Please enter both Superadmin Email and Password.';
                     adminLoginError.style.display = 'block';
                 }
                 return;
             }
 
-            const result = window.UseasStore.verifyAdminLogin(emailOrName, password);
-            if (result && result.success) {
-                if (adminLoginForm) adminLoginForm.reset();
-                checkAdminSession();
-                renderAdminDashboard();
-                renderAdminRegistrations();
-                showToast('Welcome to the Admin Console!', 'success');
-            } else {
-                if (adminLoginError) {
-                    adminLoginError.textContent = (result && result.error) || 'Invalid Admin Email/Name or Password.';
-                    adminLoginError.style.display = 'block';
+            const adminLoginSubmitBtn = document.getElementById('adminLoginSubmitBtn');
+            const prevHtml = adminLoginSubmitBtn ? adminLoginSubmitBtn.innerHTML : '';
+            if (adminLoginSubmitBtn) {
+                adminLoginSubmitBtn.disabled = true;
+                adminLoginSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing In...';
+            }
+
+            try {
+                const result = await window.UseasStore.verifyAdminLogin(emailOrName, password);
+                if (result && result.success) {
+                    if (adminLoginForm) adminLoginForm.reset();
+                    checkAdminSession();
+                    renderAdminDashboard();
+                    renderAdminRegistrations();
+                    renderAdminSessions();
+                    if (window.SuperAdminPortal && typeof window.SuperAdminPortal.render === 'function') {
+                        window.SuperAdminPortal.render();
+                    }
+                    showToast('Welcome to the Superadmin Portal!', 'success');
+                } else {
+                    if (adminLoginError) {
+                        adminLoginError.textContent = (result && result.error) || 'Invalid Superadmin Email or Password.';
+                        adminLoginError.style.display = 'block';
+                    }
+                }
+            } finally {
+                if (adminLoginSubmitBtn) {
+                    adminLoginSubmitBtn.disabled = false;
+                    adminLoginSubmitBtn.innerHTML = prevHtml;
                 }
             }
         };
@@ -299,11 +419,44 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        const adminGoogleLoginBtn = document.getElementById('adminGoogleLoginBtn');
+        if (adminGoogleLoginBtn) {
+            adminGoogleLoginBtn.addEventListener('click', async () => {
+                if (adminLoginError) {
+                    adminLoginError.style.display = 'none';
+                    adminLoginError.textContent = '';
+                }
+                if (!window.UseasStore || typeof window.UseasStore.signInAdminWithGoogle !== 'function') return;
+                const prevHtml = adminGoogleLoginBtn.innerHTML;
+                adminGoogleLoginBtn.disabled = true;
+                adminGoogleLoginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting Google...';
+                try {
+                    const result = await window.UseasStore.signInAdminWithGoogle();
+                    if (result && result.success) {
+                        checkAdminSession();
+                        renderAdminDashboard();
+                        renderAdminRegistrations();
+                        renderAdminSessions();
+                        if (window.SuperAdminPortal && typeof window.SuperAdminPortal.render === 'function') {
+                            window.SuperAdminPortal.render();
+                        }
+                        showToast('Welcome to the Superadmin Portal!', 'success');
+                    } else if (adminLoginError) {
+                        adminLoginError.textContent = (result && result.error) || 'Google Sign-In failed.';
+                        adminLoginError.style.display = 'block';
+                    }
+                } finally {
+                    adminGoogleLoginBtn.disabled = false;
+                    adminGoogleLoginBtn.innerHTML = prevHtml;
+                }
+            });
+        }
+
         if (adminLogoutBtn) {
-            adminLogoutBtn.addEventListener('click', () => {
-                if (window.UseasStore) window.UseasStore.logoutAdmin();
+            adminLogoutBtn.addEventListener('click', async () => {
+                if (window.UseasStore) await window.UseasStore.logoutAdmin();
                 checkAdminSession();
-                showToast('Admin session locked.', 'info');
+                showToast('Superadmin session locked.', 'info');
             });
         }
     }
@@ -400,39 +553,179 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function renderMasterControlRoom() {
+        if (window.SuperAdminPortal && typeof window.SuperAdminPortal.render === 'function') {
+            window.SuperAdminPortal.render();
+        }
+    }
+
     function initAdmin() {
         renderAdminDashboard();
         renderAdminRegistrations();
+        renderAdminSessions();
         renderAbhyasLoginPublishBar();
         renderSucFieldControlBar();
         setupAdminEventListeners();
         setupAdminSettingsHandlers();
 
+        if (window.SuperAdminPortal && typeof window.SuperAdminPortal.init === 'function') {
+            window.SuperAdminPortal.init({
+                mountEl: document.getElementById('superAdminPortalMount'),
+                store: window.UseasStore,
+                actions: {
+                    defaultCourseThumb: DEFAULT_COURSE_THUMB,
+                    normalizeThumb: normalizeCourseThumbUrl,
+                    formatRelativeTime,
+                    getGroupedAccounts: () => {
+                        groupedAccountsCache = buildGroupedStudentAccounts();
+                        return groupedAccountsCache;
+                    },
+                    onAddCourse: openAddCourseModal,
+                    onEditCourse: openEditCourseModal,
+                    onManageLessons: openManageVideosModal,
+                    onDeleteCourse: handleCourseDelete,
+                    onToggleCourseFlag: (courseId, flag) => {
+                        if (!window.UseasStore) return;
+                        const course = window.UseasStore.getCourseById(courseId);
+                        if (!course) return;
+                        let nextState;
+                        if (flag === 'isPublished') {
+                            nextState = !(course.isPublished !== false);
+                            window.UseasStore.updateCourseDisplayFlags(courseId, { isPublished: nextState });
+                            showToast(nextState ? `"${course.title}" published to users.` : `"${course.title}" hidden from user portal.`, nextState ? 'success' : 'info');
+                        } else if (flag === 'isTop') {
+                            nextState = !course.isTop;
+                            window.UseasStore.updateCourseDisplayFlags(courseId, { isTop: nextState });
+                            showToast(nextState ? `"${course.title}" pinned to Top Courses.` : `"${course.title}" removed from Top Courses.`, 'success');
+                        } else if (flag === 'isScrolling') {
+                            nextState = !(course.isScrolling !== false);
+                            window.UseasStore.updateCourseDisplayFlags(courseId, { isScrolling: nextState });
+                            showToast(nextState ? `"${course.title}" added to Scrolling Banner.` : `"${course.title}" removed from Scrolling Banner.`, 'info');
+                        }
+                        renderAdminDashboard();
+                    },
+                    onAddUser: openAddStudentModal,
+                    onEditUser: openEditStudentModal,
+                    onInspectUserCourses: openStudentCoursesModal,
+                    onDeleteUser: (accountKey) => {
+                        const account = groupedAccountsCache.find(a => a.accountKey === accountKey);
+                        if (!account || !window.UseasStore) return;
+                        openAdminConfirm({
+                            title: 'Delete Student Account',
+                            message: `Delete student account "${account.fullName}" and all ${account.courses.length} registered course record(s)?`,
+                            confirmText: 'Delete Account',
+                            onConfirm: async () => {
+                                await window.UseasStore.deleteStudentAccount({
+                                    studentId: account.studentId,
+                                    sucCode: account.sucCode,
+                                    email: account.email
+                                });
+                                renderAdminRegistrations();
+                                showToast(`Student account "${account.fullName}" deleted.`, 'danger');
+                            }
+                        });
+                    },
+                    onRevokeSession: ({ sessionId, userName, deviceLabel }) => {
+                        if (!window.UseasStore) return;
+                        openAdminConfirm({
+                            title: 'Disconnect Device Session',
+                            message: `Log out "${userName}" from "${deviceLabel}" immediately?`,
+                            confirmText: 'Disconnect',
+                            onConfirm: async () => {
+                                await window.UseasStore.revokeStudentSession({ sessionId });
+                                renderAdminSessions();
+                                renderAdminRegistrations();
+                                showToast(`Disconnected "${userName}" (${deviceLabel}).`, 'info');
+                            }
+                        });
+                    },
+                    onRevokeAllForUser: ({ studentId, userName }) => {
+                        if (!window.UseasStore || !studentId) return;
+                        openAdminConfirm({
+                            title: 'Disconnect All Devices',
+                            message: `Disconnect all active devices for "${userName}"?`,
+                            confirmText: 'Disconnect All',
+                            onConfirm: async () => {
+                                await window.UseasStore.revokeStudentSession({ studentId });
+                                renderAdminSessions();
+                                renderAdminRegistrations();
+                                showToast(`Disconnected all devices for "${userName}".`, 'info');
+                            }
+                        });
+                    },
+                    onClearInactiveSessions: async () => {
+                        if (!window.UseasStore || typeof window.UseasStore.revokeStudentSession !== 'function') return;
+                        await window.UseasStore.revokeStudentSession({ clearInactive: true });
+                        renderAdminSessions();
+                        renderAdminRegistrations();
+                        showToast('Cleared inactive device sessions.', 'info');
+                    },
+                    onSyncNow: async (btnEl) => {
+                        const prev = btnEl ? btnEl.innerHTML : '';
+                        if (btnEl) {
+                            btnEl.disabled = true;
+                            btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+                        }
+                        try {
+                            if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                                await window.UseasStore.syncFromServer(true);
+                            }
+                            renderAdminDashboard();
+                            renderAdminRegistrations();
+                            renderAdminSessions();
+                            showToast('All courses, users & live devices synced!', 'success');
+                        } finally {
+                            if (btnEl) {
+                                btnEl.disabled = false;
+                                btnEl.innerHTML = prev;
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
         window.addEventListener('courses-updated', () => renderAdminDashboard());
         window.addEventListener('registrations-updated', () => renderAdminRegistrations());
-        window.addEventListener('student-auth-changed', () => renderAdminRegistrations());
+        window.addEventListener('student-auth-changed', () => {
+            renderAdminRegistrations();
+            renderAdminSessions();
+        });
+        window.addEventListener('sessions-updated', () => {
+            renderAdminSessions();
+            renderAdminRegistrations();
+        });
         window.addEventListener('admin-profile-updated', () => updateAdminHeaderProfile());
         window.addEventListener('site-settings-updated', () => {
             renderAbhyasLoginPublishBar();
             renderSucFieldControlBar();
         });
-        window.addEventListener('storage', (e) => {
-            if (e.key === 'useas_courses_v1') renderAdminDashboard();
-            if (e.key === 'useas_registrations_v1' || e.key === 'useas_students_v1') renderAdminRegistrations();
-            if (e.key === 'useas_admin_profile_v1') updateAdminHeaderProfile();
-            if (e.key === 'useas_site_settings_v1') {
-                renderAbhyasLoginPublishBar();
-                renderSucFieldControlBar();
-            }
-        });
+
+        if (directSyncBadge) {
+            directSyncBadge.addEventListener('click', async () => {
+                const prevHtml = directSyncBadge.innerHTML;
+                directSyncBadge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Syncing...</span>';
+                try {
+                    if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                        await window.UseasStore.syncFromServer(true);
+                    }
+                    renderAdminDashboard();
+                    renderAdminRegistrations();
+                    renderAdminSessions();
+                    showToast('All courses, photos, accounts & live sessions synced!', 'success');
+                } finally {
+                    directSyncBadge.innerHTML = prevHtml;
+                }
+            });
+        }
 
         const adminToggleAbhyasLoginBtn = document.getElementById('adminToggleAbhyasLoginBtn');
         if (adminToggleAbhyasLoginBtn) {
-            adminToggleAbhyasLoginBtn.addEventListener('click', () => {
+            adminToggleAbhyasLoginBtn.addEventListener('click', async () => {
                 if (!window.UseasStore || typeof window.UseasStore.getSiteSettings !== 'function') return;
                 const current = Boolean(window.UseasStore.getSiteSettings().showAbhyasLogin);
                 const nextState = !current;
-                window.UseasStore.updateSiteSettings({ showAbhyasLogin: nextState });
+                await window.UseasStore.updateSiteSettings({ showAbhyasLogin: nextState });
                 renderAbhyasLoginPublishBar();
                 showToast(
                     nextState
@@ -445,16 +738,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const adminToggleSucFieldBtn = document.getElementById('adminToggleSucFieldBtn');
         if (adminToggleSucFieldBtn) {
-            adminToggleSucFieldBtn.addEventListener('click', () => {
+            adminToggleSucFieldBtn.addEventListener('click', async () => {
                 if (!window.UseasStore || typeof window.UseasStore.getSiteSettings !== 'function') return;
                 const current = Boolean(window.UseasStore.getSiteSettings().showStudentSucField);
                 const nextState = !current;
-                window.UseasStore.updateSiteSettings({ showStudentSucField: nextState });
+                await window.UseasStore.updateSiteSettings({ showStudentSucField: nextState });
                 renderSucFieldControlBar();
                 showToast(
                     nextState
                         ? 'Student SUC Code field is now visible on Login & Sign Up pages.'
-                        : 'Student SUC Code field hidden. Students use Email or Name + Password.',
+                        : 'Student SUC Code field hidden. Students use Email & Password.',
                     nextState ? 'success' : 'info'
                 );
             });
@@ -467,31 +760,86 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        if (adminSessionSearchInput) {
+            adminSessionSearchInput.addEventListener('input', (e) => {
+                sessionSearchQuery = e.target.value.toLowerCase().trim();
+                renderAdminSessions();
+            });
+        }
+
+        const clearInactiveSessionsBtn = document.getElementById('clearInactiveSessionsBtn');
+        if (clearInactiveSessionsBtn) {
+            clearInactiveSessionsBtn.addEventListener('click', async () => {
+                if (!window.UseasStore || typeof window.UseasStore.revokeStudentSession !== 'function') return;
+                await window.UseasStore.revokeStudentSession({ clearInactive: true });
+                renderAdminSessions();
+                renderAdminRegistrations();
+                showToast('Cleared inactive device sessions.', 'info');
+            });
+        }
+
+        const refreshSessionsBtn = document.getElementById('refreshSessionsBtn');
+        if (refreshSessionsBtn) {
+            refreshSessionsBtn.addEventListener('click', async () => {
+                if (window.UseasStore && typeof window.UseasStore.syncFromServer === 'function') {
+                    await window.UseasStore.syncFromServer(true);
+                }
+                renderAdminSessions();
+                renderAdminRegistrations();
+                showToast('Live device sessions refreshed.', 'success');
+            });
+        }
+
+        if (tabMasterControlBtn) {
+            tabMasterControlBtn.addEventListener('click', () => switchAdminView('overview'));
+        }
         if (tabAllCoursesBtn) {
             tabAllCoursesBtn.addEventListener('click', () => switchAdminView('courses'));
         }
         if (tabRegistrationsBtn) {
             tabRegistrationsBtn.addEventListener('click', () => switchAdminView('registrations'));
         }
-        switchAdminView('courses');
+        if (tabSessionsBtn) {
+            tabSessionsBtn.addEventListener('click', () => switchAdminView('sessions'));
+        }
+        switchAdminView('overview');
     }
 
     function switchAdminView(tabName) {
-        const showCourses = tabName !== 'registrations';
-        if (adminCoursesSection) adminCoursesSection.style.display = showCourses ? 'block' : 'none';
-        if (adminRegistrationsSection) adminRegistrationsSection.style.display = showCourses ? 'none' : 'block';
+        activeAdminTab = (tabName === 'courses' || tabName === 'registrations' || tabName === 'sessions') ? tabName : 'overview';
+        const showOverview = activeAdminTab === 'overview';
+        const showCourses = activeAdminTab === 'courses';
+        const showRegistrations = activeAdminTab === 'registrations';
+        const showSessions = activeAdminTab === 'sessions';
 
+        if (adminOverviewSection) adminOverviewSection.style.display = showOverview ? 'block' : 'none';
+        if (adminCoursesSection) adminCoursesSection.style.display = showCourses ? 'block' : 'none';
+        if (adminRegistrationsSection) adminRegistrationsSection.style.display = showRegistrations ? 'block' : 'none';
+        if (adminSessionsSection) adminSessionsSection.style.display = showSessions ? 'block' : 'none';
+
+        if (tabMasterControlBtn) {
+            tabMasterControlBtn.classList.toggle('active', showOverview);
+            tabMasterControlBtn.setAttribute('aria-selected', showOverview ? 'true' : 'false');
+        }
         if (tabAllCoursesBtn) {
             tabAllCoursesBtn.classList.toggle('active', showCourses);
             tabAllCoursesBtn.setAttribute('aria-selected', showCourses ? 'true' : 'false');
         }
         if (tabRegistrationsBtn) {
-            tabRegistrationsBtn.classList.toggle('active', !showCourses);
-            tabRegistrationsBtn.setAttribute('aria-selected', !showCourses ? 'true' : 'false');
+            tabRegistrationsBtn.classList.toggle('active', showRegistrations);
+            tabRegistrationsBtn.setAttribute('aria-selected', showRegistrations ? 'true' : 'false');
+        }
+        if (tabSessionsBtn) {
+            tabSessionsBtn.classList.toggle('active', showSessions);
+            tabSessionsBtn.setAttribute('aria-selected', showSessions ? 'true' : 'false');
         }
 
-        if (!showCourses) {
+        if (showOverview) {
+            renderMasterControlRoom();
+        } else if (showRegistrations) {
             renderAdminRegistrations();
+        } else if (showSessions) {
+            renderAdminSessions();
         }
     }
 
@@ -523,8 +871,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (openAdminSettingsBtn) {
             openAdminSettingsBtn.addEventListener('click', () => {
                 const profile = window.UseasStore.getAdminProfile();
-                adminEmailSettingInput.value = profile.email || 'ssrdevelopers@gmail.com';
-                adminNameSettingInput.value = profile.name || 'SSR Developers Admin';
+                adminEmailSettingInput.value = profile.email || 'regulabandhas@gmail.com';
+                adminNameSettingInput.value = profile.name || 'Superadmin';
                 adminNewPasswordInput.value = '';
                 adminConfirmPasswordInput.value = '';
                 tempAdminPhotoData = profile.photo || '';
@@ -586,7 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (adminSettingsForm) {
-            adminSettingsForm.addEventListener('submit', (e) => {
+            adminSettingsForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const newEmail = adminEmailSettingInput.value.trim();
                 const newName = adminNameSettingInput.value.trim();
@@ -599,8 +947,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 if (newPass || confirmPass) {
-                    if (newPass.length < 4) {
-                        showToast('Password must be at least 4 characters long.', 'danger');
+                    if (newPass.length < 6) {
+                        showToast('Password must be at least 6 characters long.', 'danger');
                         return;
                     }
                     if (newPass !== confirmPass) {
@@ -609,16 +957,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
 
-                window.UseasStore.updateAdminProfile({
+                const res = await window.UseasStore.updateAdminProfile({
                     email: newEmail,
                     name: newName,
                     password: newPass || undefined,
                     photo: tempAdminPhotoData
                 });
+                if (res && res.error) {
+                    showToast(res.error, 'danger');
+                    return;
+                }
 
                 updateAdminHeaderProfile();
                 closeSettings();
-                showToast('Admin profile, photo & password saved!', 'success');
+                showToast('Superadmin profile saved to cloud!', 'success');
             });
         }
     }
@@ -634,11 +986,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     title: 'Clear All Courses',
                     message: 'Are you sure you want to clear all courses and student progress? This cannot be undone.',
                     confirmText: 'Clear All',
-                    onConfirm: () => {
-                        window.UseasStore.resetToDefault();
+                    onConfirm: async () => {
+                        await window.UseasStore.resetToDefault();
                         renderAdminDashboard();
                         renderAdminRegistrations();
-                        showToast('All courses cleared.', 'danger');
+                        showToast('All courses cleared from Firestore.', 'danger');
                     }
                 });
             });
@@ -726,6 +1078,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 closeLessonsModal();
                 closeStudentCoursesModal();
                 closeEditStudentModal();
+                closeAddStudentModal();
                 closeAdminConfirm();
                 if (adminSettingsModal) adminSettingsModal.classList.remove('active');
             }
@@ -846,22 +1199,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (adminAbhyasResultCard) adminAbhyasResultCard.style.display = 'grid';
 
                         if (window.UseasStore && typeof window.UseasStore.loginOrRegisterAbhyasStudent === 'function') {
-                            // Keep student directory updated without altering active student session
-                            const prevCurrent = window.UseasStore.getCurrentStudent();
-                            window.UseasStore.loginOrRegisterAbhyasStudent({
+                            await window.UseasStore.loginOrRegisterAbhyasStudent({
                                 name: s.name || 'Abhyas Student',
                                 email: s.email || '',
                                 group: s.group || '',
-                                sucCode: s.sucCode || sucCode
+                                sucCode: s.sucCode || sucCode,
+                                silentSession: true
                             });
-                            if (!prevCurrent) {
-                                window.UseasStore.logoutStudent();
-                            } else if (prevCurrent.sucCode !== (s.sucCode || sucCode)) {
-                                window.UseasStore.currentStudent = prevCurrent;
-                                try {
-                                    localStorage.setItem('useas_current_student_v1', JSON.stringify(prevCurrent));
-                                } catch (err) {}
-                            }
                             renderAdminRegistrations();
                         }
                     } else {
@@ -898,10 +1242,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         window.UseasStore.updateCourseDisplayFlags(courseId, { isPublished: nextState });
                         renderAdminDashboard();
                         showToast(
-                            nextState ? `"${course.title}" published to users (Abhyas login active).` : `"${course.title}" unpublished from user portal.`,
+                            nextState ? `"${course.title}" published to users (synced live).` : `"${course.title}" unpublished from user portal.`,
                             nextState ? 'success' : 'info'
                         );
-                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -918,7 +1261,6 @@ document.addEventListener('DOMContentLoaded', () => {
                             nextState ? `"${course.title}" pinned to Top Courses.` : `"${course.title}" removed from Top Courses.`,
                             'success'
                         );
-                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -936,7 +1278,6 @@ document.addEventListener('DOMContentLoaded', () => {
                             nextState ? `"${course.title}" added to Scrolling Banner.` : `"${course.title}" hidden from Scrolling Banner.`,
                             'info'
                         );
-                        remindIfCloudNotConnected();
                     }
                     return;
                 }
@@ -994,8 +1335,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     title: 'Delete Student Account',
                     message: `Delete student account "${studentName}" and all ${account ? account.courses.length : ''} registered course record(s)?`,
                     confirmText: 'Delete Account',
-                    onConfirm: () => {
-                        window.UseasStore.deleteStudentAccount({ studentId, sucCode, email });
+                    onConfirm: async () => {
+                        await window.UseasStore.deleteStudentAccount({ studentId, sucCode, email });
                         renderAdminRegistrations();
                         showToast(`Student account "${studentName}" deleted.`, 'danger');
                     }
@@ -1029,6 +1370,44 @@ document.addEventListener('DOMContentLoaded', () => {
         if (editStudentForm) {
             editStudentForm.addEventListener('submit', handleEditStudentSubmit);
         }
+
+        const openAddStudentModalBtn = document.getElementById('openAddStudentModalBtn');
+        const addStudentModal = document.getElementById('addStudentModal');
+        const closeAddStudentModalBtn = document.getElementById('closeAddStudentModalBtn');
+        const cancelAddStudentBtn = document.getElementById('cancelAddStudentBtn');
+        const addStudentForm = document.getElementById('addStudentForm');
+        if (openAddStudentModalBtn) openAddStudentModalBtn.addEventListener('click', openAddStudentModal);
+        if (closeAddStudentModalBtn) closeAddStudentModalBtn.addEventListener('click', closeAddStudentModal);
+        if (cancelAddStudentBtn) cancelAddStudentBtn.addEventListener('click', closeAddStudentModal);
+        if (addStudentModal) {
+            addStudentModal.addEventListener('click', (e) => {
+                if (e.target === addStudentModal) closeAddStudentModal();
+            });
+        }
+        if (addStudentForm) {
+            addStudentForm.addEventListener('submit', handleAddStudentSubmit);
+        }
+
+        if (adminSessionsTableBody) {
+            adminSessionsTableBody.addEventListener('click', (e) => {
+                const revokeBtn = e.target.closest('.revoke-session-btn');
+                if (!revokeBtn || !window.UseasStore) return;
+                const sessionId = revokeBtn.getAttribute('data-session-id') || '';
+                const userName = revokeBtn.getAttribute('data-user-name') || 'this user';
+                const deviceLabel = revokeBtn.getAttribute('data-device') || 'device';
+                openAdminConfirm({
+                    title: 'Disconnect Device Session',
+                    message: `Log out "${userName}" from "${deviceLabel}" immediately?`,
+                    confirmText: 'Disconnect',
+                    onConfirm: async () => {
+                        await window.UseasStore.revokeStudentSession({ sessionId });
+                        renderAdminSessions();
+                        renderAdminRegistrations();
+                        showToast(`Disconnected "${userName}" (${deviceLabel}).`, 'info');
+                    }
+                });
+            });
+        }
     }
 
     function renderAdminDashboard() {
@@ -1047,6 +1426,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabCoursesCount) tabCoursesCount.textContent = totalCourses;
         if (statTotalLessons) statTotalLessons.textContent = totalLessons;
         if (statTotalCategories) statTotalCategories.textContent = categoriesSet.size;
+        renderMasterControlRoom();
 
         if (!adminCoursesTableBody) return;
 
@@ -1067,12 +1447,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const isTop = Boolean(course.isTop);
             const isScrolling = course.isScrolling !== false;
             const isPublished = course.isPublished !== false;
-            const thumbSrc = normalizeCourseThumbUrl(course.thumbnail) || DEFAULT_COURSE_THUMB;
+            const rawThumb = normalizeCourseThumbUrl(course.thumbnail) || '';
+            const isCloudImg = rawThumb.startsWith('firestore-img://');
+            const cloudId = isCloudImg ? rawThumb.slice('firestore-img://'.length) : '';
+            const thumbSrc = isCloudImg ? (adminCloudThumbCache.get(cloudId) || DEFAULT_COURSE_THUMB) : (rawThumb || DEFAULT_COURSE_THUMB);
+            const cloudAttr = (isCloudImg && !adminCloudThumbCache.has(cloudId)) ? ` data-cloud-img-id="${escapeAttr(cloudId)}"` : '';
 
             return `
                 <tr>
                     <td>
-                        <img src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(course.title)}" class="table-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
+                        <img src="${escapeAttr(thumbSrc)}"${cloudAttr} alt="${escapeAttr(course.title)}" class="table-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
                     </td>
                     <td>
                         <strong style="color: var(--text-main); font-weight: 600;">${course.title}</strong>
@@ -1118,6 +1502,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </tr>
             `;
         }).join('');
+        hydrateAdminCloudThumbImages(adminCoursesTableBody);
     }
 
     function buildGroupedStudentAccounts() {
@@ -1215,8 +1600,21 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabRegistrationsCount) {
             tabRegistrationsCount.textContent = groupedAccounts.length;
         }
+        renderMasterControlRoom();
 
         if (!adminRegistrationsTableBody) return;
+
+        const sessions = (window.UseasStore && typeof window.UseasStore.getSessions === 'function')
+            ? window.UseasStore.getSessions()
+            : [];
+
+        const getActiveSessionsForAcc = (acc) => sessions.filter(s =>
+            s && (
+                (acc.studentId && s.studentId && s.studentId === acc.studentId) ||
+                (acc.email && s.email && s.email.toLowerCase() === acc.email.toLowerCase()) ||
+                (acc.sucCode && s.sucCode && s.sucCode.toUpperCase() === acc.sucCode.toUpperCase())
+            )
+        );
 
         const filteredAccounts = groupedAccounts.filter(acc => {
             if (!regSearchQuery) return true;
@@ -1232,7 +1630,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filteredAccounts.length === 0) {
             adminRegistrationsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="empty-state" style="padding: 2rem; text-align: center;">
+                    <td colspan="8" class="empty-state" style="padding: 2rem; text-align: center;">
                         <i class="fa-solid fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-dim);"></i>
                         <p>No student users or course registrations found yet.</p>
                     </td>
@@ -1252,6 +1650,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? '0 Courses'
                 : `${cCount} ${cCount === 1 ? 'Course' : 'Courses'}`;
 
+            const accSessions = getActiveSessionsForAcc(acc);
+            const activeCount = accSessions.length;
+            const liveBadgeHtml = activeCount > 0
+                ? `<span class="session-status-badge online" title="${esc(accSessions.map(s => s.deviceLabel).join(', '))}"><span class="session-dot"></span> Online (${activeCount} ${activeCount === 1 ? 'device' : 'devices'})</span>`
+                : `<span class="session-status-badge offline">Offline</span>`;
+
             return `
                 <tr>
                     <td>
@@ -1263,6 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td><span style="font-size: 0.84rem;">${esc(acc.collegeName || 'N/A')}</span></td>
                     <td><a href="mailto:${esc(acc.email)}" style="color: var(--primary); font-weight: 600; font-size: 0.84rem; text-decoration: none;">${esc(acc.email || 'N/A')}</a></td>
                     <td><span style="font-size: 0.83rem; color: var(--text-muted);">${esc(acc.presentStudy || 'N/A')}</span></td>
+                    <td>${liveBadgeHtml}</td>
                     <td>
                         <button type="button"
                             class="student-courses-badge open-student-courses-btn ${cCount === 0 ? 'empty' : ''}"
@@ -1291,6 +1696,112 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <i class="fa-solid fa-trash-can"></i> Delete
                             </button>
                         </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function formatRelativeTime(ts) {
+        if (!ts) return 'Just now';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 15) return 'Just now';
+        if (diffSec < 60) return `${diffSec}s ago`;
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}m ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr}h ago`;
+        return new Date(ts).toLocaleDateString();
+    }
+
+    function renderAdminSessions() {
+        const sessions = (window.UseasStore && typeof window.UseasStore.getSessions === 'function')
+            ? window.UseasStore.getSessions()
+            : [];
+
+        if (statActiveSessions) statActiveSessions.textContent = sessions.length;
+        if (tabSessionsCount) tabSessionsCount.textContent = sessions.length;
+        renderMasterControlRoom();
+        if (!adminSessionsTableBody) return;
+
+        // Count how many devices each account currently holds
+        const accountDeviceCounts = new Map();
+        sessions.forEach(s => {
+            if (!s) return;
+            const acctKey = s.studentId || (s.email ? s.email.toLowerCase() : '') || (s.sucCode ? s.sucCode.toUpperCase() : '') || s.sessionId;
+            accountDeviceCounts.set(acctKey, (accountDeviceCounts.get(acctKey) || 0) + 1);
+        });
+
+        const filtered = sessions.filter(s => {
+            if (!s) return false;
+            if (!sessionSearchQuery) return true;
+            return (s.fullName || '').toLowerCase().includes(sessionSearchQuery) ||
+                (s.email || '').toLowerCase().includes(sessionSearchQuery) ||
+                (s.sucCode || '').toLowerCase().includes(sessionSearchQuery) ||
+                (s.deviceLabel || '').toLowerCase().includes(sessionSearchQuery);
+        });
+
+        if (filtered.length === 0) {
+            adminSessionsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="empty-state" style="padding: 2rem; text-align: center;">
+                        <i class="fa-solid fa-laptop" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-dim);"></i>
+                        <p>No active logged-in devices yet. When students log in on any phone or computer, their accounts and devices appear here live.</p>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        const esc = (val) => String(val || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
+        const now = Date.now();
+        adminSessionsTableBody.innerHTML = filtered.map(s => {
+            const acctKey = s.studentId || (s.email ? s.email.toLowerCase() : '') || (s.sucCode ? s.sucCode.toUpperCase() : '') || s.sessionId;
+            const devCount = accountDeviceCounts.get(acctKey) || 1;
+            const isOnline = (now - (s.lastSeenAt || s.loginAt || 0)) <= 90000;
+            const loginTimeStr = s.loginAt ? new Date(s.loginAt).toLocaleString(undefined, {
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            }) : 'N/A';
+
+            return `
+                <tr>
+                    <td>
+                        <div style="display: flex; flex-direction: column; gap: 0.15rem;">
+                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                <strong style="color: var(--text-main); font-weight: 700;">${esc(s.fullName || 'Student')}</strong>
+                                ${devCount > 1 ? `<span class="multi-device-pill"><i class="fa-solid fa-devices"></i> ${devCount} Devices</span>` : ''}
+                            </div>
+                            <span style="font-size: 0.8rem; color: var(--primary); font-weight: 600;">${esc(s.email || s.sucCode || 'Portal Account')}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">
+                            <i class="fa-solid fa-desktop" style="color: var(--primary); margin-right: 0.3rem;"></i> ${esc(s.deviceLabel || 'Web Browser')}
+                        </div>
+                        <div style="font-size: 0.74rem; color: var(--text-dim);">Session: ${esc((s.sessionId || '').slice(0, 14))}</div>
+                    </td>
+                    <td>
+                        <span class="session-status-badge ${isOnline ? 'online' : 'idle'}">
+                            <span class="session-dot"></span>
+                            ${isOnline ? 'Active Now' : 'Idle'}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-main);">Logged in: ${esc(loginTimeStr)}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">Last active: ${esc(formatRelativeTime(s.lastSeenAt || s.loginAt))}</div>
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <button type="button"
+                            class="btn btn-danger btn-sm revoke-session-btn"
+                            data-session-id="${esc(s.sessionId || '')}"
+                            data-user-name="${esc(s.fullName || 'this student')}"
+                            data-device="${esc(s.deviceLabel || 'device')}"
+                            title="Force sign out this device">
+                            <i class="fa-solid fa-power-off"></i> Disconnect
+                        </button>
                     </td>
                 </tr>
             `;
@@ -1373,8 +1884,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             title: 'Remove Course Registration',
                             message: `Remove "${courseTitle}" from ${account.fullName}'s registered courses?`,
                             confirmText: 'Remove Course',
-                            onConfirm: () => {
-                                window.UseasStore.removeCourseRegistration(regId, courseId, {
+                            onConfirm: async () => {
+                                await window.UseasStore.removeCourseRegistration(regId, courseId, {
                                     studentId: account.studentId,
                                     sucCode: account.sucCode,
                                     email: account.email
@@ -1402,8 +1913,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     title: 'Delete Student Account',
                     message: `Delete student account "${account.fullName}" and all registered courses?`,
                     confirmText: 'Delete Account',
-                    onConfirm: () => {
-                        window.UseasStore.deleteStudentAccount({
+                    onConfirm: async () => {
+                        await window.UseasStore.deleteStudentAccount({
                             studentId: account.studentId,
                             sucCode: account.sucCode,
                             email: account.email
@@ -1455,7 +1966,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.style.overflow = 'auto';
     }
 
-    function handleEditStudentSubmit(e) {
+    async function handleEditStudentSubmit(e) {
         e.preventDefault();
         if (!window.UseasStore) return;
         const origId = document.getElementById('editStudentOrigId').value;
@@ -1474,14 +1985,81 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        window.UseasStore.updateStudentAccount(
+        await window.UseasStore.updateStudentAccount(
             { studentId: origId, sucCode: origSuc, email: origEmail },
-            { fullName, sucCode, email, collegeName, presentStudy, password }
+            { fullName, sucCode, email, collegeName, presentStudy }
         );
+
+        if (password && password.trim() !== '' && email && typeof window.UseasStore.sendStudentPasswordReset === 'function') {
+            await window.UseasStore.sendStudentPasswordReset(email);
+            showToast(`Profile updated & password reset link emailed to ${email}.`, 'success');
+        } else {
+            showToast(`Student account "${fullName}" updated in Firestore!`, 'success');
+        }
 
         closeEditStudentModal();
         renderAdminRegistrations();
-        showToast(`Student account "${fullName}" updated!`, 'success');
+    }
+
+    function openAddStudentModal() {
+        const form = document.getElementById('addStudentForm');
+        if (form) form.reset();
+        const modal = document.getElementById('addStudentModal');
+        if (modal) {
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeAddStudentModal() {
+        const modal = document.getElementById('addStudentModal');
+        if (modal) modal.classList.remove('active');
+        document.body.style.overflow = 'auto';
+    }
+
+    async function handleAddStudentSubmit(e) {
+        e.preventDefault();
+        if (!window.UseasStore || typeof window.UseasStore.createStudentByAdmin !== 'function') return;
+
+        const fullName = document.getElementById('addStudentNameInput').value.trim();
+        const sucCode = document.getElementById('addStudentSucInput').value.trim();
+        const presentStudy = document.getElementById('addStudentGroupInput').value.trim();
+        const email = document.getElementById('addStudentEmailInput').value.trim();
+        const collegeName = document.getElementById('addStudentCollegeInput').value.trim();
+        const password = document.getElementById('addStudentPasswordInput').value;
+
+        const form = document.getElementById('addStudentForm');
+        const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+        const prevHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating...';
+        }
+
+        try {
+            const res = await window.UseasStore.createStudentByAdmin({
+                fullName,
+                sucCode,
+                email,
+                collegeName,
+                presentStudy,
+                password
+            });
+
+            if (res && res.error) {
+                showToast(res.error, 'danger');
+                return;
+            }
+
+            closeAddStudentModal();
+            renderAdminRegistrations();
+            showToast(`User account "${fullName}" created and synced to Firebase!`, 'success');
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = prevHtml;
+            }
+        }
     }
 
     function openAddCourseModal() {
@@ -1592,37 +2170,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast('Course saved, but video URL format was invalid.', 'warning');
                 }
             }
-        } else {
-            const existing = JSON.parse(localStorage.getItem('useas_courses_v1') || '[]');
-            const newCourse = { ...coursePayload, lessons: [] };
-            if (initialVideoUrl) {
-                const match = initialVideoUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([a-zA-Z0-9_-]{11})/);
-                const vid = match ? match[1] : '';
-                newCourse.lessons.push({
-                    id: 'les-' + Date.now(),
-                    type: 'video',
-                    title: '1. ' + coursePayload.title + ' - Lesson 1',
-                    videoSource: vid ? 'youtube' : 'direct',
-                    videoUrl: initialVideoUrl,
-                    videoId: vid,
-                    duration: '10 mins',
-                    description: 'Initial video lesson.'
-                });
-            }
-            existing.unshift(newCourse);
-            localStorage.setItem('useas_courses_v1', JSON.stringify(existing));
         }
 
         closeCourseModal();
         renderAdminDashboard();
 
         if (isNewCourse) {
-            showToast('Course & video saved! Opening Lesson Manager...', 'success');
+            showToast('Course & video saved to cloud! Opening Lesson Manager...', 'success');
             setTimeout(() => {
                 openManageVideosModal(targetCourseId);
             }, 250);
         } else {
-            showToast('Course details updated & saved!', 'success');
+            showToast('Course details updated & saved to cloud!', 'success');
         }
     }
 
@@ -2079,9 +2638,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let msg = `Added ${result.addedCount} video lesson${result.addedCount > 1 ? 's' : ''}!`;
         if (result.skippedCount > 0) msg += ` (${result.skippedCount} invalid skipped)`;
-        if (result.storageWarning) msg += ' Note: Browser localStorage limit reached; reload may truncate oversized lists.';
-        showToast(msg, result.storageWarning ? 'warning' : 'success');
-        remindIfCloudNotConnected();
+        showToast(msg, 'success');
     }
 
     function renderLessonsTable(course) {
