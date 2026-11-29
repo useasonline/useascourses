@@ -66,6 +66,9 @@
                         </div>
                         <div class="profile-dropdown-divider"></div>
                         <div class="profile-dropdown-actions">
+                            <button id="openChangePasswordBtn" class="btn dropdown-action-btn" type="button">
+                                <i class="fa-solid fa-key"></i> Change Password
+                            </button>
                             <button id="logoutBtn" class="btn btn-danger dropdown-logout-btn" type="button">
                                 <i class="fa-solid fa-right-from-bracket"></i> Log Out
                             </button>
@@ -442,7 +445,10 @@
                     <input type="text" id="loginIdInput" class="form-input" placeholder="Enter Email or Student Name" required>
                 </div>
                 <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-lock"></i> Account Password</label>
+                    <div class="form-label-row">
+                        <label class="form-label" for="loginPasswordInput"><i class="fa-solid fa-lock"></i> Account Password</label>
+                        <button type="button" id="openLoginChangePwBtn" class="inline-text-link-btn">Change Password?</button>
+                    </div>
                     <input type="password" id="loginPasswordInput" class="form-input" placeholder="Enter your password" required>
                 </div>
                 <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
@@ -559,6 +565,68 @@
             <div class="auth-footer">
                 <span id="authSwitchPrompt">Don't have an account? <a href="#" id="authSwitchLink" style="color: var(--primary-dark); font-weight: 700;">Sign Up here</a></span>
             </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div id="changePasswordModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 440px;">
+            <button id="closeChangePasswordBtn" class="close-modal-btn auth-close-btn" title="Close" type="button">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 48px; height: 48px; font-size: 1.25rem; margin: 0 auto 0.75rem auto;">
+                    <i class="fa-solid fa-key"></i>
+                </div>
+                <h2 class="auth-title">Change Password</h2>
+                <p id="cpAccountSubtitle" class="auth-subtitle">Update your student account password securely.</p>
+            </div>
+
+            <div id="cpErrorBox" class="auth-error-box" style="display: none;"></div>
+
+            <form id="changePasswordForm" class="auth-form">
+                <div id="cpIdentifierGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="cpIdentifierInput"><i class="fa-solid fa-user"></i> Email, Name or SUC Code</label>
+                    <input type="text" id="cpIdentifierInput" class="form-input" placeholder="Enter Email, Name or SUC Code">
+                </div>
+
+                <div id="cpCurrentPasswordGroup" class="form-group">
+                    <label class="form-label" for="cpCurrentPasswordInput"><i class="fa-solid fa-lock"></i> Current Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpCurrentPasswordInput" class="form-input" placeholder="Enter current password">
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpCurrentPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="cpNewPasswordInput"><i class="fa-solid fa-shield-halved"></i> New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpNewPasswordInput" class="form-input" placeholder="Minimum 4 characters" minlength="4" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpNewPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="cpConfirmPasswordInput"><i class="fa-solid fa-circle-check"></i> Confirm New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpConfirmPasswordInput" class="form-input" placeholder="Re-enter new password" minlength="4" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpConfirmPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.65rem; margin-top: 0.4rem;">
+                    <button type="button" id="cancelChangePasswordBtn" class="btn btn-secondary" style="flex: 1;">Cancel</button>
+                    <button type="submit" id="saveChangePasswordBtn" class="btn btn-primary" style="flex: 2;">
+                        <i class="fa-solid fa-floppy-disk"></i> Update Password
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
