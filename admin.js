@@ -338,6 +338,11 @@ document.addEventListener('DOMContentLoaded', () => {
             renderSucFieldControlBar();
         });
 
+        window.addEventListener('cloud-sync-error', (e) => {
+            const msg = (e && e.detail && e.detail.message) ? e.detail.message : 'Cloud sync failed.';
+            showToast(msg, 'danger');
+        });
+
         const adminLoginPasswordToggle = document.getElementById('adminLoginPasswordToggle');
         if (adminLoginPasswordToggle && adminLoginPasswordInput) {
             adminLoginPasswordToggle.addEventListener('click', () => {
@@ -399,6 +404,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         adminLoginError.style.display = 'block';
                     }
                 }
+            } catch (err) {
+                if (adminLoginError) {
+                    adminLoginError.textContent = (err && err.message) || 'Superadmin login failed.';
+                    adminLoginError.style.display = 'block';
+                }
             } finally {
                 if (adminLoginSubmitBtn) {
                     adminLoginSubmitBtn.disabled = false;
@@ -443,6 +453,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         showToast('Welcome to the Superadmin Portal!', 'success');
                     } else if (adminLoginError) {
                         adminLoginError.textContent = (result && result.error) || 'Google Sign-In failed.';
+                        adminLoginError.style.display = 'block';
+                    }
+                } catch (err) {
+                    if (adminLoginError) {
+                        adminLoginError.textContent = (err && err.message) || 'Google Sign-In failed.';
                         adminLoginError.style.display = 'block';
                     }
                 } finally {
@@ -871,7 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (openAdminSettingsBtn) {
             openAdminSettingsBtn.addEventListener('click', () => {
                 const profile = window.UseasStore.getAdminProfile();
-                adminEmailSettingInput.value = profile.email || 'regulabandhas@gmail.com';
+                adminEmailSettingInput.value = profile.email || 'ssrdevelopers@gmail.com';
                 adminNameSettingInput.value = profile.name || 'Superadmin';
                 adminNewPasswordInput.value = '';
                 adminConfirmPasswordInput.value = '';
@@ -2054,6 +2069,8 @@ document.addEventListener('DOMContentLoaded', () => {
             closeAddStudentModal();
             renderAdminRegistrations();
             showToast(`User account "${fullName}" created and synced to Firebase!`, 'success');
+        } catch (err) {
+            showToast((err && err.message) || 'Failed to create student account.', 'danger');
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
@@ -2151,25 +2168,33 @@ document.addEventListener('DOMContentLoaded', () => {
             description: descVal
         };
 
+        let invalidInitialVideo = false;
+        if (isNewCourse && initialVideoUrl && window.UseasStore) {
+            const parsed = window.UseasStore.parseVideoInput(initialVideoUrl);
+            if (parsed && parsed.source) {
+                coursePayload.lessons = [{
+                    id: 'les-' + Date.now(),
+                    type: 'video',
+                    title: '1. ' + coursePayload.title + ' - Lesson 1',
+                    videoSource: parsed.source,
+                    videoUrl: parsed.videoUrl,
+                    videoId: parsed.videoId,
+                    duration: '10 mins',
+                    description: 'Initial video lesson.',
+                    textContent: '',
+                    examData: null
+                }];
+            } else {
+                invalidInitialVideo = true;
+            }
+        }
+
         if (window.UseasStore) {
             window.UseasStore.saveCourse(coursePayload);
+        }
 
-            if (isNewCourse && initialVideoUrl) {
-                const parsed = window.UseasStore.parseVideoInput(initialVideoUrl);
-                if (parsed && parsed.source) {
-                    window.UseasStore.saveLesson(targetCourseId, {
-                        type: 'video',
-                        title: '1. ' + coursePayload.title + ' - Lesson 1',
-                        videoSource: parsed.source,
-                        videoUrl: parsed.videoUrl,
-                        videoId: parsed.videoId,
-                        duration: '10 mins',
-                        description: 'Initial video lesson.'
-                    });
-                } else {
-                    showToast('Course saved, but video URL format was invalid.', 'warning');
-                }
-            }
+        if (invalidInitialVideo) {
+            showToast('Course saved, but video URL format was invalid.', 'warning');
         }
 
         closeCourseModal();
