@@ -68,6 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let ytPassthroughActive = false;
     let ytPassthroughTimeout = null;
     let isYouTubeAdPlaying = false;
+    let adBlockActive = false;
+    let wasMutedBeforeAd = false;
+    let adBypassAttempts = 0;
+    let lastAdBypassAtMs = 0;
     let ytPlayerReady = false;
     let userPlayRequested = false;
     let playWatchdogTimer = null;
@@ -145,13 +149,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 1100);
     }
 
+    function resetAdBlockState(restoreAudio = false) {
+        const shouldRestoreUnmute = restoreAudio && adBlockActive && !wasMutedBeforeAd && !isMuted;
+        isYouTubeAdPlaying = false;
+        adBlockActive = false;
+        adBypassAttempts = 0;
+        lastAdBypassAtMs = 0;
+        if (shouldRestoreUnmute) {
+            sendYTCommand('unMute');
+            sendYTCommand('setVolume', [(currentVolume || 1) * 100]);
+        }
+    }
+
     function detectAndAutoSkipYouTubeAds() {
         if (activeVideoSource !== 'youtube' || hasPlayerError) {
             isYouTubeAdPlaying = false;
-            return;
+            return false;
         }
 
-        // 1. Standard JS DOM Auto-Skip & Ad-Container Hide (when same-origin document is accessible)
+        // 1. Standard JS DOM Auto-Skip & Ad/Watermark/More-Videos Hide (if same-origin accessible)
         const iframe = document.getElementById('youtubeIframe');
         if (iframe) {
             try {
@@ -172,14 +188,19 @@ document.addEventListener('DOMContentLoaded', () => {
                         });
                     });
 
-                    const adHideSelectors = [
+                    const hideSelectors = [
                         '.ytp-ad-module',
                         '.ytp-ad-overlay-container',
                         '.ytp-ad-player-overlay',
                         '.ytp-ad-image-overlay',
-                        '.ytp-ad-text-overlay'
+                        '.ytp-ad-text-overlay',
+                        '.ytp-pause-overlay',
+                        '.ytp-ce-element',
+                        '.ytp-watermark',
+                        '.ytp-youtube-button',
+                        '.ytp-chrome-top'
                     ];
-                    adHideSelectors.forEach(sel => {
+                    hideSelectors.forEach(sel => {
                         doc.querySelectorAll(sel).forEach(el => {
                             el.style.display = 'none';
                             el.style.visibility = 'hidden';
@@ -187,27 +208,58 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
             } catch (e) {
-                // Cross-origin YouTube iframe: parent DOM access blocked by browser Same-Origin Policy
+                // Cross-origin YouTube iframe: handled via IFrame API + overlay shields below
             }
         }
 
-        // 2. Cross-origin YouTube IFrame API ad detection via getVideoData()
-        if (ytPlayer && typeof ytPlayer.getVideoData === 'function') {
+        // 2. Cross-origin YouTube IFrame API ad detection via getVideoData() / getAdState()
+        if (ytPlayer) {
             try {
-                const vData = ytPlayer.getVideoData();
-                if (vData && vData.video_id && currentVideoId) {
-                    const adDetected = vData.video_id !== currentVideoId;
-                    if (adDetected && !isYouTubeAdPlaying) {
-                        isYouTubeAdPlaying = true;
-                        setYtPassthrough(true, 60000);
-                        showToast('📢 YouTube Ad detected — click "Skip" directly on the video.', 'info');
-                    } else if (!adDetected && isYouTubeAdPlaying) {
-                        isYouTubeAdPlaying = false;
-                        setYtPassthrough(false);
+                const vData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
+                const apiAdState = typeof ytPlayer.getAdState === 'function' ? ytPlayer.getAdState() : 0;
+                const idMismatch = Boolean(vData && vData.video_id && currentVideoId && vData.video_id !== currentVideoId);
+                const adDetected = idMismatch || apiAdState === 1;
+
+                if (adDetected) {
+                    const now = Date.now();
+                    if (!adBlockActive) {
+                        wasMutedBeforeAd = isMuted;
+                        adBlockActive = true;
+                        showToast('🛡️ Ad blocked — loading clean course video...', 'info');
+                    }
+                    isYouTubeAdPlaying = true;
+                    setYtPassthrough(false);
+                    sendYTCommand('mute');
+                    updatePlayPauseUI(false);
+                    updatePausedMask(false, 'Ad Blocked — Loading Lesson Video...');
+                    triggerTopBarShield(5000);
+
+                    if (now - lastAdBypassAtMs > 2200 && adBypassAttempts < 2) {
+                        lastAdBypassAtMs = now;
+                        adBypassAttempts += 1;
+                        const resumeAt = Math.floor(Math.max(0, latestYtCurrentTime || maxWatchedTime || 0));
+                        if (adBypassAttempts === 1 && typeof ytPlayer.loadVideoById === 'function' && currentVideoId) {
+                            ytPlayer.loadVideoById({ videoId: currentVideoId, startSeconds: resumeAt });
+                        } else {
+                            const adDur = getYTDuration();
+                            if (adDur > 0 && adDur < 180) {
+                                sendYTCommand('seekTo', [adDur, true]);
+                            }
+                        }
+                    }
+                    return true;
+                } else if (isYouTubeAdPlaying || adBlockActive) {
+                    resetAdBlockState(true);
+                    if (getYTPlayerState() === 1 && !proctorGateActive) {
+                        isCurrentlyPlaying = true;
+                        updatePlayPauseUI(true);
+                        updatePausedMask(true);
+                        triggerTopBarShield(5000);
                     }
                 }
             } catch (e) {}
         }
+        return false;
     }
 
     function setYtPassthrough(enabled, durationMs = 15000) {
@@ -215,27 +267,13 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(ytPassthroughTimeout);
             ytPassthroughTimeout = null;
         }
-        ytPassthroughActive = Boolean(enabled) && activeVideoSource === 'youtube' && !hasPlayerError;
+        // Keep YouTube iframe non-interactive and shields active at all times so ads/logos/links cannot be shown or clicked
+        ytPassthroughActive = false;
         const wrap = document.getElementById('videoWrapper');
-        const mask = document.getElementById('videoPausedMask');
-        const cornerShield = document.getElementById('ytCornerLogoShield');
-        const bigCenterBtn = document.getElementById('bigCenterPlayBtn');
-
         if (wrap) {
-            wrap.classList.toggle('yt-passthrough', ytPassthroughActive);
+            wrap.classList.remove('yt-passthrough');
         }
-        if (ytPassthroughActive) {
-            if (mask) mask.style.display = 'none';
-            if (cornerShield) cornerShield.style.display = 'none';
-            if (bigCenterBtn) bigCenterBtn.style.display = 'none';
-            ytPassthroughTimeout = setTimeout(() => {
-                if (!isYouTubeAdPlaying) {
-                    setYtPassthrough(false);
-                }
-            }, durationMs);
-        } else {
-            updateCornerLogoShield();
-        }
+        updateCornerLogoShield();
     }
 
     // Window postMessage listener for embedded video iframe (YouTube + Vimeo)
@@ -311,13 +349,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             updatePausedMask(false, 'Video Paused');
                             return;
                         }
+                        if (detectAndAutoSkipYouTubeAds()) {
+                            return;
+                        }
                         clearPlayWatchdog();
                         userPlayRequested = false;
                         isCurrentlyPlaying = true;
                         lastWatchTickMs = Date.now();
                         updatePlayPauseUI(true);
                         updatePausedMask(true);
-                        triggerTopBarShield(2200);
+                        triggerTopBarShield(5000);
                         try {
                             if (ytPlayer && typeof ytPlayer.unloadModule === 'function') {
                                 ytPlayer.unloadModule('captions');
@@ -325,24 +366,29 @@ document.addEventListener('DOMContentLoaded', () => {
                             }
                         } catch (e) {}
                     } else if (info.playerState === 3) {
-                        if (!isCurrentlyPlaying) {
-                            updatePausedMask(false, 'Loading Lesson Video...');
+                        if (!isCurrentlyPlaying || isYouTubeAdPlaying) {
+                            updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Loading Lesson Video...');
                         }
-                        triggerTopBarShield(2500);
+                        triggerTopBarShield(5000);
                     } else if (info.playerState === 2) {
                         clearPlayWatchdog();
                         userPlayRequested = false;
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
-                        updatePausedMask(false, 'Video Paused');
-                    } else if (info.playerState === -1 && !userPlayRequested) {
+                        updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Video Paused');
+                    } else if ((info.playerState === -1 || info.playerState === 5) && !userPlayRequested) {
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
                         updatePausedMask(false, 'Click Play to Start Lesson');
                     } else if (info.playerState === 0 && prevState !== 0) {
+                        if (isYouTubeAdPlaying) {
+                            detectAndAutoSkipYouTubeAds();
+                            return;
+                        }
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
                         updatePausedMask(false, 'Lesson Completed');
+                        sendYTCommand('stopVideo');
                         handleVideoEndedVerification();
                     }
                 }
@@ -449,14 +495,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function triggerTopBarShield(durationMs = 2200) {
+    function triggerTopBarShield(durationMs = 5000) {
         const shield = document.getElementById('ytTopBarShield');
         if (!shield) return;
         if (topBarShieldTimeout) {
             clearTimeout(topBarShieldTimeout);
             topBarShieldTimeout = null;
         }
-        if (hasPlayerError || activeVideoSource !== 'youtube' || ytPassthroughActive) {
+        if (hasPlayerError || activeVideoSource !== 'youtube') {
             shield.classList.remove('active');
             return;
         }
@@ -469,9 +515,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateCornerLogoShield() {
         const cornerShield = document.getElementById('ytCornerLogoShield');
-        if (!cornerShield) return;
-        const shouldShow = !hasPlayerError && activeVideoSource === 'youtube' && !ytPassthroughActive;
-        cornerShield.style.display = shouldShow ? 'flex' : 'none';
+        const topRightShield = document.getElementById('ytTopRightShield');
+        const shouldShow = !hasPlayerError && activeVideoSource === 'youtube';
+        if (cornerShield) cornerShield.style.display = shouldShow ? 'flex' : 'none';
+        if (topRightShield) topRightShield.style.display = shouldShow ? 'block' : 'none';
     }
 
     function updatePausedMask(isPlaying, captionText = '') {
@@ -485,29 +532,38 @@ document.addEventListener('DOMContentLoaded', () => {
             maskHideTimeout = null;
         }
 
-        if (hasPlayerError || ytPassthroughActive) {
+        if (hasPlayerError) {
             mask.style.display = 'none';
             return;
         }
 
-        if (isPlaying && !proctorGateActive) {
+        if (isPlaying && !proctorGateActive && !isYouTubeAdPlaying) {
             if (activeVideoSource !== 'youtube') {
+                mask.classList.remove('instant');
                 mask.style.opacity = '0';
                 mask.style.display = 'none';
                 return;
             }
-            triggerTopBarShield(2000);
-            mask.style.opacity = '0';
+            triggerTopBarShield(5000);
+            // Keep mask briefly (320ms) while YouTube fades out its play spinner, title & pause overlay
             maskHideTimeout = setTimeout(() => {
-                if (isCurrentlyPlaying && !proctorGateActive) {
-                    mask.style.display = 'none';
+                if (isCurrentlyPlaying && !proctorGateActive && !isYouTubeAdPlaying) {
+                    mask.classList.remove('instant');
+                    mask.style.opacity = '0';
+                    maskHideTimeout = setTimeout(() => {
+                        if (isCurrentlyPlaying && !proctorGateActive && !isYouTubeAdPlaying) {
+                            mask.style.display = 'none';
+                        }
+                    }, 200);
                 }
-            }, 180);
+            }, 320);
         } else {
+            // Instant snap-on with zero fade delay so YouTube More Videos / logos never flash on pause or end
+            mask.classList.add('instant');
             mask.style.display = 'flex';
             mask.style.opacity = '1';
             if (caption) {
-                const label = captionText || 'Protected Course Video';
+                const label = captionText || 'Protected Ad-Free Course Video';
                 caption.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>${label}</span>`;
             }
         }
@@ -524,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (clickOverlayIcon) clickOverlayIcon.className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
 
         if (bigCenterBtn) {
-            if (hasPlayerError) {
+            if (hasPlayerError || isYouTubeAdPlaying) {
                 bigCenterBtn.style.display = 'none';
             } else {
                 bigCenterBtn.style.display = isPlaying ? 'none' : 'flex';
@@ -626,10 +682,10 @@ document.addEventListener('DOMContentLoaded', () => {
             clearPlayWatchdog();
             userPlayRequested = false;
             isCurrentlyPlaying = false;
-            sendYTCommand('pauseVideo');
-            showPlayPauseAnim('pause');
             updatePlayPauseUI(false);
             updatePausedMask(false, 'Video Paused');
+            sendYTCommand('pauseVideo');
+            showPlayPauseAnim('pause');
         } else {
             userPlayRequested = true;
             lastWatchTickMs = Date.now();
@@ -1117,7 +1173,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (e) {}
         }, { once: true });
-        iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=${autoplayFlag}&enablejsapi=1&controls=0&rel=0&modestbranding=1&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}${muteParam}`;
+        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplayFlag}&enablejsapi=1&controls=0&rel=0&modestbranding=1&showinfo=0&disablekb=1&iv_load_policy=3&cc_load_policy=0&playsinline=1&fs=0${startParam}${originParam}${muteParam}`;
     }
 
     function initYTPlayer(videoId = '') {
@@ -1143,11 +1199,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     return;
                 }
-                // Mount onto a fresh <div> so YouTube's YT.Player creates the <iframe> and sets src cleanly
+                // Mount onto a fresh <div> so YouTube's YT.Player creates the privacy-enhanced nocookie <iframe> cleanly
                 resetVideoIframeElement('block', 'div');
                 ytPlayerReady = false;
                 ytPlayer = new YT.Player('youtubeIframe', {
-                    host: 'https://www.youtube.com',
+                    host: 'https://www.youtube-nocookie.com',
                     width: '100%',
                     height: '100%',
                     videoId: videoId || undefined,
@@ -1156,6 +1212,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         'controls': 0,
                         'rel': 0,
                         'modestbranding': 1,
+                        'showinfo': 0,
                         'disablekb': 1,
                         'iv_load_policy': 3,
                         'cc_load_policy': 0,
@@ -1278,13 +1335,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     updatePausedMask(false, 'Video Paused');
                     return;
                 }
+                if (detectAndAutoSkipYouTubeAds()) {
+                    return;
+                }
                 clearPlayWatchdog();
                 userPlayRequested = false;
                 isCurrentlyPlaying = true;
                 lastWatchTickMs = Date.now();
                 updatePlayPauseUI(true);
                 updatePausedMask(true);
-                triggerTopBarShield(4200);
+                triggerTopBarShield(5000);
                 handleMouseMoveControls();
                 try {
                     if (ytPlayer && typeof ytPlayer.unloadModule === 'function') {
@@ -1293,19 +1353,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 } catch (e) {}
             } else if (event.data === 3) {
-                if (!isCurrentlyPlaying) {
-                    updatePausedMask(false, 'Loading Lesson Video...');
+                if (!isCurrentlyPlaying || isYouTubeAdPlaying) {
+                    updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Loading Lesson Video...');
                 }
-                triggerTopBarShield(4500);
+                triggerTopBarShield(5000);
             } else if (event.data === 2 || event.data === 0) {
+                if (event.data === 0 && isYouTubeAdPlaying) {
+                    detectAndAutoSkipYouTubeAds();
+                    return;
+                }
                 clearPlayWatchdog();
                 userPlayRequested = false;
                 isCurrentlyPlaying = false;
                 updatePlayPauseUI(false);
-                updatePausedMask(false, event.data === 0 ? 'Lesson Completed' : 'Video Paused');
+                updatePausedMask(false, event.data === 0 ? 'Lesson Completed' : (isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Video Paused'));
                 const controlsBar = document.getElementById('customVideoControlsBar');
                 if (controlsBar) controlsBar.classList.remove('controls-hidden');
-            } else if (event.data === -1 && !userPlayRequested) {
+                if (event.data === 0) {
+                    sendYTCommand('stopVideo');
+                }
+            } else if ((event.data === -1 || event.data === 5) && !userPlayRequested) {
                 isCurrentlyPlaying = false;
                 updatePlayPauseUI(false);
                 updatePausedMask(false, 'Click Play to Start Lesson');
@@ -1314,7 +1381,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if (event && (event.data === 1 || event.data === 3) && pendingResumeTimestamp > 2) {
+        if (event && (event.data === 1 || event.data === 3) && pendingResumeTimestamp > 2 && !isYouTubeAdPlaying) {
             const resumeTime = pendingResumeTimestamp;
             pendingResumeTimestamp = 0;
             if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
@@ -1325,7 +1392,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast(`▶ Resumed playback from ${formatTime(resumeTime)}${pct > 0 ? ` (${pct}%)` : ''}`, 'info');
         }
 
-        if (event && event.data === 0) {
+        if (event && event.data === 0 && !isYouTubeAdPlaying) {
             handleVideoEndedVerification();
         }
     }
@@ -2394,7 +2461,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (type === 'video') {
             hasPlayerError = false;
-            isYouTubeAdPlaying = false;
+            resetAdBlockState(false);
             setYtPassthrough(false);
             const fallbackCard = document.getElementById('restrictedFallbackCard');
             const controlsBar = document.getElementById('customVideoControlsBar');
@@ -2918,7 +2985,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (e) {}
         }
-        isYouTubeAdPlaying = false;
+        resetAdBlockState(false);
         setYtPassthrough(false);
         stopCustomTimeTracker();
         if (playerModal) {
