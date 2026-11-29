@@ -97,15 +97,15 @@
 
     <!-- Main Admin Container -->
     <main id="adminMainContent" class="container" style="display: none;">
-        <!-- Hero Section -->
-        <section class="hero" style="padding: 1.75rem 1rem 2rem; text-align: left; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <!-- Compact Medium Admin Hero Header -->
+        <section class="hero admin-hero-compact">
             <div>
-                <div class="hero-badge" style="margin-bottom: 0.65rem;">
+                <div class="hero-badge" style="margin-bottom: 0.35rem;">
                     <i class="fa-solid fa-shield-halved"></i> Administrator Workspace
                 </div>
-                <h1 class="hero-title" style="font-size: 2.2rem; margin-bottom: 0.4rem;">Course <span>Management Dashboard</span></h1>
-                <p class="hero-subtitle" style="margin: 0; max-width: 100%; font-size: 0.98rem;">
-                    Create courses, manage video lessons, monitor student registrations, and configure admin credentials.
+                <h1 class="hero-title admin-hero-title">Course <span>Management Dashboard</span></h1>
+                <p class="hero-subtitle admin-hero-subtitle">
+                    Create courses, manage video &amp; compiler exams, and monitor student course accounts.
                 </p>
             </div>
         </section>
@@ -144,48 +144,50 @@
 
             <div class="stat-card">
                 <div class="stat-icon" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;">
-                    <i class="fa-solid fa-id-card"></i>
+                    <i class="fa-solid fa-users"></i>
                 </div>
                 <div>
                     <div id="statTotalRegistrations" class="stat-val">0</div>
-                    <div class="stat-label">Total Registrations</div>
+                    <div class="stat-label">Student Accounts</div>
                 </div>
             </div>
         </section>
 
-        <!-- Customer Abhyas Login & Student SUC Code Visibility Controls -->
-        <section class="admin-abhyas-publish-bar">
-            <div class="admin-abhyas-publish-info">
-                <div class="admin-abhyas-publish-icon">
-                    <i class="fa-solid fa-id-badge"></i>
-                </div>
-                <div>
-                    <div class="admin-abhyas-publish-title">Customer Portal — Login with Abhyas SUC Button</div>
-                    <div id="adminAbhyasLoginStatusText" class="admin-abhyas-publish-sub">
-                        Hidden from customer login &amp; sign up screens. Click Publish to show it to customers.
+        <!-- Customer Abhyas Login & Student SUC Code Visibility Controls (2-Column Medium Grid) -->
+        <section class="admin-toggles-grid">
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon">
+                        <i class="fa-solid fa-id-badge"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Abhyas SUC Login Button</div>
+                        <div id="adminAbhyasLoginStatusText" class="admin-abhyas-publish-sub">
+                            Hidden from customer login &amp; sign up screens.
+                        </div>
                     </div>
                 </div>
+                <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-globe"></i> Publish to Customer
+                </button>
             </div>
-            <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-globe"></i> Publish to Customer
-            </button>
-        </section>
 
-        <section class="admin-abhyas-publish-bar">
-            <div class="admin-abhyas-publish-info">
-                <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
-                    <i class="fa-solid fa-id-card"></i>
-                </div>
-                <div>
-                    <div class="admin-abhyas-publish-title">Login &amp; Sign Up Page — Student SUC Code Field</div>
-                    <div id="adminSucFieldStatusText" class="admin-abhyas-publish-sub">
-                        Hidden — Students log in with Email or Student Name &amp; Password. Click Show to enable SUC Code input.
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
+                        <i class="fa-solid fa-id-card"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Student SUC Code Field</div>
+                        <div id="adminSucFieldStatusText" class="admin-abhyas-publish-sub">
+                            Hidden — Students use Email or Name &amp; Password.
+                        </div>
                     </div>
                 </div>
+                <button type="button" id="adminToggleSucFieldBtn" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-eye"></i> Show SUC Code
+                </button>
             </div>
-            <button type="button" id="adminToggleSucFieldBtn" class="btn btn-primary btn-sm">
-                <i class="fa-solid fa-eye"></i> Show SUC Code on Login
-            </button>
         </section>
 
         <!-- Admin Section Switcher (All Courses | Student Course Registrations) -->
@@ -283,31 +285,32 @@
                 </div>
             </div>
 
-            <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem;">
+            <div class="table-header-row" style="flex-wrap: wrap; gap: 0.85rem; margin-top: 1.15rem;">
                 <div>
-                    <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">
-                        <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Course Registrations & Abhyas Users
+                    <h2 style="font-family: var(--font-heading); font-size: 1.2rem; margin: 0;">
+                        <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Accounts &amp; Registered Courses
                     </h2>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">View student details (Name, SUC Code, Email ID, Group) and course registrations.</p>
+                    <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.15rem 0 0;">
+                        One row per student account. Click the courses badge to inspect all registered courses, or Edit / Delete account.
+                    </p>
                 </div>
                 <div style="max-width: 280px; width: 100%;">
-                    <input type="text" id="adminRegSearchInput" class="form-control" placeholder="Search by Name, SUC, Email, Group...">
+                    <input type="text" id="adminRegSearchInput" class="form-control" style="padding: 0.55rem 0.85rem; font-size: 0.84rem;" placeholder="Search by Name, SUC, Email, Course...">
                 </div>
             </div>
 
             <!-- Registrations Table -->
             <div class="table-responsive">
-                <table class="custom-table">
+                <table class="custom-table admin-reg-table">
                     <thead>
                         <tr>
-                            <th>Student Name</th>
+                            <th>Student</th>
                             <th>SUC Code</th>
-                            <th>College Name</th>
+                            <th>College</th>
                             <th>Email ID</th>
-                            <th>Group / Present Study</th>
-                            <th>Registered Course</th>
-                            <th>Date</th>
-                            <th>Actions</th>
+                            <th>Group / Study</th>
+                            <th>Registered Courses</th>
+                            <th style="text-align: right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="adminRegistrationsTableBody">
@@ -557,18 +560,88 @@
 
                     <!-- Type Specific: EXAM / TEST BUILDER -->
                     <div id="examFieldsGroup" style="display: none;">
-                        <div class="form-group">
-                            <label for="examInstructionsInput">Exam Anti-Cheating Guidelines & Instructions</label>
-                            <textarea id="examInstructionsInput" class="form-control" style="min-height: 60px;" placeholder="No cheating allowed. Camera & microphone MUST be on. Switching tabs is strictly monitored."></textarea>
+                        <div style="display: grid; grid-template-columns: 1.4fr 0.8fr 1.2fr; gap: 0.85rem; margin-bottom: 0.9rem;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="examModeInput"><i class="fa-solid fa-sliders"></i> Exam Format</label>
+                                <select id="examModeInput" class="form-control">
+                                    <option value="combined">MCQ + Compiler (Combined)</option>
+                                    <option value="mcq">Multiple Choice Only</option>
+                                    <option value="compiler">Coding Compiler Only</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="examPassPctInput"><i class="fa-solid fa-percent"></i> Pass Score %</label>
+                                <input type="number" id="examPassPctInput" class="form-control" min="1" max="100" value="60">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="examCompilerLangInput"><i class="fa-solid fa-code"></i> Compiler Language</label>
+                                <select id="examCompilerLangInput" class="form-control">
+                                    <option value="python" selected>Python</option>
+                                    <option value="java">Java</option>
+                                    <option value="c">C</option>
+                                    <option value="cpp">C++</option>
+                                    <option value="javascript">JavaScript</option>
+                                    <option value="html">HTML / CSS / JS</option>
+                                    <option value="mysql">MySQL</option>
+                                    <option value="php">PHP</option>
+                                    <option value="csharp">C#</option>
+                                    <option value="nodejs">Node.js</option>
+                                    <option value="react">React</option>
+                                    <option value="postgresql">PostgreSQL</option>
+                                    <option value="mongodb">MongoDB</option>
+                                    <option value="ruby">Ruby</option>
+                                    <option value="lua">Lua</option>
+                                    <option value="plsql">PL/SQL</option>
+                                    <option value="groovy">Groovy</option>
+                                    <option value="assembly">Assembly</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <!-- Question Builder Container -->
-                        <div style="background: rgba(255,255,255,0.7); border: 1px solid var(--border-color); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
-                                <strong style="font-size: 0.9rem; color: var(--primary-dark);"><i class="fa-solid fa-list-ol"></i> Exam Questions Builder</strong>
-                                <button type="button" id="addQuestionBtn" class="btn btn-secondary btn-sm">
-                                    <i class="fa-solid fa-plus"></i> Add Question
-                                </button>
+                        <div id="examCompilerConfigBox" style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); padding: 0.85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 0.9rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
+                                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 0.85rem; color: #065f46; cursor: pointer; margin: 0;">
+                                    <input type="checkbox" id="examUseCompilerInput" checked style="width: 16px; height: 16px; accent-color: #059669;">
+                                    <span>Enable Embedded Live Compiler inside Exam</span>
+                                </label>
+                                <a id="examCompilerTestLink" href="https://saisandeep647.github.io/compiler/#python" target="_blank" rel="noopener noreferrer" style="font-size: 0.76rem; font-weight: 700; color: var(--primary-dark);">
+                                    <i class="fa-solid fa-up-right-from-square"></i> Preview Compiler
+                                </a>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0.65rem;">
+                                <label for="examCompilerUrlInput" style="font-size: 0.78rem;">Compiler Embed URL</label>
+                                <input type="url" id="examCompilerUrlInput" class="form-control" value="https://saisandeep647.github.io/compiler/#python" placeholder="https://saisandeep647.github.io/compiler/#python" style="font-size: 0.82rem; padding: 0.5rem 0.75rem;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="examCodingPromptInput" style="font-size: 0.78rem;">Coding Task / Problem Statement (Shown alongside compiler)</label>
+                                <textarea id="examCodingPromptInput" class="form-control" style="min-height: 68px; font-size: 0.84rem;" placeholder="e.g. Write a Python program to check if a number is prime and print the result..."></textarea>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="examInstructionsInput">Exam Anti-Cheating Guidelines &amp; Instructions</label>
+                            <textarea id="examInstructionsInput" class="form-control" style="min-height: 58px;" placeholder="No cheating allowed. Camera & microphone MUST be on. Switching tabs is strictly monitored."></textarea>
+                        </div>
+
+                        <!-- Question Builder Container + .txt Upload -->
+                        <div style="background: rgba(255,255,255,0.8); border: 1px solid var(--border-color); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                                <strong style="font-size: 0.9rem; color: var(--primary-dark);"><i class="fa-solid fa-list-ol"></i> Exam Questions Builder (MCQ + Code Questions)</strong>
+                                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                    <input type="file" id="examTxtUploadInput" accept=".txt,text/plain" style="display: none;">
+                                    <label for="examTxtUploadInput" class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer;">
+                                        <i class="fa-solid fa-file-arrow-up"></i> Upload .txt Questions
+                                    </label>
+                                    <button type="button" id="downloadSampleTxtBtn" class="btn btn-secondary btn-sm" title="Download sample .txt format with code blocks & MCQs">
+                                        <i class="fa-solid fa-download"></i> Sample .txt
+                                    </button>
+                                    <button type="button" id="addQuestionBtn" class="btn btn-secondary btn-sm">
+                                        <i class="fa-solid fa-plus"></i> Add Question
+                                    </button>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem; background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                                <strong>.txt Upload Format:</strong> Start questions with <code>Q1:</code> or <code>1.</code>, optional code inside <code>``` ... ```</code>, options <code>A) B) C) D)</code>, and <code>Answer: A</code> (or mark <code>*A)</code>).
                             </div>
                             <div id="questionsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;">
                                 <!-- Dynamic questions rendered here -->
@@ -617,6 +690,102 @@
                 <div id="lessonsTableContainer" class="admin-lessons-scroll-wrap">
                     <!-- Populated dynamically -->
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Registered Courses Modal -->
+    <div id="studentCoursesModal" class="modal-overlay">
+        <div class="form-modal-content" style="max-width: 640px;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <h3 id="studentCoursesModalName" style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">Student Account</h3>
+                    <p id="studentCoursesModalMeta" style="color: var(--text-muted); font-size: 0.84rem; margin: 0.25rem 0 0;">SUC · Email · College</p>
+                </div>
+                <button id="closeStudentCoursesModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div id="studentCoursesListWrap" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 360px; overflow-y: auto; margin-bottom: 1.25rem;">
+                <!-- Populated by admin.js -->
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.85rem; border-top: 1px solid #e2e8f0;">
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" id="modalEditStudentBtn" class="btn btn-secondary btn-sm">
+                        <i class="fa-solid fa-pen"></i> Edit Account
+                    </button>
+                    <button type="button" id="modalDeleteStudentBtn" class="btn btn-danger btn-sm">
+                        <i class="fa-solid fa-trash-can"></i> Delete Account
+                    </button>
+                </div>
+                <button type="button" id="doneStudentCoursesModalBtn" class="btn btn-primary btn-sm">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Student Account Modal -->
+    <div id="editStudentModal" class="modal-overlay">
+        <div class="form-modal-content" style="max-width: 500px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.15rem;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
+                    <i class="fa-solid fa-user-pen" style="color: var(--primary);"></i> Edit Student Account
+                </h3>
+                <button id="closeEditStudentModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <form id="editStudentForm">
+                <input type="hidden" id="editStudentOrigId">
+                <input type="hidden" id="editStudentOrigSuc">
+                <input type="hidden" id="editStudentOrigEmail">
+
+                <div class="form-group">
+                    <label for="editStudentNameInput">Student Full Name *</label>
+                    <input type="text" id="editStudentNameInput" class="form-control" required>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div class="form-group">
+                        <label for="editStudentSucInput">SUC Code</label>
+                        <input type="text" id="editStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
+                    </div>
+                    <div class="form-group">
+                        <label for="editStudentGroupInput">Group / Present Study</label>
+                        <input type="text" id="editStudentGroupInput" class="form-control" placeholder="e.g. B.Sc Data Science">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="editStudentEmailInput">Email ID</label>
+                    <input type="email" id="editStudentEmailInput" class="form-control" placeholder="student@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="editStudentCollegeInput">College Name</label>
+                    <input type="text" id="editStudentCollegeInput" class="form-control" placeholder="College Name">
+                </div>
+                <div class="form-group">
+                    <label for="editStudentPasswordInput">Reset Password (optional)</label>
+                    <input type="password" id="editStudentPasswordInput" class="form-control" placeholder="Leave blank to keep existing password">
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.15rem;">
+                    <button type="button" id="cancelEditStudentBtn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Account Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Admin Confirmation Modal -->
+    <div id="adminConfirmModal" class="modal-overlay" style="z-index: 6000;">
+        <div class="form-modal-content" style="max-width: 420px; text-align: center; padding: 1.75rem;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(239, 68, 68, 0.12); color: var(--accent-red); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; margin: 0 auto 0.85rem auto;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="adminConfirmTitle" style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 0.4rem;">Confirm Action</h3>
+            <p id="adminConfirmMessage" style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.35rem; line-height: 1.5;"></p>
+            <div style="display: flex; justify-content: center; gap: 0.75rem;">
+                <button type="button" id="adminConfirmCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
+                <button type="button" id="adminConfirmOkBtn" class="btn btn-danger btn-sm">Confirm</button>
             </div>
         </div>
     </div>
