@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - useas Courses</title>
+    <title>Superadmin Portal - useas Courses</title>
     <link rel="stylesheet" href="styles.css">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -14,31 +14,31 @@
     <div class="ambient-orb-1"></div>
     <div class="ambient-orb-2"></div>
 
-    <!-- Admin Access Login Gate -->
+    <!-- Superadmin Access Login Gate -->
     <div id="adminLoginGate" class="modal-overlay active" style="z-index: 5000; background: rgba(15, 23, 42, 0.85);">
         <div class="auth-card" style="max-width: 440px; padding: 2.5rem 2rem; text-align: center;">
             <div class="brand-logo" style="width: 56px; height: 56px; font-size: 1.5rem; margin: 0 auto 1rem auto; background: linear-gradient(135deg, var(--accent-cyan), var(--primary));">
                 <i class="fa-solid fa-user-shield"></i>
             </div>
-            <h2 class="auth-title" style="font-size: 1.6rem;">Admin Portal Access</h2>
-            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with administrator credentials to manage courses and students.</p>
+            <h2 class="auth-title" style="font-size: 1.6rem;">Superadmin Portal Access</h2>
+            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with superadmin credentials to manage courses, student accounts, and live connected devices.</p>
 
             <div id="adminLoginError" class="auth-error-box" style="display: none; text-align: left;"></div>
 
             <form id="adminLoginForm" class="auth-form" style="text-align: left;" novalidate>
                 <div class="form-group">
                     <label class="form-label" for="adminLoginEmailInput">
-                        <i class="fa-solid fa-envelope"></i> Admin Email / Name
+                        <i class="fa-solid fa-envelope"></i> Superadmin Email / Name
                     </label>
                     <input type="text" id="adminLoginEmailInput" class="form-input" placeholder="ssrdevelopers@gmail.com" autocomplete="username" required>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="adminLoginPasswordInput">
-                        <i class="fa-solid fa-lock"></i> Admin Password
+                        <i class="fa-solid fa-lock"></i> Superadmin Password
                     </label>
                     <div style="position: relative; display: flex; align-items: center;">
-                        <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Enter admin password" autocomplete="current-password" style="padding-right: 2.6rem;" required>
+                        <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Enter superadmin password" autocomplete="current-password" style="padding-right: 2.6rem;" required>
                         <button type="button" id="adminLoginPasswordToggle" title="Show / Hide Password" aria-label="Show or hide password" style="position: absolute; right: 0.65rem; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem;">
                             <i class="fa-solid fa-eye"></i>
                         </button>
@@ -46,24 +46,13 @@
                 </div>
 
                 <button type="submit" id="adminLoginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
-                    <i class="fa-solid fa-right-to-bracket"></i> Unlock Admin Console
+                    <i class="fa-solid fa-right-to-bracket"></i> Unlock Superadmin Portal
                 </button>
             </form>
 
-            <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1.15rem 0 0.9rem; color: var(--text-dim); font-size: 0.75rem; font-weight: 700;">
-                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
-                <span>OR GLOBAL CLOUD SYNC</span>
-                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
-            </div>
-
-            <button type="button" id="adminGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-weight: 700;">
-                <i class="fa-brands fa-google" style="color: #4285F4;"></i>
-                <span>Sign in with Google (Admin Sync)</span>
-            </button>
-
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
                 <a href="index.html" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
-                    <i class="fa-solid fa-arrow-left"></i> Back to Student Portal
+                    <i class="fa-solid fa-arrow-left"></i> Back to User Course Portal
                 </a>
             </div>
         </div>
@@ -78,45 +67,45 @@
                 </div>
                 <div class="brand-text-group">
                     <div class="brand-text">useas</div>
-                    <div class="brand-subtext"><span class="subtext-dot"></span> ADMIN CONSOLE</div>
+                    <div class="brand-subtext"><span class="subtext-dot"></span> SUPERADMIN PORTAL</div>
                 </div>
             </a>
             
             <div class="nav-actions" style="gap: 0.75rem; flex-wrap: wrap;">
-                <button type="button" id="adminCloudSyncBtn" class="cloud-badge" title="Connect Google Cloud Sync to publish courses & images to all devices" style="font-size: 0.78rem; font-weight: 700; color: var(--primary-dark); background: rgba(99, 102, 241, 0.1); padding: 0.35rem 0.85rem; border-radius: var(--radius-full); border: 1px solid rgba(99, 102, 241, 0.25); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <i class="fa-brands fa-google"></i> <span>Connect Cloud Sync</span>
+                <button type="button" id="directSyncBadge" class="direct-sync-pill" title="Direct real-time sync active across all devices — click to refresh now">
+                    <i class="fa-solid fa-bolt"></i> <span>Direct Live Sync</span>
                 </button>
 
-                <!-- Admin Profile & Settings Button -->
+                <!-- Superadmin Profile & Settings Button -->
                 <button id="openAdminSettingsBtn" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem 0.35rem 0.45rem; border-radius: var(--radius-full);">
-                    <img id="navAdminPhoto" src="" alt="Admin" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: none; border: 1.5px solid var(--primary);">
-                    <div id="navAdminAvatarFallback" style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #fff; font-size: 0.78rem; font-weight: 800; display: flex; align-items: center; justify-content: center;">A</div>
-                    <span id="navAdminNameText" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Admin Settings</span>
+                    <img id="navAdminPhoto" src="" alt="Superadmin" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: none; border: 1.5px solid var(--primary);">
+                    <div id="navAdminAvatarFallback" style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #fff; font-size: 0.78rem; font-weight: 800; display: flex; align-items: center; justify-content: center;">S</div>
+                    <span id="navAdminNameText" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Superadmin Settings</span>
                     <i class="fa-solid fa-gear" style="font-size: 0.8rem; opacity: 0.75;"></i>
                 </button>
 
                 <a href="index.html" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-graduation-cap"></i> User Site
+                    <i class="fa-solid fa-graduation-cap"></i> User Course Portal
                 </a>
 
-                <button id="adminLogoutBtn" class="btn btn-danger btn-sm" title="Lock Admin Console">
+                <button id="adminLogoutBtn" class="btn btn-danger btn-sm" title="Lock Superadmin Portal">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- Main Admin Container -->
+    <!-- Main Superadmin Container -->
     <main id="adminMainContent" class="container" style="display: none;">
-        <!-- Compact Medium Admin Hero Header -->
+        <!-- Compact Medium Superadmin Hero Header -->
         <section class="hero admin-hero-compact">
             <div>
                 <div class="hero-badge" style="margin-bottom: 0.35rem;">
-                    <i class="fa-solid fa-shield-halved"></i> Administrator Workspace
+                    <i class="fa-solid fa-shield-halved"></i> Superadmin Workspace
                 </div>
-                <h1 class="hero-title admin-hero-title">Course <span>Management Dashboard</span></h1>
+                <h1 class="hero-title admin-hero-title">Superadmin <span>Control &amp; Management Portal</span></h1>
                 <p class="hero-subtitle admin-hero-subtitle">
-                    Create courses, manage video &amp; compiler exams, and monitor student course accounts.
+                    Create courses, publish photos &amp; videos directly, manage all student accounts, and monitor multi-device logins in real time.
                 </p>
             </div>
         </section>
@@ -162,6 +151,16 @@
                     <div class="stat-label">Student Accounts</div>
                 </div>
             </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #059669;">
+                    <i class="fa-solid fa-laptop-code"></i>
+                </div>
+                <div>
+                    <div id="statActiveSessions" class="stat-val">0</div>
+                    <div class="stat-label">Logged-In Devices</div>
+                </div>
+            </div>
         </section>
 
         <!-- Customer Abhyas Login & Student SUC Code Visibility Controls (2-Column Medium Grid) -->
@@ -201,8 +200,8 @@
             </div>
         </section>
 
-        <!-- Admin Section Switcher (All Courses | Student Course Registrations) -->
-        <section class="admin-view-switcher" role="tablist" aria-label="Admin Workspace Sections">
+        <!-- Superadmin Section Switcher -->
+        <section class="admin-view-switcher" role="tablist" aria-label="Superadmin Workspace Sections">
             <button id="tabAllCoursesBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="courses">
                 <i class="fa-solid fa-book-open"></i>
                 <span>All Courses</span>
@@ -210,8 +209,13 @@
             </button>
             <button id="tabRegistrationsBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="registrations">
                 <i class="fa-solid fa-id-card"></i>
-                <span>Student Course Registrations</span>
+                <span>Student Accounts</span>
                 <span id="tabRegistrationsCount" class="admin-tab-count">0</span>
+            </button>
+            <button id="tabSessionsBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="sessions">
+                <i class="fa-solid fa-display"></i>
+                <span>Logged-In Accounts &amp; Devices</span>
+                <span id="tabSessionsCount" class="admin-tab-count">0</span>
             </button>
         </section>
 
@@ -220,10 +224,10 @@
             <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">All Courses</h2>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">Manage existing courses or add new video playlists.</p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">Manage existing courses or add new video playlists — synced live to all devices.</p>
                 </div>
                 <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                    <button id="resetDemoBtn" class="btn btn-danger btn-sm" title="Clear all courses from Firebase">
+                    <button id="resetDemoBtn" class="btn btn-danger btn-sm" title="Clear all courses from Superadmin Portal">
                         <i class="fa-solid fa-trash-can"></i> Clear All Courses
                     </button>
                     <button id="openAddCourseBtn" class="btn btn-primary">
@@ -302,11 +306,14 @@
                         <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Accounts &amp; Registered Courses
                     </h2>
                     <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.15rem 0 0;">
-                        One row per student account. Click the courses badge to inspect all registered courses, or Edit / Delete account.
+                        All user accounts created on any device or by Superadmin appear here live. Click courses badge to inspect, or Edit / Delete.
                     </p>
                 </div>
-                <div style="max-width: 280px; width: 100%;">
-                    <input type="text" id="adminRegSearchInput" class="form-control" style="padding: 0.55rem 0.85rem; font-size: 0.84rem;" placeholder="Search by Name, SUC, Email, Course...">
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <input type="text" id="adminRegSearchInput" class="form-control" style="max-width: 260px; padding: 0.52rem 0.85rem; font-size: 0.84rem;" placeholder="Search Name, SUC, Email, Course...">
+                    <button type="button" id="openAddStudentModalBtn" class="btn btn-primary btn-sm" style="white-space: nowrap;">
+                        <i class="fa-solid fa-user-plus"></i> Add User Account
+                    </button>
                 </div>
             </div>
 
@@ -320,6 +327,7 @@
                             <th>College</th>
                             <th>Email ID</th>
                             <th>Group / Study</th>
+                            <th>Live Devices</th>
                             <th>Registered Courses</th>
                             <th style="text-align: right;">Actions</th>
                         </tr>
@@ -330,14 +338,54 @@
                 </table>
             </div>
         </section>
+
+        <!-- Logged-In User Accounts & Multi-Device Monitor Card -->
+        <section id="adminSessionsSection" class="admin-card" style="display: none;">
+            <div class="table-header-row" style="flex-wrap: wrap; gap: 0.85rem;">
+                <div>
+                    <h2 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
+                        <i class="fa-solid fa-display" style="color: var(--primary);"></i> Logged-In Accounts &amp; Connected Devices
+                    </h2>
+                    <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.2rem 0 0;">
+                        Shows every student account currently logged in across all phones, tablets, and computers in real time.
+                    </p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                    <input type="text" id="adminSessionSearchInput" class="form-control" style="max-width: 240px; padding: 0.5rem 0.85rem; font-size: 0.84rem;" placeholder="Filter user, email, device...">
+                    <button type="button" id="clearInactiveSessionsBtn" class="btn btn-secondary btn-sm" title="Remove sessions idle for over 2 minutes">
+                        <i class="fa-solid fa-broom"></i> Clear Inactive
+                    </button>
+                    <button type="button" id="refreshSessionsBtn" class="btn btn-primary btn-sm" title="Sync sessions now">
+                        <i class="fa-solid fa-rotate"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>User Account</th>
+                            <th>Device &amp; Browser</th>
+                            <th>Connection Status</th>
+                            <th>Login &amp; Last Active</th>
+                            <th style="text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminSessionsTableBody">
+                        <!-- Populated by admin.js -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 
-    <!-- Admin Profile, Photo & Password Settings Modal -->
+    <!-- Superadmin Profile, Photo & Password Settings Modal -->
     <div id="adminSettingsModal" class="modal-overlay">
         <div class="form-modal-content" style="max-width: 500px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
                 <h3 style="font-family: var(--font-heading); font-size: 1.35rem;">
-                    <i class="fa-solid fa-user-gear" style="color: var(--primary);"></i> Admin Profile & Security
+                    <i class="fa-solid fa-user-gear" style="color: var(--primary);"></i> Superadmin Profile &amp; Security
                 </h3>
                 <button id="closeAdminSettingsBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -804,6 +852,54 @@
         </div>
     </div>
 
+    <!-- Add New User Account Modal (Superadmin) -->
+    <div id="addStudentModal" class="modal-overlay">
+        <div class="form-modal-content" style="max-width: 500px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.15rem;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
+                    <i class="fa-solid fa-user-plus" style="color: var(--primary);"></i> Add User Account
+                </h3>
+                <button id="closeAddStudentModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <form id="addStudentForm">
+                <div class="form-group">
+                    <label for="addStudentNameInput">Student Full Name *</label>
+                    <input type="text" id="addStudentNameInput" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div class="form-group">
+                        <label for="addStudentSucInput">SUC Code (Optional)</label>
+                        <input type="text" id="addStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
+                    </div>
+                    <div class="form-group">
+                        <label for="addStudentGroupInput">Group / Present Study</label>
+                        <input type="text" id="addStudentGroupInput" class="form-control" placeholder="e.g. B.Tech CSE">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="addStudentEmailInput">Email ID *</label>
+                    <input type="email" id="addStudentEmailInput" class="form-control" placeholder="student@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="addStudentCollegeInput">College Name</label>
+                    <input type="text" id="addStudentCollegeInput" class="form-control" placeholder="College Name">
+                </div>
+                <div class="form-group">
+                    <label for="addStudentPasswordInput">Account Password *</label>
+                    <input type="password" id="addStudentPasswordInput" class="form-control" placeholder="Create login password" minlength="4" required>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.15rem;">
+                    <button type="button" id="cancelAddStudentBtn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-user-check"></i> Create User Account
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Custom Admin Confirmation Modal -->
     <div id="adminConfirmModal" class="modal-overlay" style="z-index: 6000;">
         <div class="form-modal-content" style="max-width: 420px; text-align: center; padding: 1.75rem;">
@@ -823,7 +919,6 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <!-- Scripts -->
-    <script type="module" src="firebase-config.js"></script>
     <script src="store.js"></script>
     <script src="admin.js"></script>
 </body>
