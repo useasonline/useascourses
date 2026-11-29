@@ -175,29 +175,83 @@
     </header>
 
     <!-- Main Exam Container -->
-    <main class="container" style="max-width: 860px; padding: 2rem 1rem; position: relative; z-index: 1;">
+    <main id="examMainContainer" class="container exam-main-container">
         <!-- Instructions Summary -->
-        <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.2); padding: 1.25rem 1.5rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
-            <strong style="color: var(--primary-dark); font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem;">
-                <i class="fa-solid fa-circle-info"></i> Anti-Cheating & Security Notice
-            </strong>
-            <p id="examInstructions" style="color: var(--text-dim); font-size: 0.85rem; margin-top: 0.4rem; line-height: 1.5;">
+        <div class="exam-notice-banner">
+            <div class="exam-notice-head">
+                <strong>
+                    <i class="fa-solid fa-circle-info"></i> Anti-Cheating &amp; Security Notice
+                </strong>
+                <span id="examMetaSummaryBadge" class="exam-meta-pill" style="display: none;"></span>
+            </div>
+            <p id="examInstructions" class="exam-notice-text">
                 Webcam face camera and microphone monitoring are active. Right-clicking, developer tools, and switching browser tabs are strictly blocked and monitored.
             </p>
         </div>
 
-        <!-- Questions List Container -->
-        <form id="examSubmitForm">
-            <div id="questionsWrap">
-                <!-- Rendered dynamically by exam.js -->
+        <!-- Split Workspace: Questions on Left, Embedded Live Compiler on Right -->
+        <div id="examWorkspaceGrid" class="exam-workspace-grid">
+            <div id="examQuestionsPane" class="exam-questions-pane">
+                <!-- Coding Problem Prompt Box (shown when coding task is set) -->
+                <div id="examCodingTaskBox" class="exam-card exam-coding-task-card" style="display: none;">
+                    <div class="exam-coding-task-label">
+                        <i class="fa-solid fa-laptop-code"></i> Practical Coding Task
+                    </div>
+                    <pre id="examCodingTaskText" class="exam-coding-task-text"></pre>
+                </div>
+
+                <!-- Questions List & Submission Form -->
+                <form id="examSubmitForm">
+                    <div id="questionsWrap">
+                        <!-- Rendered dynamically by exam.js -->
+                    </div>
+
+                    <!-- Optional Code / Solution Notes for Compiler Exams -->
+                    <div id="examCodingNotesWrap" class="exam-card" style="display: none;">
+                        <label for="examCodingSubmissionInput" class="exam-coding-notes-label">
+                            <i class="fa-solid fa-code"></i> Your Code Solution / Output Notes (Optional)
+                        </label>
+                        <p class="exam-coding-notes-hint">
+                            Run and test your code in the live compiler, then optionally paste your final solution or output notes below before submitting.
+                        </p>
+                        <textarea id="examCodingSubmissionInput" class="exam-coding-textarea" rows="5" placeholder="Paste your working code or solution notes here..."></textarea>
+                    </div>
+
+                    <div class="exam-submit-row">
+                        <button type="submit" id="submitExamBtn" class="btn btn-success btn-lg exam-submit-btn">
+                            <i class="fa-solid fa-paper-plane"></i> Submit Examination
+                        </button>
+                    </div>
+                </form>
             </div>
 
-            <div style="display: flex; justify-content: flex-end; margin-top: 2rem; margin-bottom: 4rem;">
-                <button type="submit" id="submitExamBtn" class="btn btn-success btn-lg" style="padding: 0.85rem 2.5rem; font-size: 1.05rem; border-radius: var(--radius-full);">
-                    <i class="fa-solid fa-paper-plane"></i> Submit Examination
-                </button>
-            </div>
-        </form>
+            <!-- Live Multi-Language Compiler Pane -->
+            <aside id="examCompilerPane" class="exam-compiler-pane" style="display: none;">
+                <div class="exam-compiler-header">
+                    <div class="exam-compiler-title-wrap">
+                        <span id="examCompilerLangBadge" class="exam-compiler-badge">
+                            <i class="fa-solid fa-terminal"></i> Live Compiler
+                        </span>
+                    </div>
+                    <div class="exam-compiler-actions">
+                        <button type="button" id="reloadCompilerBtn" class="btn btn-secondary btn-sm exam-compiler-tool-btn" title="Reload Compiler">
+                            <i class="fa-solid fa-rotate-right"></i> Reload
+                        </button>
+                        <button type="button" id="toggleCompilerWidthBtn" class="btn btn-secondary btn-sm exam-compiler-tool-btn" title="Toggle Expanded Compiler View">
+                            <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand
+                        </button>
+                    </div>
+                </div>
+                <iframe
+                    id="examCompilerIframe"
+                    class="exam-compiler-iframe"
+                    src=""
+                    title="Online Programming Compiler"
+                    referrerpolicy="no-referrer-when-downgrade"
+                    allow="clipboard-read; clipboard-write; fullscreen">
+                </iframe>
+            </aside>
+        </div>
     </main>
 
     <!-- Anti-Cheat Floating Live Webcam Stream Box -->
