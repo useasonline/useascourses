@@ -164,6 +164,11 @@ class StoreManager {
         this._lastServerSyncAt = 0;
         this._serverEventSource = null;
         this._syncInFlight = null;
+        this._hasSeenCloudCourses = false;
+        this._explicitCloudReset = false;
+        this._initialAdminCloudSynced = false;
+        this._cloudTimestampSyncMap = new Map();
+        this._cloudTimestampTimers = new Map();
 
         this.initStore();
         this.readyPromise = this.setupServerSync();
@@ -342,35 +347,49 @@ class StoreManager {
             window.dispatchEvent(new CustomEvent('site-settings-updated'));
         }
 
-        // 3. Courses (merge safely across server & local so new courses + thumbnails always sync everywhere)
+        // 3. Courses (shared catalog: only admins push local courses; students always mirror authoritative catalog)
+        const isAdminClient = this.isAdminAuthenticated() || (
+            typeof window !== 'undefined' &&
+            window.UseasFirebase &&
+            typeof window.UseasFirebase.isCurrentUserAdmin === 'function' &&
+            window.UseasFirebase.isCurrentUserAdmin()
+        );
         const localCourses = this.getCourses();
-        if (serverData.courses === null) {
-            if (localCourses.length > 0) {
+
+        if (this._hasSeenCloudCourses && !isAdminClient) {
+            // Cloud Firestore has already delivered authoritative published courses for students across all devices
+        } else if (serverData.courses === null) {
+            if (isAdminClient && localCourses.length > 0) {
                 this._sendServerRequest('/api/courses/sync', 'PUT', { courses: localCourses });
             }
         } else if (Array.isArray(serverData.courses)) {
             const validServer = serverData.courses.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
-            const mergedMap = new Map();
-            validServer.forEach(c => mergedMap.set(c.id, c));
+            if (isAdminClient) {
+                const mergedMap = new Map();
+                validServer.forEach(c => mergedMap.set(c.id, c));
 
-            let needsPushBack = false;
-            localCourses.forEach(localC => {
-                if (!localC || !localC.id || this.deletedCourseIds.has(localC.id)) return;
-                const serverC = mergedMap.get(localC.id);
-                if (!serverC && localC.updatedAt) {
-                    mergedMap.set(localC.id, localC);
-                    needsPushBack = true;
-                } else if (serverC && (localC.updatedAt || 0) > (serverC.updatedAt || 0)) {
-                    mergedMap.set(localC.id, localC);
-                    needsPushBack = true;
+                let needsPushBack = false;
+                localCourses.forEach(localC => {
+                    if (!localC || !localC.id || this.deletedCourseIds.has(localC.id)) return;
+                    const serverC = mergedMap.get(localC.id);
+                    if (!serverC && localC.updatedAt) {
+                        mergedMap.set(localC.id, localC);
+                        needsPushBack = true;
+                    } else if (serverC && (localC.updatedAt || 0) > (serverC.updatedAt || 0)) {
+                        mergedMap.set(localC.id, localC);
+                        needsPushBack = true;
+                    }
+                });
+
+                this.courses = Array.from(mergedMap.values());
+                if (needsPushBack) {
+                    this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
                 }
-            });
-
-            this.courses = Array.from(mergedMap.values());
-            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
-            if (needsPushBack) {
-                this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
+            } else {
+                // Non-admin clients strictly mirror the authoritative server catalog so all users see the exact same courses
+                this.courses = validServer;
             }
+            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
             window.dispatchEvent(new CustomEvent('courses-updated'));
         }
 
@@ -391,7 +410,11 @@ class StoreManager {
                 if (!isDeletedStudent(s)) mergedStudents.set(s.id || s.sucCode || s.email, s);
             });
             serverData.students.forEach(s => {
-                if (!isDeletedStudent(s)) mergedStudents.set(s.id || s.sucCode || s.email, s);
+                if (!isDeletedStudent(s)) {
+                    const key = s.id || s.sucCode || s.email;
+                    const prev = mergedStudents.get(key);
+                    mergedStudents.set(key, prev ? { ...prev, ...s } : s);
+                }
             });
 
             const nextStudents = Array.from(mergedStudents.values());
@@ -410,6 +433,7 @@ class StoreManager {
                 } else {
                     const updated = this.students.find(s =>
                         s.id === this.currentStudent.id ||
+                        (s.uid && this.currentStudent.uid && s.uid === this.currentStudent.uid) ||
                         (s.sucCode && this.currentStudent.sucCode && s.sucCode.toLowerCase() === this.currentStudent.sucCode.toLowerCase()) ||
                         (s.email && this.currentStudent.email && s.email.toLowerCase() === this.currentStudent.email.toLowerCase())
                     );
@@ -459,7 +483,7 @@ class StoreManager {
 
         // 6. Progress
         if (serverData.progress && typeof serverData.progress === 'object') {
-            this.progress = { ...this.progress, ...serverData.progress };
+            this.mergeProgressMap(serverData.progress);
             try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
             window.dispatchEvent(new CustomEvent('progress-updated'));
         }
@@ -512,6 +536,58 @@ class StoreManager {
         return initial;
     }
 
+    mergeProgressEntry(localRec, incomingRec) {
+        if (!incomingRec || typeof incomingRec !== 'object') return localRec;
+        if (!localRec || typeof localRec !== 'object') return incomingRec;
+
+        const localTs = localRec.updatedAt || 0;
+        const incTs = incomingRec.updatedAt || 0;
+        const incIsNewer = incTs >= localTs;
+
+        const completedSet = new Set([
+            ...(Array.isArray(localRec.completedLessons) ? localRec.completedLessons : []),
+            ...(Array.isArray(incomingRec.completedLessons) ? incomingRec.completedLessons : [])
+        ]);
+
+        const mergedTimestamps = { ...(localRec.timestamps || {}) };
+        if (incomingRec.timestamps && typeof incomingRec.timestamps === 'object') {
+            for (const [lid, sec] of Object.entries(incomingRec.timestamps)) {
+                if (typeof sec === 'number' && (!(lid in mergedTimestamps) || sec > mergedTimestamps[lid])) {
+                    mergedTimestamps[lid] = sec;
+                }
+            }
+        }
+
+        const mergedNotes = incIsNewer
+            ? { ...(localRec.notes || {}), ...(incomingRec.notes || {}) }
+            : { ...(incomingRec.notes || {}), ...(localRec.notes || {}) };
+
+        const mergedExams = incIsNewer
+            ? { ...(localRec.examResults || {}), ...(incomingRec.examResults || {}) }
+            : { ...(incomingRec.examResults || {}), ...(localRec.examResults || {}) };
+
+        return {
+            ...(incIsNewer ? localRec : incomingRec),
+            ...(incIsNewer ? incomingRec : localRec),
+            courseId: incomingRec.courseId || localRec.courseId || '',
+            completedLessons: Array.from(completedSet),
+            timestamps: mergedTimestamps,
+            notes: mergedNotes,
+            examResults: mergedExams,
+            lastWatchedLessonId: (incIsNewer ? incomingRec.lastWatchedLessonId : localRec.lastWatchedLessonId) || incomingRec.lastWatchedLessonId || localRec.lastWatchedLessonId || null,
+            updatedAt: Math.max(localTs, incTs)
+        };
+    }
+
+    mergeProgressMap(incomingMap) {
+        if (!incomingMap || typeof incomingMap !== 'object') return;
+        for (const [k, rec] of Object.entries(incomingMap)) {
+            if (k && rec && typeof rec === 'object') {
+                this.progress[k] = this.mergeProgressEntry(this.progress[k], rec);
+            }
+        }
+    }
+
     setupFirebaseSync() {
         const attachListeners = () => {
             if (typeof window === 'undefined' || !window.UseasFirebase) return;
@@ -534,30 +610,47 @@ class StoreManager {
             if (typeof fb.listenCourses === 'function') {
                 fb.listenCourses((cloudCourses) => {
                     const localCourses = this.getCourses();
+                    const list = Array.isArray(cloudCourses) ? cloudCourses : [];
+                    const validCloud = list.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
 
-                    if (cloudCourses === null) {
-                        if (isAdminCloud && localCourses.length > 0) {
-                            fb.syncCoursesToCloud(localCourses);
-                        }
-                    } else if (Array.isArray(cloudCourses)) {
-                        const validCloud = cloudCourses.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
+                    if (validCloud.length > 0) {
+                        this._hasSeenCloudCourses = true;
+                        this._explicitCloudReset = false;
+
                         if (isAdminCloud) {
                             const mergedMap = new Map();
                             validCloud.forEach(c => mergedMap.set(c.id, c));
+                            const coursesToPush = [];
                             localCourses.forEach(localC => {
                                 if (!localC || !localC.id || this.deletedCourseIds.has(localC.id)) return;
                                 const cloudC = mergedMap.get(localC.id);
-                                if (!cloudC || (localC.updatedAt || 0) > (cloudC.updatedAt || 0)) {
+                                if (!cloudC || (!this._initialAdminCloudSynced && (localC.updatedAt || 0) > (cloudC.updatedAt || 0) + 2000)) {
                                     mergedMap.set(localC.id, localC);
+                                    coursesToPush.push(localC);
                                 }
                             });
+                            this._initialAdminCloudSynced = true;
                             this.courses = Array.from(mergedMap.values());
+                            if (coursesToPush.length > 0) {
+                                fb.syncCoursesToCloud(coursesToPush);
+                            }
                         } else {
-                            // Authoritative shared catalog from Cloud Firestore for students across all devices
+                            // Authoritative shared catalog from Cloud Firestore so all students see the exact same N courses
                             this.courses = validCloud;
                         }
                         try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(this.courses)); } catch (e) {}
-                        this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
+                        if (isAdminCloud) {
+                            this._sendServerRequest('/api/courses/sync', 'PUT', { courses: this.courses });
+                        }
+                    } else {
+                        // Cloud returned empty list
+                        if (isAdminCloud && localCourses.length > 0 && !this._explicitCloudReset) {
+                            this._initialAdminCloudSynced = true;
+                            fb.syncCoursesToCloud(localCourses);
+                        } else if (this._hasSeenCloudCourses) {
+                            this.courses = [];
+                            try { localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify([])); } catch (e) {}
+                        }
                     }
 
                     window.dispatchEvent(new CustomEvent('courses-updated'));
@@ -569,7 +662,9 @@ class StoreManager {
                     if (cloudSettings && typeof cloudSettings === 'object') {
                         this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...cloudSettings };
                         try { localStorage.setItem(STORAGE_KEYS.SITE_SETTINGS, JSON.stringify(this.siteSettings)); } catch (e) {}
-                        this._sendServerRequest('/api/site-settings', 'PUT', this.siteSettings);
+                        if (isAdminCloud) {
+                            this._sendServerRequest('/api/site-settings', 'PUT', this.siteSettings);
+                        }
                         window.dispatchEvent(new CustomEvent('site-settings-updated'));
                     } else if (isAdminCloud) {
                         fb.saveSiteSettingsToCloud(this.siteSettings);
@@ -585,7 +680,7 @@ class StoreManager {
             if (typeof fb.listenProgress === 'function') {
                 fb.listenProgress((cloudProgress) => {
                     if (cloudProgress && typeof cloudProgress === 'object') {
-                        this.progress = { ...this.progress, ...cloudProgress };
+                        this.mergeProgressMap(cloudProgress);
                         try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
                         window.dispatchEvent(new CustomEvent('progress-updated'));
                     }
@@ -609,10 +704,15 @@ class StoreManager {
                         if (validStudents.length > 0) {
                             const mergedMap = new Map();
                             this.getStudents().forEach(s => mergedMap.set(s.id || s.sucCode || s.email, s));
-                            validStudents.forEach(s => mergedMap.set(s.id || s.sucCode || s.email, s));
+                            validStudents.forEach(s => {
+                                const key = s.id || s.sucCode || s.email;
+                                const prev = mergedMap.get(key);
+                                mergedMap.set(key, prev ? { ...prev, ...s } : s);
+                            });
                             this.students = Array.from(mergedMap.values());
                             try { localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(this.students)); } catch (e) {}
 
+                            const normAuthEmail = String(authUser.email || '').trim().toLowerCase();
                             if (this.currentStudent) {
                                 const updated = this.students.find(s =>
                                     s.id === this.currentStudent.id ||
@@ -623,6 +723,16 @@ class StoreManager {
                                 if (updated) {
                                     this.currentStudent = updated;
                                     try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(updated)); } catch (e) {}
+                                }
+                            } else {
+                                // Auto-restore verified Google student account on a new device/session
+                                const restored = this.students.find(s =>
+                                    (s.uid && s.uid === authUser.uid) ||
+                                    (normAuthEmail && s.email && s.email.toLowerCase() === normAuthEmail)
+                                );
+                                if (restored) {
+                                    this.currentStudent = restored;
+                                    try { localStorage.setItem(STORAGE_KEYS.CURRENT_STUDENT, JSON.stringify(restored)); } catch (e) {}
                                 }
                             }
                             window.dispatchEvent(new CustomEvent('student-auth-changed'));
@@ -901,6 +1011,7 @@ class StoreManager {
     }
 
     saveCourse(courseData) {
+        this._explicitCloudReset = false;
         const currentCourses = this.getCourses();
         const normalizedCourseData = { ...courseData };
         if (normalizedCourseData.thumbnail !== undefined) {
@@ -1182,6 +1293,7 @@ class StoreManager {
             this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, examResults: {} };
         }
         this.progress[key].courseId = courseId;
+        this.progress[key].updatedAt = Date.now();
         if (!this.progress[key].examResults) {
             this.progress[key].examResults = {};
         }
@@ -1284,6 +1396,7 @@ class StoreManager {
 
         this.progress[key].completedLessons = completed;
         this.progress[key].lastWatchedLessonId = lessonId;
+        this.progress[key].updatedAt = Date.now();
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
@@ -1305,10 +1418,11 @@ class StoreManager {
     setLastWatched(courseId, lessonId) {
         const key = this.getProgressKey(courseId);
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {} };
+            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, updatedAt: Date.now() };
         } else {
             this.progress[key].courseId = courseId;
             this.progress[key].lastWatchedLessonId = lessonId;
+            this.progress[key].updatedAt = Date.now();
         }
 
         try {
@@ -1322,12 +1436,12 @@ class StoreManager {
         }
     }
 
-    saveLessonTimestamp(courseId, lessonId, timeInSeconds) {
+    saveLessonTimestamp(courseId, lessonId, timeInSeconds, forceCloud = false) {
         if (!courseId || !lessonId || isNaN(timeInSeconds) || timeInSeconds < 0) return;
         const key = this.getProgressKey(courseId);
 
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {} };
+            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, updatedAt: Date.now() };
         }
         this.progress[key].courseId = courseId;
         if (!this.progress[key].timestamps) {
@@ -1337,19 +1451,38 @@ class StoreManager {
         const existing = this.progress[key].timestamps[lessonId] || 0;
         const floorTime = Math.floor(timeInSeconds);
 
-        if (Math.abs(existing - floorTime) < 2) return;
+        if (!forceCloud && Math.abs(existing - floorTime) < 2) return;
 
         this.progress[key].timestamps[lessonId] = floorTime;
         this.progress[key].lastWatchedLessonId = lessonId;
+        this.progress[key].updatedAt = Date.now();
 
         try {
             localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress));
         } catch (e) {}
 
-        this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: this.progress[key] });
+        const flushRemote = () => {
+            this._cloudTimestampSyncMap.set(key, Date.now());
+            const pendingTimer = this._cloudTimestampTimers.get(key);
+            if (pendingTimer) {
+                clearTimeout(pendingTimer);
+                this._cloudTimestampTimers.delete(key);
+            }
+            const snapshot = this.progress[key];
+            if (!snapshot) return;
+            this._sendServerRequest(`/api/progress/${encodeURIComponent(key)}`, 'POST', { progress: snapshot });
+            if (typeof window !== 'undefined' && window.UseasFirebase) {
+                window.UseasFirebase.saveProgressToCloud(key, snapshot, courseId);
+            }
+        };
 
-        if (typeof window !== 'undefined' && window.UseasFirebase) {
-            window.UseasFirebase.saveProgressToCloud(key, this.progress[key], courseId);
+        const lastSync = this._cloudTimestampSyncMap.get(key) || 0;
+        const elapsed = Date.now() - lastSync;
+        if (forceCloud || elapsed >= 5000) {
+            flushRemote();
+        } else if (!this._cloudTimestampTimers.has(key)) {
+            const timer = setTimeout(flushRemote, Math.max(500, 5000 - elapsed));
+            this._cloudTimestampTimers.set(key, timer);
         }
     }
 
@@ -1368,9 +1501,10 @@ class StoreManager {
         const key = this.getProgressKey(courseId);
 
         if (!this.progress[key]) {
-            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {} };
+            this.progress[key] = { courseId, completedLessons: [], lastWatchedLessonId: lessonId, timestamps: {}, notes: {}, updatedAt: Date.now() };
         }
         this.progress[key].courseId = courseId;
+        this.progress[key].updatedAt = Date.now();
         if (!this.progress[key].notes) {
             this.progress[key].notes = {};
         }
@@ -1471,17 +1605,42 @@ class StoreManager {
             return { error: 'Google Cloud authentication is not available right now.' };
         }
         try {
-            const authUser = await window.UseasFirebase.signInWithGoogle();
+            const fb = window.UseasFirebase;
+            const authUser = await fb.signInWithGoogle();
             if (!authUser || !authUser.uid) {
                 return { error: 'Google sign-in was cancelled.' };
             }
             const normEmail = String(authUser.email || '').trim().toLowerCase();
+
+            // Fetch authoritative student profile, registrations, and progress from Cloud Firestore before writing
+            const [cloudStudent, cloudRegs, cloudProgress] = await Promise.all([
+                typeof fb.getStudentByUidFromCloud === 'function' ? fb.getStudentByUidFromCloud(authUser.uid) : null,
+                typeof fb.getRegistrationsByUidFromCloud === 'function' ? fb.getRegistrationsByUidFromCloud(authUser.uid) : [],
+                typeof fb.getProgressByUidFromCloud === 'function' ? fb.getProgressByUidFromCloud(authUser.uid) : {}
+            ]);
+
             const allStudents = this.getStudents();
             let found = allStudents.find(s =>
+                (cloudStudent && s.id === cloudStudent.id) ||
                 (s.uid && s.uid === authUser.uid) ||
                 (normEmail && s.email && s.email.toLowerCase() === normEmail)
             );
-            if (!found) {
+
+            if (cloudStudent) {
+                found = {
+                    ...(found || {}),
+                    ...cloudStudent,
+                    uid: authUser.uid,
+                    fullName: cloudStudent.fullName || (found && found.fullName) || authUser.displayName || (normEmail ? normEmail.split('@')[0] : 'Student'),
+                    email: cloudStudent.email || normEmail || (found && found.email) || ''
+                };
+                const existingIdx = allStudents.findIndex(s => s && (s.id === found.id || (normEmail && s.email && s.email.toLowerCase() === normEmail)));
+                if (existingIdx >= 0) {
+                    allStudents[existingIdx] = found;
+                } else {
+                    allStudents.push(found);
+                }
+            } else if (!found) {
                 found = {
                     id: `std-g-${authUser.uid.slice(0, 16)}`,
                     uid: authUser.uid,
@@ -1496,6 +1655,28 @@ class StoreManager {
                 found.fullName = found.fullName || authUser.displayName || 'Student';
                 found.email = normEmail || found.email;
             }
+
+            if (Array.isArray(cloudRegs) && cloudRegs.length > 0) {
+                const regMap = new Map();
+                this.getCourseRegistrations().forEach(r => {
+                    if (r && !this.deletedRegistrationIds.has(r.id)) {
+                        regMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
+                    }
+                });
+                cloudRegs.forEach(r => {
+                    if (r && !this.deletedRegistrationIds.has(r.id)) {
+                        regMap.set(r.id || `${r.courseId}_${r.sucCode || r.email}`, r);
+                    }
+                });
+                this.registrations = Array.from(regMap.values());
+                try { localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(this.registrations)); } catch (e) {}
+            }
+
+            if (cloudProgress && typeof cloudProgress === 'object') {
+                this.mergeProgressMap(cloudProgress);
+                try { localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(this.progress)); } catch (e) {}
+            }
+
             this.students = allStudents;
             this.currentStudent = found;
             try {
@@ -1504,10 +1685,12 @@ class StoreManager {
             } catch (e) {}
 
             this._sendServerRequest('/api/students', 'POST', { student: found });
-            await window.UseasFirebase.saveStudentToCloud(found);
+            await fb.saveStudentToCloud(found);
             await this.syncAllToCloud();
 
             window.dispatchEvent(new CustomEvent('student-auth-changed'));
+            window.dispatchEvent(new CustomEvent('registrations-updated'));
+            window.dispatchEvent(new CustomEvent('progress-updated'));
             return { success: true, student: found, authUser };
         } catch (err) {
             return { error: (err && err.message) ? err.message : 'Google sign-in failed.' };
@@ -1952,12 +2135,16 @@ class StoreManager {
     isStudentRegisteredForCourse(courseId, student) {
         if (!student) return false;
         const regs = this.getCourseRegistrations();
-        const studentIdentifier = (student.sucCode || student.email || student.id || '').toLowerCase();
-        return regs.some(r => 
-            r.courseId === courseId && (
-                (r.sucCode && r.sucCode.toLowerCase() === studentIdentifier) ||
-                (r.email && r.email.toLowerCase() === studentIdentifier) ||
-                (r.studentId && r.studentId === student.id)
+        const sId = student.id ? String(student.id).trim() : '';
+        const sUid = student.uid ? String(student.uid).trim() : '';
+        const sSuc = student.sucCode ? String(student.sucCode).trim().toLowerCase() : '';
+        const sEmail = student.email ? String(student.email).trim().toLowerCase() : '';
+        return regs.some(r =>
+            r && r.courseId === courseId && (
+                (sId && r.studentId && String(r.studentId).trim() === sId) ||
+                (sUid && r.uid && String(r.uid).trim() === sUid) ||
+                (sSuc && r.sucCode && String(r.sucCode).trim().toLowerCase() === sSuc) ||
+                (sEmail && r.email && String(r.email).trim().toLowerCase() === sEmail)
             )
         );
     }
@@ -2035,6 +2222,7 @@ class StoreManager {
     }
 
     resetToDefault() {
+        this._explicitCloudReset = true;
         const deletedIds = [];
         this.getCourses().forEach(c => {
             this.deletedCourseIds.add(c.id);
