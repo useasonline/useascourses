@@ -161,21 +161,38 @@
             <h1 id="examTitle" style="font-size: 1.25rem; font-family: var(--font-heading); color: #fff; margin: 0;">Online Examination</h1>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 1.5rem;">
+        <div class="exam-header-right">
+            <!-- Header Progress Summary Pill -->
+            <div id="examHeaderProgressPill" class="exam-header-progress-pill" title="Questions Answered">
+                <i class="fa-solid fa-list-check"></i>
+                <span id="examHeaderProgressText">0 / 0 Answered</span>
+            </div>
+
             <!-- Timer Badge -->
-            <div style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); color: var(--accent-amber); padding: 0.4rem 1rem; border-radius: var(--radius-full); font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
+            <div id="examTimerBadge" class="exam-timer-badge" title="Remaining Exam Time (Persists on Refresh)">
                 <i class="fa-regular fa-clock"></i> <span id="examTimer">15:00</span>
             </div>
 
             <!-- Proctored Live Badge -->
             <span class="cloud-badge" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border-color: rgba(16, 185, 129, 0.3);">
-                <i class="fa-solid fa-shield-halved"></i> Proctored & Monitored Live
+                <i class="fa-solid fa-shield-halved"></i> Proctored &amp; Monitored Live
             </span>
         </div>
     </header>
 
     <!-- Main Exam Container -->
     <main id="examMainContainer" class="container exam-main-container">
+        <!-- Low Time Expiration Warning Notification -->
+        <div id="examTimeWarningBanner" class="exam-time-warning-banner" style="display: none;" role="alert">
+            <div class="exam-time-warning-content">
+                <i class="fa-solid fa-hourglass-half"></i>
+                <span id="examTimeWarningText">Less than 2 minutes remaining! Please review and submit your examination.</span>
+            </div>
+            <button type="button" id="dismissTimeWarningBtn" class="exam-time-warning-dismiss" title="Dismiss notification">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
         <!-- Instructions Summary -->
         <div class="exam-notice-banner">
             <div class="exam-notice-head">
@@ -188,6 +205,26 @@
                 Webcam face camera and microphone monitoring are active. Right-clicking, developer tools, and switching browser tabs are strictly blocked and monitored.
             </p>
         </div>
+
+        <!-- Exam Question Progress Tracker -->
+        <section id="examProgressCard" class="exam-progress-card" aria-label="Exam Progress Tracker">
+            <div class="exam-progress-top">
+                <div class="exam-progress-title-group">
+                    <span class="exam-progress-label">
+                        <i class="fa-solid fa-bars-progress"></i> Examination Progress
+                    </span>
+                    <span id="examProgressCounts" class="exam-progress-counts">0 of 0 Questions Completed</span>
+                </div>
+                <div class="exam-progress-stats">
+                    <span id="examProgressRemaining" class="exam-progress-remaining">0 remaining</span>
+                    <span id="examProgressPercent" class="exam-progress-percent">0%</span>
+                </div>
+            </div>
+            <div class="exam-progress-track">
+                <div id="examProgressFill" class="exam-progress-fill" style="width: 0%;"></div>
+            </div>
+            <div id="examQuestionNavDots" class="exam-question-nav-dots"></div>
+        </section>
 
         <!-- Split Workspace: Questions on Left, Embedded Live Compiler on Right -->
         <div id="examWorkspaceGrid" class="exam-workspace-grid">
