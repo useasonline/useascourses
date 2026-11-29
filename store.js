@@ -488,7 +488,7 @@ class StoreManager {
         if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
             return trimmed;
         }
-        const match = trimmed.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([a-zA-Z0-9_-]{11})/);
+        const match = trimmed.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\/?\?v=|watch\/?\?.+&v=))([a-zA-Z0-9_-]{11})/);
         if (match && match[1]) {
             return match[1];
         }
