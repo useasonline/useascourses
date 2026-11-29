@@ -225,14 +225,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!adBlockActive) {
                         wasMutedBeforeAd = isMuted;
                         adBlockActive = true;
-                        showToast('🛡️ Ad blocked — loading clean course video...', 'info');
                     }
                     isYouTubeAdPlaying = true;
                     setYtPassthrough(false);
                     sendYTCommand('mute');
                     updatePlayPauseUI(false);
-                    updatePausedMask(false, 'Ad Blocked — Loading Lesson Video...');
-                    triggerTopBarShield(5000);
+                    updatePausedMask(false, 'Loading Lesson Video...');
 
                     if (now - lastAdBypassAtMs > 2200 && adBypassAttempts < 2) {
                         lastAdBypassAtMs = now;
@@ -254,7 +252,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         isCurrentlyPlaying = true;
                         updatePlayPauseUI(true);
                         updatePausedMask(true);
-                        triggerTopBarShield(5000);
                     }
                 }
             } catch (e) {}
@@ -367,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         } catch (e) {}
                     } else if (info.playerState === 3) {
                         if (!isCurrentlyPlaying || isYouTubeAdPlaying) {
-                            updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Loading Lesson Video...');
+                            updatePausedMask(false, 'Loading Lesson Video...');
                         }
                         triggerTopBarShield(5000);
                     } else if (info.playerState === 2) {
@@ -375,7 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         userPlayRequested = false;
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
-                        updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Video Paused');
+                        updatePausedMask(false, isYouTubeAdPlaying ? 'Loading Lesson Video...' : 'Video Paused');
                     } else if ((info.playerState === -1 || info.playerState === 5) && !userPlayRequested) {
                         isCurrentlyPlaying = false;
                         updatePlayPauseUI(false);
@@ -495,32 +492,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function triggerTopBarShield(durationMs = 6500) {
-        const shield = document.getElementById('ytTopBarShield');
-        if (!shield) return;
-        if (topBarShieldTimeout) {
-            clearTimeout(topBarShieldTimeout);
-            topBarShieldTimeout = null;
-        }
-        if (hasPlayerError || activeVideoSource !== 'youtube') {
-            shield.classList.remove('active');
-            return;
-        }
-        shield.classList.add('active');
-        topBarShieldTimeout = setTimeout(() => {
-            shield.classList.remove('active');
-            topBarShieldTimeout = null;
-        }, durationMs);
+    function triggerTopBarShield() {
+        // YouTube top/bottom chrome is clipped cleanly via .is-youtube-source bounds
     }
 
     function updateCornerLogoShield() {
-        const bottomBarShield = document.getElementById('ytBottomBarShield');
-        const cornerShield = document.getElementById('ytCornerLogoShield');
-        const topRightShield = document.getElementById('ytTopRightShield');
-        const shouldShow = !hasPlayerError && activeVideoSource === 'youtube';
-        if (bottomBarShield) bottomBarShield.style.display = shouldShow ? 'flex' : 'none';
-        if (cornerShield) cornerShield.style.display = shouldShow ? 'flex' : 'none';
-        if (topRightShield) topRightShield.style.display = shouldShow ? 'block' : 'none';
+        const wrap = document.getElementById('videoWrapper');
+        const shouldClipYtChrome = !hasPlayerError && activeVideoSource === 'youtube';
+        if (wrap) {
+            wrap.classList.toggle('is-youtube-source', shouldClipYtChrome);
+        }
     }
 
     function updatePausedMask(isPlaying, captionText = '') {
@@ -546,7 +527,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 mask.style.display = 'none';
                 return;
             }
-            triggerTopBarShield(5000);
             // Keep mask briefly (320ms) while YouTube fades out its play spinner, title & pause overlay
             maskHideTimeout = setTimeout(() => {
                 if (isCurrentlyPlaying && !proctorGateActive && !isYouTubeAdPlaying) {
@@ -565,8 +545,8 @@ document.addEventListener('DOMContentLoaded', () => {
             mask.style.display = 'flex';
             mask.style.opacity = '1';
             if (caption) {
-                const label = captionText || 'Protected Ad-Free Course Video';
-                caption.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>${label}</span>`;
+                const label = captionText || 'Course Video';
+                caption.innerHTML = `<i class="fa-solid fa-play"></i> <span>${label}</span>`;
             }
         }
     }
@@ -1356,7 +1336,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch (e) {}
             } else if (event.data === 3) {
                 if (!isCurrentlyPlaying || isYouTubeAdPlaying) {
-                    updatePausedMask(false, isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Loading Lesson Video...');
+                    updatePausedMask(false, 'Loading Lesson Video...');
                 }
                 triggerTopBarShield(5000);
             } else if (event.data === 2 || event.data === 0) {
@@ -1368,7 +1348,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 userPlayRequested = false;
                 isCurrentlyPlaying = false;
                 updatePlayPauseUI(false);
-                updatePausedMask(false, event.data === 0 ? 'Lesson Completed' : (isYouTubeAdPlaying ? 'Ad Blocked — Loading Lesson Video...' : 'Video Paused'));
+                updatePausedMask(false, event.data === 0 ? 'Lesson Completed' : (isYouTubeAdPlaying ? 'Loading Lesson Video...' : 'Video Paused'));
                 const controlsBar = document.getElementById('customVideoControlsBar');
                 if (controlsBar) controlsBar.classList.remove('controls-hidden');
                 if (event.data === 0) {
