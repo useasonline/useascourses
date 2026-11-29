@@ -169,7 +169,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return map[key] || (key ? key.toUpperCase() : 'Live Compiler');
     }
 
-    initExam();
+    if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
+        Promise.race([
+            window.UseasStore.ready(),
+            new Promise(resolve => setTimeout(resolve, 2000))
+        ]).then(() => initExam());
+    } else {
+        initExam();
+    }
 
     function initExam() {
         let targetCourseId = courseId;
