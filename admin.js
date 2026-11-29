@@ -96,6 +96,49 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeManagingCourseId = null;
     let regSearchQuery = '';
     let tempAdminPhotoData = '';
+    let groupedAccountsCache = [];
+    let activeConfirmCallback = null;
+    const DEFAULT_COURSE_THUMB = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="55%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="670" cy="95" r="110" fill="rgba(255,255,255,0.08)"/><circle cx="130" cy="370" r="130" fill="rgba(56,189,248,0.12)"/><rect x="330" y="150" width="140" height="96" rx="18" fill="rgba(255,255,255,0.18)"/><polygon points="386,174 386,222 426,198" fill="#ffffff"/><text x="400" y="292" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="28" font-weight="700">useas Course Studio</text></svg>');
+    const COMPILER_BASE_URL = 'https://saisandeep647.github.io/compiler/';
+
+    function openAdminConfirm({ title = 'Confirm Action', message = 'Are you sure?', confirmText = 'Delete', onConfirm }) {
+        const modal = document.getElementById('adminConfirmModal');
+        const titleEl = document.getElementById('adminConfirmTitle');
+        const msgEl = document.getElementById('adminConfirmMessage');
+        const okBtn = document.getElementById('adminConfirmOkBtn');
+        if (!modal) {
+            if (typeof onConfirm === 'function') onConfirm();
+            return;
+        }
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+        if (okBtn) okBtn.textContent = confirmText;
+        activeConfirmCallback = onConfirm || null;
+        modal.classList.add('active');
+    }
+
+    function closeAdminConfirm() {
+        const modal = document.getElementById('adminConfirmModal');
+        if (modal) modal.classList.remove('active');
+        activeConfirmCallback = null;
+    }
+
+    const adminConfirmCancelBtn = document.getElementById('adminConfirmCancelBtn');
+    const adminConfirmOkBtn = document.getElementById('adminConfirmOkBtn');
+    const adminConfirmModal = document.getElementById('adminConfirmModal');
+    if (adminConfirmCancelBtn) adminConfirmCancelBtn.addEventListener('click', closeAdminConfirm);
+    if (adminConfirmOkBtn) {
+        adminConfirmOkBtn.addEventListener('click', () => {
+            const cb = activeConfirmCallback;
+            closeAdminConfirm();
+            if (typeof cb === 'function') cb();
+        });
+    }
+    if (adminConfirmModal) {
+        adminConfirmModal.addEventListener('click', (e) => {
+            if (e.target === adminConfirmModal) closeAdminConfirm();
+        });
+    }
 
     // Initialize Admin Console
     initAdminAuth();
@@ -494,12 +537,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (resetDemoBtn) {
             resetDemoBtn.addEventListener('click', () => {
-                if (confirm('Are you sure you want to clear all courses?')) {
-                    window.UseasStore.resetToDefault();
-                    renderAdminDashboard();
-                    renderAdminRegistrations();
-                    showToast('All courses cleared.', 'danger');
-                }
+                openAdminConfirm({
+                    title: 'Clear All Courses',
+                    message: 'Are you sure you want to clear all courses and student progress? This cannot be undone.',
+                    confirmText: 'Clear All',
+                    onConfirm: () => {
+                        window.UseasStore.resetToDefault();
+                        renderAdminDashboard();
+                        renderAdminRegistrations();
+                        showToast('All courses cleared.', 'danger');
+                    }
+                });
             });
         }
 
@@ -540,6 +588,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.key === 'Escape') {
                 closeCourseModal();
                 closeLessonsModal();
+                closeStudentCoursesModal();
+                closeEditStudentModal();
+                closeAdminConfirm();
                 if (adminSettingsModal) adminSettingsModal.classList.remove('active');
             }
         });
@@ -776,23 +827,68 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (adminRegistrationsTableBody) {
             adminRegistrationsTableBody.addEventListener('click', (e) => {
-                const delStudentBtn = e.target.closest('.delete-student-btn');
-                if (!delStudentBtn || !window.UseasStore) return;
-
-                const studentId = delStudentBtn.getAttribute('data-student-id') || '';
-                const registrationId = delStudentBtn.getAttribute('data-reg-id') || '';
-                const sucCode = delStudentBtn.getAttribute('data-suc') || '';
-                const email = delStudentBtn.getAttribute('data-email') || '';
-                const studentName = delStudentBtn.getAttribute('data-name') || 'this student';
-
-                if (!confirm(`Are you sure you want to delete student account "${studentName}"? This will remove the student account and course registrations.`)) {
+                const coursesBtn = e.target.closest('.open-student-courses-btn');
+                if (coursesBtn) {
+                    const key = coursesBtn.getAttribute('data-account-key') || '';
+                    openStudentCoursesModal(key);
                     return;
                 }
 
-                window.UseasStore.deleteStudentAccount({ studentId, registrationId, sucCode, email });
-                renderAdminRegistrations();
-                showToast(`Student account "${studentName}" deleted.`, 'danger');
+                const editStudentBtn = e.target.closest('.edit-student-btn');
+                if (editStudentBtn) {
+                    const key = editStudentBtn.getAttribute('data-account-key') || '';
+                    openEditStudentModal(key);
+                    return;
+                }
+
+                const delStudentBtn = e.target.closest('.delete-student-btn');
+                if (!delStudentBtn || !window.UseasStore) return;
+
+                const key = delStudentBtn.getAttribute('data-account-key') || '';
+                const account = groupedAccountsCache.find(a => a.accountKey === key);
+                const studentId = delStudentBtn.getAttribute('data-student-id') || (account && account.studentId) || '';
+                const sucCode = delStudentBtn.getAttribute('data-suc') || (account && account.sucCode) || '';
+                const email = delStudentBtn.getAttribute('data-email') || (account && account.email) || '';
+                const studentName = delStudentBtn.getAttribute('data-name') || (account && account.fullName) || 'this student';
+
+                openAdminConfirm({
+                    title: 'Delete Student Account',
+                    message: `Delete student account "${studentName}" and all ${account ? account.courses.length : ''} registered course record(s)?`,
+                    confirmText: 'Delete Account',
+                    onConfirm: () => {
+                        window.UseasStore.deleteStudentAccount({ studentId, sucCode, email });
+                        renderAdminRegistrations();
+                        showToast(`Student account "${studentName}" deleted.`, 'danger');
+                    }
+                });
             });
+        }
+
+        // Student Courses Modal & Edit Student Modal listeners
+        const studentCoursesModal = document.getElementById('studentCoursesModal');
+        const closeStudentCoursesModalBtn = document.getElementById('closeStudentCoursesModalBtn');
+        const doneStudentCoursesModalBtn = document.getElementById('doneStudentCoursesModalBtn');
+        if (closeStudentCoursesModalBtn) closeStudentCoursesModalBtn.addEventListener('click', closeStudentCoursesModal);
+        if (doneStudentCoursesModalBtn) doneStudentCoursesModalBtn.addEventListener('click', closeStudentCoursesModal);
+        if (studentCoursesModal) {
+            studentCoursesModal.addEventListener('click', (e) => {
+                if (e.target === studentCoursesModal) closeStudentCoursesModal();
+            });
+        }
+
+        const editStudentModal = document.getElementById('editStudentModal');
+        const closeEditStudentModalBtn = document.getElementById('closeEditStudentModalBtn');
+        const cancelEditStudentBtn = document.getElementById('cancelEditStudentBtn');
+        const editStudentForm = document.getElementById('editStudentForm');
+        if (closeEditStudentModalBtn) closeEditStudentModalBtn.addEventListener('click', closeEditStudentModal);
+        if (cancelEditStudentBtn) cancelEditStudentBtn.addEventListener('click', closeEditStudentModal);
+        if (editStudentModal) {
+            editStudentModal.addEventListener('click', (e) => {
+                if (e.target === editStudentModal) closeEditStudentModal();
+            });
+        }
+        if (editStudentForm) {
+            editStudentForm.addEventListener('submit', handleEditStudentSubmit);
         }
     }
 
@@ -836,7 +932,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return `
                 <tr>
                     <td>
-                        <img src="${course.thumbnail}" alt="${course.title}" class="table-thumb" onerror="this.onerror=null;this.src='/src/assets/images/hero_learning_studio_1795867330698.jpg'">
+                        <img src="${course.thumbnail || DEFAULT_COURSE_THUMB}" alt="${course.title}" class="table-thumb" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
                     </td>
                     <td>
                         <strong style="color: var(--text-main); font-weight: 600;">${course.title}</strong>
@@ -884,53 +980,119 @@ document.addEventListener('DOMContentLoaded', () => {
         }).join('');
     }
 
-    function renderAdminRegistrations() {
+    function buildGroupedStudentAccounts() {
         const regs = window.UseasStore ? window.UseasStore.getCourseRegistrations() : [];
         const students = window.UseasStore ? window.UseasStore.getStudents() : [];
+        const accounts = [];
 
-        const combinedRows = [...regs];
-        students.forEach(st => {
-            const alreadyInRegs = regs.some(r =>
-                (r.sucCode && st.sucCode && r.sucCode.toLowerCase() === st.sucCode.toLowerCase()) ||
-                (r.email && st.email && r.email.toLowerCase() === st.email.toLowerCase())
+        const findMatchingAccount = (sucCode, email, studentId) => {
+            const normSuc = String(sucCode || '').trim().toUpperCase();
+            const normEmail = String(email || '').trim().toLowerCase();
+            const normId = String(studentId || '').trim();
+            return accounts.find(acc =>
+                (normId && acc.studentId && acc.studentId === normId) ||
+                (normSuc && normSuc !== 'N/A' && acc.sucCode && acc.sucCode.toUpperCase() === normSuc) ||
+                (normEmail && normEmail !== 'n/a' && acc.email && acc.email.toLowerCase() === normEmail)
             );
-            if (!alreadyInRegs) {
-                combinedRows.push({
-                    studentId: st.id,
-                    fullName: st.fullName,
-                    sucCode: st.sucCode,
-                    collegeName: st.collegeName || 'Portal Account',
-                    email: st.email,
-                    presentStudy: st.presentStudy || st.group || 'Student Member',
-                    courseTitle: 'Account Registered (No Course Yet)',
-                    registeredAt: st.createdAt
-                });
+        };
+
+        students.forEach((st, idx) => {
+            const existing = findMatchingAccount(st.sucCode, st.email, st.id);
+            if (existing) {
+                existing.fullName = existing.fullName || st.fullName || 'Student';
+                existing.sucCode = existing.sucCode || st.sucCode || '';
+                existing.email = existing.email || st.email || '';
+                existing.collegeName = existing.collegeName || st.collegeName || '';
+                existing.presentStudy = existing.presentStudy || st.presentStudy || st.group || '';
+                existing.studentId = existing.studentId || st.id || '';
+                return;
+            }
+            const key = `acc_${st.id || st.sucCode || st.email || idx}`;
+            accounts.push({
+                accountKey: key,
+                studentId: st.id || '',
+                fullName: st.fullName || 'Student',
+                sucCode: (st.sucCode || '').trim(),
+                collegeName: st.collegeName || 'Portal Account',
+                email: (st.email || '').trim(),
+                presentStudy: st.presentStudy || st.group || 'Student Member',
+                createdAt: st.createdAt || Date.now(),
+                courses: []
+            });
+        });
+
+        regs.forEach((reg, idx) => {
+            if (!reg) return;
+            let acc = findMatchingAccount(reg.sucCode, reg.email, reg.studentId);
+            if (!acc) {
+                const key = `acc_${reg.studentId || reg.sucCode || reg.email || ('r' + idx)}`;
+                acc = {
+                    accountKey: key,
+                    studentId: reg.studentId || '',
+                    fullName: reg.fullName || 'Student',
+                    sucCode: (reg.sucCode || '').trim(),
+                    collegeName: reg.collegeName || 'Portal Account',
+                    email: (reg.email || '').trim(),
+                    presentStudy: reg.presentStudy || 'Student Member',
+                    createdAt: reg.registeredAt || Date.now(),
+                    courses: []
+                };
+                accounts.push(acc);
+            } else {
+                if (reg.fullName && (!acc.fullName || acc.fullName === 'Student')) acc.fullName = reg.fullName;
+                if (reg.sucCode && !acc.sucCode) acc.sucCode = reg.sucCode;
+                if (reg.email && !acc.email) acc.email = reg.email;
+                if (reg.collegeName && (!acc.collegeName || acc.collegeName === 'Portal Account')) acc.collegeName = reg.collegeName;
+                if (reg.presentStudy && (!acc.presentStudy || acc.presentStudy === 'Student Member')) acc.presentStudy = reg.presentStudy;
+            }
+
+            if (reg.courseId || reg.courseTitle) {
+                const alreadyAdded = acc.courses.some(c =>
+                    (reg.id && c.registrationId === reg.id) ||
+                    (reg.courseId && c.courseId === reg.courseId)
+                );
+                if (!alreadyAdded) {
+                    acc.courses.push({
+                        registrationId: reg.id || '',
+                        courseId: reg.courseId || '',
+                        courseTitle: reg.courseTitle || 'Course',
+                        registeredAt: reg.registeredAt || Date.now()
+                    });
+                }
             }
         });
 
+        return accounts;
+    }
+
+    function renderAdminRegistrations() {
+        const groupedAccounts = buildGroupedStudentAccounts();
+        groupedAccountsCache = groupedAccounts;
+
         if (statTotalRegistrations) {
-            statTotalRegistrations.textContent = combinedRows.length;
+            statTotalRegistrations.textContent = groupedAccounts.length;
         }
         if (tabRegistrationsCount) {
-            tabRegistrationsCount.textContent = combinedRows.length;
+            tabRegistrationsCount.textContent = groupedAccounts.length;
         }
 
         if (!adminRegistrationsTableBody) return;
 
-        const filteredRegs = combinedRows.filter(r => {
+        const filteredAccounts = groupedAccounts.filter(acc => {
             if (!regSearchQuery) return true;
-            return (r.fullName || '').toLowerCase().includes(regSearchQuery) ||
-                   (r.sucCode || '').toLowerCase().includes(regSearchQuery) ||
-                   (r.collegeName || '').toLowerCase().includes(regSearchQuery) ||
-                   (r.email || '').toLowerCase().includes(regSearchQuery) ||
-                   (r.presentStudy || '').toLowerCase().includes(regSearchQuery) ||
-                   (r.courseTitle || '').toLowerCase().includes(regSearchQuery);
+            const courseTitles = acc.courses.map(c => c.courseTitle || '').join(' ').toLowerCase();
+            return (acc.fullName || '').toLowerCase().includes(regSearchQuery) ||
+                   (acc.sucCode || '').toLowerCase().includes(regSearchQuery) ||
+                   (acc.collegeName || '').toLowerCase().includes(regSearchQuery) ||
+                   (acc.email || '').toLowerCase().includes(regSearchQuery) ||
+                   (acc.presentStudy || '').toLowerCase().includes(regSearchQuery) ||
+                   courseTitles.includes(regSearchQuery);
         });
 
-        if (filteredRegs.length === 0) {
+        if (filteredAccounts.length === 0) {
             adminRegistrationsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="8" class="empty-state" style="padding: 2rem; text-align: center;">
+                    <td colspan="7" class="empty-state" style="padding: 2rem; text-align: center;">
                         <i class="fa-solid fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-dim);"></i>
                         <p>No student users or course registrations found yet.</p>
                     </td>
@@ -943,43 +1105,243 @@ document.addEventListener('DOMContentLoaded', () => {
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[ch]));
 
-        adminRegistrationsTableBody.innerHTML = filteredRegs.map(reg => {
-            const dateStr = reg.registeredAt ? new Date(reg.registeredAt).toLocaleDateString(undefined, {
-                year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-            }) : 'N/A';
+        adminRegistrationsTableBody.innerHTML = filteredAccounts.map(acc => {
+            const cCount = acc.courses.length;
+            const firstCourse = cCount > 0 ? acc.courses[0].courseTitle : 'No Course Yet';
+            const badgeText = cCount === 0
+                ? '0 Courses'
+                : `${cCount} ${cCount === 1 ? 'Course' : 'Courses'}`;
 
             return `
                 <tr>
                     <td>
-                        <strong style="color: var(--text-main); font-weight: 700;">${esc(reg.fullName || 'N/A')}</strong>
+                        <strong style="color: var(--text-main); font-weight: 700;">${esc(acc.fullName || 'N/A')}</strong>
                     </td>
                     <td>
-                        <span style="background: rgba(99, 102, 241, 0.12); color: var(--primary-dark); font-weight: 700; padding: 0.25rem 0.65rem; border-radius: var(--radius-full); font-size: 0.82rem;">
-                            ${esc(reg.sucCode || 'N/A')}
-                        </span>
+                        <span class="admin-suc-pill">${esc(acc.sucCode || 'N/A')}</span>
                     </td>
-                    <td>${esc(reg.collegeName || 'N/A')}</td>
-                    <td><a href="mailto:${esc(reg.email)}" style="color: var(--primary); font-weight: 600; text-decoration: none;">${esc(reg.email || 'N/A')}</a></td>
-                    <td><span style="font-size: 0.85rem; color: var(--text-muted);">${esc(reg.presentStudy || 'N/A')}</span></td>
-                    <td>
-                        <strong style="color: var(--primary-dark);">${esc(reg.courseTitle || 'Course')}</strong>
-                    </td>
-                    <td style="font-size: 0.8rem; color: var(--text-dim);">${dateStr}</td>
+                    <td><span style="font-size: 0.84rem;">${esc(acc.collegeName || 'N/A')}</span></td>
+                    <td><a href="mailto:${esc(acc.email)}" style="color: var(--primary); font-weight: 600; font-size: 0.84rem; text-decoration: none;">${esc(acc.email || 'N/A')}</a></td>
+                    <td><span style="font-size: 0.83rem; color: var(--text-muted);">${esc(acc.presentStudy || 'N/A')}</span></td>
                     <td>
                         <button type="button"
-                            class="btn btn-danger btn-sm delete-student-btn"
-                            data-student-id="${esc(reg.studentId || '')}"
-                            data-reg-id="${esc(reg.id || '')}"
-                            data-suc="${esc(reg.sucCode || '')}"
-                            data-email="${esc(reg.email || '')}"
-                            data-name="${esc(reg.fullName || 'this student')}"
-                            title="Delete Student Account">
-                            <i class="fa-solid fa-trash-can"></i> Delete
+                            class="student-courses-badge open-student-courses-btn ${cCount === 0 ? 'empty' : ''}"
+                            data-account-key="${esc(acc.accountKey)}"
+                            title="Click to view all registered courses for ${esc(acc.fullName)}">
+                            <span class="courses-count-pill"><i class="fa-solid fa-layer-group"></i> ${badgeText}</span>
+                            <span class="courses-preview-text">${esc(firstCourse)}${cCount > 1 ? ` +${cCount - 1}` : ''}</span>
                         </button>
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <div style="display: inline-flex; gap: 0.35rem; justify-content: flex-end;">
+                            <button type="button"
+                                class="btn btn-secondary btn-sm edit-student-btn"
+                                data-account-key="${esc(acc.accountKey)}"
+                                title="Edit Student Account">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </button>
+                            <button type="button"
+                                class="btn btn-danger btn-sm delete-student-btn"
+                                data-account-key="${esc(acc.accountKey)}"
+                                data-student-id="${esc(acc.studentId || '')}"
+                                data-suc="${esc(acc.sucCode || '')}"
+                                data-email="${esc(acc.email || '')}"
+                                data-name="${esc(acc.fullName || 'this student')}"
+                                title="Delete Student Account">
+                                <i class="fa-solid fa-trash-can"></i> Delete
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `;
         }).join('');
+    }
+
+    let activeViewingAccountKey = null;
+
+    function openStudentCoursesModal(accountKey) {
+        const account = groupedAccountsCache.find(a => a.accountKey === accountKey);
+        if (!account) return;
+        activeViewingAccountKey = accountKey;
+
+        const modal = document.getElementById('studentCoursesModal');
+        const nameEl = document.getElementById('studentCoursesModalName');
+        const metaEl = document.getElementById('studentCoursesModalMeta');
+        const listWrap = document.getElementById('studentCoursesListWrap');
+        const editBtn = document.getElementById('modalEditStudentBtn');
+        const delBtn = document.getElementById('modalDeleteStudentBtn');
+
+        const esc = (val) => String(val || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
+        if (nameEl) nameEl.textContent = `${account.fullName || 'Student'} (${account.courses.length} ${account.courses.length === 1 ? 'Course' : 'Courses'})`;
+        if (metaEl) metaEl.textContent = [account.sucCode ? `SUC: ${account.sucCode}` : '', account.email, account.collegeName, account.presentStudy].filter(Boolean).join(' · ');
+
+        const allProgress = window.UseasStore ? window.UseasStore.getAllProgress() : {};
+        const allCourses = window.UseasStore ? window.UseasStore.getCourses() : [];
+
+        if (listWrap) {
+            if (account.courses.length === 0) {
+                listWrap.innerHTML = `
+                    <div style="text-align: center; padding: 1.5rem; background: #f8fafc; border-radius: 12px; color: var(--text-muted); font-size: 0.88rem;">
+                        This student account has not registered for any courses yet.
+                    </div>
+                `;
+            } else {
+                listWrap.innerHTML = account.courses.map((c, i) => {
+                    const courseObj = allCourses.find(item => item.id === c.courseId);
+                    const totalLessons = courseObj && Array.isArray(courseObj.lessons) ? courseObj.lessons.length : 0;
+                    const pKey = account.studentId ? `${account.studentId}_${c.courseId}` : c.courseId;
+                    const pRec = allProgress[pKey] || allProgress[c.courseId];
+                    const completedLen = (pRec && Array.isArray(pRec.completedLessons)) ? pRec.completedLessons.length : 0;
+                    const pct = totalLessons > 0 ? Math.min(100, Math.round((completedLen / totalLessons) * 100)) : 0;
+                    const dateStr = c.registeredAt ? new Date(c.registeredAt).toLocaleDateString(undefined, {
+                        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                    }) : 'N/A';
+
+                    return `
+                        <div class="student-course-item-card">
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                    <span style="font-size: 0.72rem; font-weight: 800; color: var(--primary-dark); background: rgba(99,102,241,0.1); padding: 0.12rem 0.5rem; border-radius: 999px;">#${i + 1}</span>
+                                    <strong style="font-size: 0.94rem; color: var(--text-main);">${esc(c.courseTitle || 'Course')}</strong>
+                                </div>
+                                <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+                                    <i class="fa-regular fa-calendar"></i> Registered: ${esc(dateStr)}
+                                    ${totalLessons > 0 ? ` · <strong style="color: var(--primary-dark);">${pct}% Progress</strong> (${completedLen}/${totalLessons} lessons)` : ''}
+                                </div>
+                            </div>
+                            <button type="button"
+                                class="btn btn-danger btn-sm remove-single-reg-btn"
+                                data-reg-id="${esc(c.registrationId)}"
+                                data-course-id="${esc(c.courseId)}"
+                                data-course-title="${esc(c.courseTitle)}"
+                                title="Remove this course registration">
+                                <i class="fa-solid fa-xmark"></i> Remove
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+
+                listWrap.querySelectorAll('.remove-single-reg-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const regId = btn.getAttribute('data-reg-id') || '';
+                        const courseId = btn.getAttribute('data-course-id') || '';
+                        const courseTitle = btn.getAttribute('data-course-title') || 'this course';
+                        openAdminConfirm({
+                            title: 'Remove Course Registration',
+                            message: `Remove "${courseTitle}" from ${account.fullName}'s registered courses?`,
+                            confirmText: 'Remove Course',
+                            onConfirm: () => {
+                                window.UseasStore.removeCourseRegistration(regId, courseId, {
+                                    studentId: account.studentId,
+                                    sucCode: account.sucCode,
+                                    email: account.email
+                                });
+                                renderAdminRegistrations();
+                                openStudentCoursesModal(account.accountKey);
+                                showToast(`Removed "${courseTitle}" registration.`, 'info');
+                            }
+                        });
+                    });
+                });
+            }
+        }
+
+        if (editBtn) {
+            editBtn.onclick = () => {
+                closeStudentCoursesModal();
+                openEditStudentModal(account.accountKey);
+            };
+        }
+
+        if (delBtn) {
+            delBtn.onclick = () => {
+                openAdminConfirm({
+                    title: 'Delete Student Account',
+                    message: `Delete student account "${account.fullName}" and all registered courses?`,
+                    confirmText: 'Delete Account',
+                    onConfirm: () => {
+                        window.UseasStore.deleteStudentAccount({
+                            studentId: account.studentId,
+                            sucCode: account.sucCode,
+                            email: account.email
+                        });
+                        closeStudentCoursesModal();
+                        renderAdminRegistrations();
+                        showToast(`Student account "${account.fullName}" deleted.`, 'danger');
+                    }
+                });
+            };
+        }
+
+        if (modal) {
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeStudentCoursesModal() {
+        const modal = document.getElementById('studentCoursesModal');
+        if (modal) modal.classList.remove('active');
+        activeViewingAccountKey = null;
+        document.body.style.overflow = 'auto';
+    }
+
+    function openEditStudentModal(accountKey) {
+        const account = groupedAccountsCache.find(a => a.accountKey === accountKey);
+        if (!account) return;
+        const modal = document.getElementById('editStudentModal');
+        document.getElementById('editStudentOrigId').value = account.studentId || '';
+        document.getElementById('editStudentOrigSuc').value = account.sucCode || '';
+        document.getElementById('editStudentOrigEmail').value = account.email || '';
+        document.getElementById('editStudentNameInput').value = account.fullName || '';
+        document.getElementById('editStudentSucInput').value = account.sucCode || '';
+        document.getElementById('editStudentGroupInput').value = account.presentStudy || '';
+        document.getElementById('editStudentEmailInput').value = account.email || '';
+        document.getElementById('editStudentCollegeInput').value = account.collegeName || '';
+        document.getElementById('editStudentPasswordInput').value = '';
+
+        if (modal) {
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+    }
+
+    function closeEditStudentModal() {
+        const modal = document.getElementById('editStudentModal');
+        if (modal) modal.classList.remove('active');
+        document.body.style.overflow = 'auto';
+    }
+
+    function handleEditStudentSubmit(e) {
+        e.preventDefault();
+        if (!window.UseasStore) return;
+        const origId = document.getElementById('editStudentOrigId').value;
+        const origSuc = document.getElementById('editStudentOrigSuc').value;
+        const origEmail = document.getElementById('editStudentOrigEmail').value;
+
+        const fullName = document.getElementById('editStudentNameInput').value.trim();
+        const sucCode = document.getElementById('editStudentSucInput').value.trim();
+        const presentStudy = document.getElementById('editStudentGroupInput').value.trim();
+        const email = document.getElementById('editStudentEmailInput').value.trim();
+        const collegeName = document.getElementById('editStudentCollegeInput').value.trim();
+        const password = document.getElementById('editStudentPasswordInput').value;
+
+        if (!fullName) {
+            showToast('Student full name is required.', 'danger');
+            return;
+        }
+
+        window.UseasStore.updateStudentAccount(
+            { studentId: origId, sucCode: origSuc, email: origEmail },
+            { fullName, sucCode, email, collegeName, presentStudy, password }
+        );
+
+        closeEditStudentModal();
+        renderAdminRegistrations();
+        showToast(`Student account "${fullName}" updated!`, 'success');
     }
 
     function openAddCourseModal() {
@@ -1050,7 +1412,7 @@ document.addEventListener('DOMContentLoaded', () => {
             isTop: courseIsTopInput ? Boolean(courseIsTopInput.checked) : false,
             isScrolling: courseIsScrollingInput ? Boolean(courseIsScrollingInput.checked) : true,
             isPublished: courseIsPublishedInput ? Boolean(courseIsPublishedInput.checked) : true,
-            thumbnail: (courseThumbInput && courseThumbInput.value.trim()) || '/src/assets/images/hero_learning_studio_1795867330698.jpg',
+            thumbnail: (courseThumbInput && courseThumbInput.value.trim()) || DEFAULT_COURSE_THUMB,
             description: descVal
         };
 
@@ -1111,11 +1473,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const course = window.UseasStore.getCourseById(courseId);
         if (!course) return;
 
-        if (confirm(`Are you sure you want to delete "${course.title}"? This cannot be undone.`)) {
-            window.UseasStore.deleteCourse(courseId);
-            renderAdminDashboard();
-            showToast('Course deleted.', 'danger');
-        }
+        openAdminConfirm({
+            title: 'Delete Course',
+            message: `Are you sure you want to delete "${course.title}"? This cannot be undone.`,
+            confirmText: 'Delete Course',
+            onConfirm: () => {
+                window.UseasStore.deleteCourse(courseId);
+                renderAdminDashboard();
+                showToast('Course deleted.', 'danger');
+            }
+        });
     }
 
     let currentLessonType = 'video';
@@ -1130,6 +1497,215 @@ document.addEventListener('DOMContentLoaded', () => {
     const examInstructionsInput = document.getElementById('examInstructionsInput');
     const addQuestionBtn = document.getElementById('addQuestionBtn');
     const questionsContainer = document.getElementById('questionsContainer');
+    const examModeInput = document.getElementById('examModeInput');
+    const examPassPctInput = document.getElementById('examPassPctInput');
+    const examCompilerLangInput = document.getElementById('examCompilerLangInput');
+    const examUseCompilerInput = document.getElementById('examUseCompilerInput');
+    const examCompilerUrlInput = document.getElementById('examCompilerUrlInput');
+    const examCompilerTestLink = document.getElementById('examCompilerTestLink');
+    const examCodingPromptInput = document.getElementById('examCodingPromptInput');
+    const examTxtUploadInput = document.getElementById('examTxtUploadInput');
+    const downloadSampleTxtBtn = document.getElementById('downloadSampleTxtBtn');
+
+    function syncCompilerUrlFromLang() {
+        const lang = (examCompilerLangInput && examCompilerLangInput.value) || 'python';
+        const autoUrl = `${COMPILER_BASE_URL}#${lang}`;
+        if (examCompilerUrlInput) {
+            const cur = (examCompilerUrlInput.value || '').trim();
+            if (!cur || cur.startsWith(COMPILER_BASE_URL)) {
+                examCompilerUrlInput.value = autoUrl;
+            }
+        }
+        if (examCompilerTestLink) {
+            examCompilerTestLink.href = autoUrl;
+        }
+    }
+
+    if (examCompilerLangInput) {
+        examCompilerLangInput.addEventListener('change', syncCompilerUrlFromLang);
+    }
+
+    if (examModeInput) {
+        examModeInput.addEventListener('change', () => {
+            const mode = examModeInput.value;
+            if (examUseCompilerInput) {
+                examUseCompilerInput.checked = mode !== 'mcq';
+            }
+        });
+    }
+
+    if (examCompilerUrlInput) {
+        examCompilerUrlInput.addEventListener('input', () => {
+            if (examCompilerTestLink && examCompilerUrlInput.value.trim()) {
+                examCompilerTestLink.href = examCompilerUrlInput.value.trim();
+            }
+        });
+    }
+
+    function parseQuestionsTxt(rawText) {
+        const text = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const lines = text.split('\n');
+        const parsed = [];
+        let current = null;
+        let inCodeFence = false;
+        let codeLines = [];
+        let promptLines = [];
+
+        const flushQuestion = () => {
+            if (!current) return;
+            const qText = promptLines.join('\n').trim();
+            if (!current.question && qText) current.question = qText;
+            if (!current.codeSnippet && codeLines.length > 0) {
+                current.codeSnippet = codeLines.join('\n').trimEnd();
+            }
+            if (current.question || current.codeSnippet || current.options.some(Boolean)) {
+                parsed.push({
+                    id: 'q-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+                    question: current.question || 'Inspect the code and choose the correct answer:',
+                    codeSnippet: current.codeSnippet || '',
+                    options: current.options.slice(0, 4).map(o => o || ''),
+                    correctAnswer: current.correctAnswer >= 0 ? current.correctAnswer : 0
+                });
+            }
+            current = null;
+            inCodeFence = false;
+            codeLines = [];
+            promptLines = [];
+        };
+
+        const startNewQuestion = (initialPrompt) => {
+            flushQuestion();
+            current = {
+                question: (initialPrompt || '').trim(),
+                codeSnippet: '',
+                options: ['', '', '', ''],
+                correctAnswer: 0
+            };
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i];
+            const trimmed = rawLine.trim();
+
+            if (trimmed.startsWith('```')) {
+                if (!current) startNewQuestion('');
+                inCodeFence = !inCodeFence;
+                continue;
+            }
+
+            if (inCodeFence) {
+                codeLines.push(rawLine);
+                continue;
+            }
+
+            // Question header: Q1: ..., Q1. ..., 1. ..., 1) ...
+            const qMatch = trimmed.match(/^(?:Q(?:uestion)?\s*\d+\s*[:.)-]|\d+\s*[.)])\s*(.*)$/i);
+            if (qMatch && !/^[A-D]\s*[.):]/i.test(trimmed)) {
+                startNewQuestion(qMatch[1]);
+                continue;
+            }
+
+            // Option line: *A) ..., A) ..., A. ..., (A) ...
+            const optMatch = trimmed.match(/^(\*?)\s*(?:\(([A-Da-d])\)|([A-Da-d])\s*[.):-])\s*(.+)$/);
+            if (optMatch && current) {
+                const isStarred = optMatch[1] === '*';
+                const letter = (optMatch[2] || optMatch[3]).toUpperCase();
+                const optIdx = letter.charCodeAt(0) - 65;
+                if (optIdx >= 0 && optIdx < 4) {
+                    current.options[optIdx] = optMatch[4].trim();
+                    if (isStarred) current.correctAnswer = optIdx;
+                }
+                continue;
+            }
+
+            // Answer line: Answer: B, Ans: A, Correct: 2
+            const ansMatch = trimmed.match(/^(?:Answer|Ans|Correct(?:\s*Answer)?)\s*[:=-]\s*([A-Da-d1-4])/i);
+            if (ansMatch && current) {
+                const token = ansMatch[1].toUpperCase();
+                if (/[A-D]/.test(token)) {
+                    current.correctAnswer = token.charCodeAt(0) - 65;
+                } else if (/[1-4]/.test(token)) {
+                    current.correctAnswer = parseInt(token, 10) - 1;
+                }
+                continue;
+            }
+
+            if (!current) {
+                if (trimmed) startNewQuestion(trimmed);
+                continue;
+            }
+
+            // If line is indented or looks like code after question prompt (before options), capture into codeLines
+            const hasStartedOptions = current.options.some(Boolean);
+            if (!hasStartedOptions && trimmed) {
+                if (/^(?:\s{2,}|\t)/.test(rawLine) || /^(?:def |class |for |while |if |elif |else:|print\(|import |from |public |int |#include|console\.log|function |let |const |var |SELECT )/i.test(trimmed)) {
+                    codeLines.push(rawLine);
+                } else {
+                    promptLines.push(trimmed);
+                }
+            }
+        }
+
+        flushQuestion();
+        return parsed;
+    }
+
+    if (examTxtUploadInput) {
+        examTxtUploadInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const imported = parseQuestionsTxt(ev.target.result || '');
+                if (imported.length === 0) {
+                    showToast('Could not find valid questions in the .txt file. Check the sample format.', 'warning');
+                } else {
+                    currentExamQuestions = currentExamQuestions.concat(imported);
+                    renderQuestionsBuilder();
+                    showToast(`Imported ${imported.length} question${imported.length > 1 ? 's' : ''} from ${file.name}!`, 'success');
+                }
+                examTxtUploadInput.value = '';
+            };
+            reader.readAsText(file);
+        });
+    }
+
+    if (downloadSampleTxtBtn) {
+        downloadSampleTxtBtn.addEventListener('click', () => {
+            const sampleTxt = [
+                'Q1: What will the following Python code output?',
+                '```',
+                'nums = [2, 4, 6]',
+                'print(sum(nums) // len(nums))',
+                '```',
+                'A) 12',
+                'B) 4',
+                'C) 3',
+                'D) Error',
+                'Answer: B',
+                '',
+                'Q2: Which output is produced by this loop?',
+                '```',
+                'for i in range(1, 4):',
+                '    print(i * 2, end=" ")',
+                '```',
+                'A) 2 4 6',
+                'B) 1 2 3',
+                'C) 2 4 6 8',
+                'D) 0 2 4',
+                'Answer: A'
+            ].join('\n');
+            const blob = new Blob([sampleTxt], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'sample_code_mcq_questions.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    }
 
     function setLessonType(type) {
         currentLessonType = type || 'video';
@@ -1164,6 +1740,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentExamQuestions.push({
                 id: 'q-' + Date.now() + '-' + Math.floor(Math.random()*100),
                 question: '',
+                codeSnippet: '',
                 options: ['', '', '', ''],
                 correctAnswer: 0
             });
@@ -1176,11 +1753,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (currentExamQuestions.length === 0) {
             questionsContainer.innerHTML = `
                 <div style="font-size: 0.82rem; color: var(--text-dim); text-align: center; padding: 0.75rem;">
-                    No questions added yet. Click "+ Add Question" to create test questions.
+                    No MCQ questions added yet. Click "+ Add Question", upload a .txt file, or use Compiler-Only mode.
                 </div>
             `;
             return;
         }
+
+        const escAttr = (val) => String(val || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
 
         questionsContainer.innerHTML = currentExamQuestions.map((q, idx) => `
             <div style="background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; font-size: 0.85rem;">
@@ -1190,13 +1771,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
-                <input type="text" class="form-control q-title-input" data-q-idx="${idx}" placeholder="Enter question prompt..." value="${q.question || ''}" style="margin-bottom: 0.5rem; font-size: 0.85rem;">
+                <textarea class="form-control q-title-input" data-q-idx="${idx}" rows="2" placeholder="Enter question prompt..." style="margin-bottom: 0.45rem; font-size: 0.85rem; min-height: 52px; padding: 0.45rem 0.65rem;">${escAttr(q.question || '')}</textarea>
+                <textarea class="form-control q-code-input" data-q-idx="${idx}" rows="2" placeholder="Optional code snippet for this question (shown in formatted code block)..." style="margin-bottom: 0.55rem; font-family: monospace; font-size: 0.8rem; min-height: 52px; padding: 0.45rem 0.65rem; background: #0f172a; color: #e2e8f0; border-color: #334155;">${escAttr(q.codeSnippet || '')}</textarea>
                 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
                     ${[0, 1, 2, 3].map(optIdx => `
                         <div style="display: flex; align-items: center; gap: 0.3rem;">
                             <input type="radio" name="correct_q_${idx}" data-q-idx="${idx}" value="${optIdx}" ${q.correctAnswer === optIdx ? 'checked' : ''}>
-                            <input type="text" class="form-control q-opt-input" data-q-idx="${idx}" data-opt-idx="${optIdx}" placeholder="Option ${String.fromCharCode(65 + optIdx)}" value="${(q.options && q.options[optIdx]) || ''}" style="font-size: 0.8rem; padding: 0.25rem 0.5rem;">
+                            <input type="text" class="form-control q-opt-input" data-q-idx="${idx}" data-opt-idx="${optIdx}" placeholder="Option ${String.fromCharCode(65 + optIdx)}" value="${escAttr((q.options && q.options[optIdx]) || '')}" style="font-size: 0.8rem; padding: 0.25rem 0.5rem;">
                         </div>
                     `).join('')}
                 </div>
@@ -1207,6 +1789,13 @@ document.addEventListener('DOMContentLoaded', () => {
             input.addEventListener('input', (e) => {
                 const idx = parseInt(e.target.getAttribute('data-q-idx'), 10);
                 if (currentExamQuestions[idx]) currentExamQuestions[idx].question = e.target.value;
+            });
+        });
+
+        questionsContainer.querySelectorAll('.q-code-input').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const idx = parseInt(e.target.getAttribute('data-q-idx'), 10);
+                if (currentExamQuestions[idx]) currentExamQuestions[idx].codeSnippet = e.target.value;
             });
         });
 
@@ -1242,6 +1831,21 @@ document.addEventListener('DOMContentLoaded', () => {
     let adminLessonRenderLimit = 100;
     const ADMIN_LESSON_BATCH_SIZE = 100;
 
+    function resetExamFieldsToDefaults(courseCategory = '') {
+        const guessedLang = /python/i.test(courseCategory) ? 'python'
+            : /java\b/i.test(courseCategory) ? 'java'
+            : /c\+\+/i.test(courseCategory) ? 'cpp'
+            : /javascript|web/i.test(courseCategory) ? 'javascript'
+            : 'python';
+        if (examModeInput) examModeInput.value = 'combined';
+        if (examPassPctInput) examPassPctInput.value = '60';
+        if (examCompilerLangInput) examCompilerLangInput.value = guessedLang;
+        if (examUseCompilerInput) examUseCompilerInput.checked = true;
+        if (examCompilerUrlInput) examCompilerUrlInput.value = `${COMPILER_BASE_URL}#${guessedLang}`;
+        if (examCompilerTestLink) examCompilerTestLink.href = `${COMPILER_BASE_URL}#${guessedLang}`;
+        if (examCodingPromptInput) examCodingPromptInput.value = '';
+    }
+
     function openManageVideosModal(courseId) {
         activeManagingCourseId = courseId;
         const course = window.UseasStore.getCourseById(courseId);
@@ -1253,6 +1857,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lessonForm.reset();
         lessonIdInput.value = '';
         currentExamQuestions = [];
+        resetExamFieldsToDefaults(`${course.title || ''} ${course.category || ''}`);
         setLessonType('video');
         renderQuestionsBuilder();
 
@@ -1396,9 +2001,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             typeBadge = `<span style="background: rgba(16,185,129,0.12); color: var(--accent-green); font-weight:700; padding:0.15rem 0.5rem; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-file-lines"></i> Article</span>`;
                             detailsHtml = `<span style="color: var(--text-muted); font-size:0.8rem;">Text Page (${(les.textContent || '').length} chars)</span>`;
                         } else if (type === 'test') {
-                            const qCount = (les.examData && les.examData.questions) ? les.examData.questions.length : 0;
+                            const ed = les.examData || {};
+                            const qCount = Array.isArray(ed.questions) ? ed.questions.length : 0;
+                            const compilerTag = ed.useCompiler ? ` · ${(ed.compilerLanguage || 'python').toUpperCase()} Compiler` : '';
                             typeBadge = `<span style="background: rgba(168,85,247,0.12); color: var(--secondary); font-weight:700; padding:0.15rem 0.5rem; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-clipboard-check"></i> Proctored Exam</span>`;
-                            detailsHtml = `<span style="color: var(--secondary); font-weight:600; font-size:0.8rem;">${qCount} Questions (Cam/Mic Required)</span>`;
+                            detailsHtml = `<span style="color: var(--secondary); font-weight:600; font-size:0.8rem;">${qCount} Questions${compilerTag}</span>`;
                         }
 
                         return `
@@ -1464,8 +2071,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else if (type === 'text') {
                         if (lessonTextInput) lessonTextInput.value = lesson.textContent || '';
                     } else if (type === 'test') {
-                        if (examInstructionsInput) examInstructionsInput.value = (lesson.examData && lesson.examData.instructions) || '';
-                        currentExamQuestions = (lesson.examData && lesson.examData.questions) ? JSON.parse(JSON.stringify(lesson.examData.questions)) : [];
+                        const ed = lesson.examData || {};
+                        const lang = ed.compilerLanguage || 'python';
+                        if (examModeInput) examModeInput.value = ed.examMode || (ed.useCompiler ? 'combined' : 'mcq');
+                        if (examPassPctInput) examPassPctInput.value = ed.passPercentage || 60;
+                        if (examCompilerLangInput) examCompilerLangInput.value = lang;
+                        if (examUseCompilerInput) examUseCompilerInput.checked = Boolean(ed.useCompiler);
+                        if (examCompilerUrlInput) examCompilerUrlInput.value = ed.compilerUrl || `${COMPILER_BASE_URL}#${lang}`;
+                        if (examCompilerTestLink) examCompilerTestLink.href = ed.compilerUrl || `${COMPILER_BASE_URL}#${lang}`;
+                        if (examCodingPromptInput) examCodingPromptInput.value = ed.codingPrompt || '';
+                        if (examInstructionsInput) examInstructionsInput.value = ed.instructions || '';
+                        currentExamQuestions = Array.isArray(ed.questions) ? JSON.parse(JSON.stringify(ed.questions)) : [];
                         renderQuestionsBuilder();
                     }
                 }
@@ -1518,9 +2134,21 @@ document.addEventListener('DOMContentLoaded', () => {
             lessonPayload.textContent = textContent;
         } else if (type === 'test') {
             const instructions = examInstructionsInput ? examInstructionsInput.value.trim() : '';
+            const examMode = examModeInput ? examModeInput.value : 'combined';
+            const passPct = examPassPctInput ? Math.max(1, Math.min(100, parseInt(examPassPctInput.value, 10) || 60)) : 60;
+            const compilerLanguage = examCompilerLangInput ? examCompilerLangInput.value : 'python';
+            const useCompiler = examUseCompilerInput ? Boolean(examUseCompilerInput.checked && examMode !== 'mcq') : false;
+            const compilerUrl = (examCompilerUrlInput && examCompilerUrlInput.value.trim()) || `${COMPILER_BASE_URL}#${compilerLanguage}`;
+            const codingPrompt = examCodingPromptInput ? examCodingPromptInput.value.trim() : '';
+
             lessonPayload.examData = {
                 durationMins: parseInt(lessonPayload.duration, 10) || 15,
-                passPercentage: 60,
+                passPercentage: passPct,
+                examMode: examMode,
+                useCompiler: useCompiler,
+                compilerLanguage: compilerLanguage,
+                compilerUrl: compilerUrl,
+                codingPrompt: codingPrompt,
                 instructions: instructions || 'No cheating allowed. Camera & microphone MUST be on. Switching tabs is strictly monitored.',
                 questions: currentExamQuestions
             };
@@ -1528,9 +2156,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         window.UseasStore.saveLesson(activeManagingCourseId, lessonPayload);
         
+        const activeCourse = window.UseasStore.getCourseById(activeManagingCourseId);
         lessonForm.reset();
         lessonIdInput.value = '';
         currentExamQuestions = [];
+        resetExamFieldsToDefaults(activeCourse ? `${activeCourse.title || ''} ${activeCourse.category || ''}` : '');
         setLessonType('video');
         renderQuestionsBuilder();
 
@@ -1586,7 +2216,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (previewIframe) {
                 previewIframe.style.display = 'block';
-                previewIframe.src = `https://www.youtube-nocookie.com/embed/${parsed.videoId}?rel=0&modestbranding=1&iv_load_policy=3`;
+                previewIframe.src = `https://www.youtube-nocookie.com/embed/${parsed.videoId}?rel=0&modestbranding=1&showinfo=0&iv_load_policy=3&cc_load_policy=0&playsinline=1`;
             }
             if (previewLabel) previewLabel.innerHTML = '<i class="fa-solid fa-eye"></i> YouTube Privacy-Enhanced Preview:';
         }
