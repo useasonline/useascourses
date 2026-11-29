@@ -495,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function triggerTopBarShield(durationMs = 5000) {
+    function triggerTopBarShield(durationMs = 6500) {
         const shield = document.getElementById('ytTopBarShield');
         if (!shield) return;
         if (topBarShieldTimeout) {
@@ -514,9 +514,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateCornerLogoShield() {
+        const bottomBarShield = document.getElementById('ytBottomBarShield');
         const cornerShield = document.getElementById('ytCornerLogoShield');
         const topRightShield = document.getElementById('ytTopRightShield');
         const shouldShow = !hasPlayerError && activeVideoSource === 'youtube';
+        if (bottomBarShield) bottomBarShield.style.display = shouldShow ? 'flex' : 'none';
         if (cornerShield) cornerShield.style.display = shouldShow ? 'flex' : 'none';
         if (topRightShield) topRightShield.style.display = shouldShow ? 'block' : 'none';
     }
