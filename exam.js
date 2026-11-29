@@ -72,45 +72,60 @@ document.addEventListener('DOMContentLoaded', () => {
     let criticalToastShown = false;
     let warningDismissedAtTier = '';
 
-    function getExamAttemptStorageKey() {
-        const student = window.UseasStore && typeof window.UseasStore.getCurrentStudent === 'function'
-            ? window.UseasStore.getCurrentStudent()
-            : null;
-        const studentKey = student && (student.id || student.email || student.sucCode)
-            ? String(student.id || student.email || student.sucCode).trim().toLowerCase()
-            : 'guest';
-        const cId = course ? course.id : (courseId || 'demo-course');
-        const lId = lesson ? lesson.id : (lessonId || 'demo-exam-1');
-        return `useas_exam_attempt_v1:${studentKey}:${cId}:${lId}`;
+    let attemptSaveTimer = null;
+
+    function getAttemptIds() {
+        return {
+            cId: course ? course.id : (courseId || 'demo-course'),
+            lId: lesson ? lesson.id : (lessonId || 'demo-exam-1')
+        };
     }
 
-    function loadExamAttemptState() {
+    async function loadExamAttemptState() {
         try {
-            const raw = localStorage.getItem(getExamAttemptStorageKey());
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === 'object' ? parsed : null;
+            if (!window.UseasStore || typeof window.UseasStore.getExamAttempt !== 'function') return null;
+            const { cId, lId } = getAttemptIds();
+            return await window.UseasStore.getExamAttempt(cId, lId);
         } catch (e) {
             return null;
         }
     }
 
-    function saveExamAttemptState() {
+    function saveExamAttemptState(immediate = false) {
         if (isExamSubmitted) return;
-        try {
-            const payload = {
-                endTimeMs: examEndTimeMs,
-                durationSec: totalDurationSec,
-                answers: userAnswers,
-                codingNotes: examCodingSubmissionInput ? examCodingSubmissionInput.value : ''
-            };
-            localStorage.setItem(getExamAttemptStorageKey(), JSON.stringify(payload));
-        } catch (e) {}
+        if (!window.UseasStore || typeof window.UseasStore.saveExamAttempt !== 'function') return;
+        const { cId, lId } = getAttemptIds();
+        const payload = {
+            endTimeMs: examEndTimeMs,
+            durationSec: totalDurationSec,
+            answers: { ...userAnswers },
+            codingNotes: examCodingSubmissionInput ? examCodingSubmissionInput.value : ''
+        };
+        if (attemptSaveTimer) {
+            clearTimeout(attemptSaveTimer);
+            attemptSaveTimer = null;
+        }
+        if (immediate) {
+            window.UseasStore.saveExamAttempt(cId, lId, payload);
+        } else {
+            attemptSaveTimer = setTimeout(() => {
+                attemptSaveTimer = null;
+                if (!isExamSubmitted) {
+                    window.UseasStore.saveExamAttempt(cId, lId, payload);
+                }
+            }, 400);
+        }
     }
 
-    function clearExamAttemptState() {
+    async function clearExamAttemptState() {
+        if (attemptSaveTimer) {
+            clearTimeout(attemptSaveTimer);
+            attemptSaveTimer = null;
+        }
         try {
-            localStorage.removeItem(getExamAttemptStorageKey());
+            if (!window.UseasStore || typeof window.UseasStore.clearExamAttempt !== 'function') return;
+            const { cId, lId } = getAttemptIds();
+            await window.UseasStore.clearExamAttempt(cId, lId);
         } catch (e) {}
     }
 
@@ -172,13 +187,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
         Promise.race([
             window.UseasStore.ready(),
-            new Promise(resolve => setTimeout(resolve, 2000))
+            new Promise(resolve => setTimeout(resolve, 4000))
         ]).then(() => initExam());
     } else {
         initExam();
     }
 
-    function initExam() {
+    async function initExam() {
         let targetCourseId = courseId;
         let targetLessonId = lessonId;
 
@@ -321,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Restore persisted attempt state (timer + answers + coding notes across refreshes)
         const durationMins = parseInt(examData.durationMins, 10) || 15;
         totalDurationSec = Math.max(60, durationMins * 60);
-        const savedAttempt = loadExamAttemptState();
+        const savedAttempt = await loadExamAttemptState();
         if (savedAttempt && typeof savedAttempt.endTimeMs === 'number' && savedAttempt.endTimeMs > 0) {
             examEndTimeMs = savedAttempt.endTimeMs;
             if (savedAttempt.answers && typeof savedAttempt.answers === 'object') {
@@ -332,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else {
             examEndTimeMs = Date.now() + totalDurationSec * 1000;
-            saveExamAttemptState();
+            saveExamAttemptState(true);
         }
         timeRemainingSec = Math.max(0, Math.ceil((examEndTimeMs - Date.now()) / 1000));
 
@@ -702,18 +717,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (radio) radio.checked = true;
 
                 userAnswers[qIdx] = optIdx;
-                saveExamAttemptState();
+                saveExamAttemptState(true);
                 updateExamProgressUI();
             });
         });
     }
 
     // Submit Exam & Calculate Score
-    function submitExam() {
+    async function submitExam() {
         if (isExamSubmitted) return;
         isExamSubmitted = true;
         if (timerInterval) clearInterval(timerInterval);
-        clearExamAttemptState();
+        await clearExamAttemptState();
         if (examTimeWarningBanner) examTimeWarningBanner.style.display = 'none';
 
         let correctCount = 0;
@@ -740,8 +755,10 @@ document.addEventListener('DOMContentLoaded', () => {
             codingNotes: codingNotes
         };
 
-        // Save result in Store
-        window.UseasStore.saveExamResult(course.id, lesson.id, resultPayload);
+        // Save result in Store (Firestore)
+        if (window.UseasStore && typeof window.UseasStore.saveExamResult === 'function') {
+            await window.UseasStore.saveExamResult(course.id, lesson.id, resultPayload);
+        }
 
         // Show Results Modal
         if (resultScorePct) {
