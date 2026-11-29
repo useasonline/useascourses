@@ -2126,6 +2126,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 3200);
     }
 
+    window.addEventListener('cloud-sync-error', (e) => {
+        const msg = (e && e.detail && e.detail.message) ? e.detail.message : 'Cloud sync failed.';
+        showToast(msg, 'danger');
+    });
+
     function getSafeAllCourses() {
         if (window.UseasStore && typeof window.UseasStore.getCourses === 'function') {
             const storeCourses = window.UseasStore.getCourses();
@@ -3854,6 +3859,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         pendingCourseIdAfterAuth = null;
                         handleCourseSelect(targetId);
                     }
+                } catch (err) {
+                    showAuthError((err && err.message) || 'Could not complete Abhyas verification.');
                 } finally {
                     abhyasConfirmLoginBtn.disabled = false;
                     abhyasConfirmLoginBtn.innerHTML = prevHtml;
@@ -3884,6 +3891,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         handleCourseSelect(targetId);
                     }
                 }
+            } catch (err) {
+                showAuthError((err && err.message) || 'Google Sign-In failed.');
             } finally {
                 if (btnEl) {
                     btnEl.disabled = false;
@@ -3950,6 +3959,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             handleCourseSelect(targetId);
                         }
                     }
+                } catch (err) {
+                    showAuthError((err && err.message) || 'Could not create student account.');
                 } finally {
                     if (signupBtn) {
                         signupBtn.disabled = false;
@@ -3995,6 +4006,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             handleCourseSelect(targetId);
                         }
                     }
+                } catch (err) {
+                    showAuthError((err && err.message) || 'Sign in failed.');
                 } finally {
                     if (loginBtn) {
                         loginBtn.disabled = false;
