@@ -101,6 +101,95 @@ document.addEventListener('DOMContentLoaded', () => {
     const DEFAULT_COURSE_THUMB = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="55%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="670" cy="95" r="110" fill="rgba(255,255,255,0.08)"/><circle cx="130" cy="370" r="130" fill="rgba(56,189,248,0.12)"/><rect x="330" y="150" width="140" height="96" rx="18" fill="rgba(255,255,255,0.18)"/><polygon points="386,174 386,222 426,198" fill="#ffffff"/><text x="400" y="292" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="28" font-weight="700">useas Course Studio</text></svg>');
     const COMPILER_BASE_URL = 'https://saisandeep647.github.io/compiler/';
 
+    function escapeAttr(val) {
+        return String(val == null ? '' : val).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function normalizeCourseThumbUrl(rawUrl) {
+        if (window.UseasStore && typeof window.UseasStore.normalizeImageUrl === 'function') {
+            return window.UseasStore.normalizeImageUrl(rawUrl);
+        }
+        return String(rawUrl || '').trim();
+    }
+
+    function compressImageFileToDataUrl(file, maxW = 960, maxH = 540, quality = 0.85) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Could not read file'));
+            reader.onload = (ev) => {
+                const rawDataUrl = ev.target && ev.target.result ? String(ev.target.result) : '';
+                if (!rawDataUrl) return reject(new Error('Empty file'));
+                if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+                    return resolve(rawDataUrl);
+                }
+                const img = new Image();
+                img.onerror = () => resolve(rawDataUrl);
+                img.onload = () => {
+                    try {
+                        let w = img.naturalWidth || img.width || maxW;
+                        let h = img.naturalHeight || img.height || maxH;
+                        const scale = Math.min(1, maxW / w, maxH / h);
+                        w = Math.max(1, Math.round(w * scale));
+                        h = Math.max(1, Math.round(h * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                        const compressed = canvas.toDataURL(outType, quality);
+                        resolve(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                    } catch (e) {
+                        resolve(rawDataUrl);
+                    }
+                };
+                img.src = rawDataUrl;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function updateCourseThumbPreview(rawUrl) {
+        const previewImg = document.getElementById('courseThumbPreview');
+        const statusText = document.getElementById('courseThumbStatusText');
+        const clearBtn = document.getElementById('courseThumbClearBtn');
+        const normalized = normalizeCourseThumbUrl(rawUrl);
+
+        if (clearBtn) {
+            clearBtn.style.display = normalized ? 'inline-flex' : 'none';
+        }
+        if (!previewImg) return;
+
+        if (!normalized) {
+            previewImg.onerror = null;
+            previewImg.onload = null;
+            previewImg.src = DEFAULT_COURSE_THUMB;
+            if (statusText) {
+                statusText.style.color = 'var(--text-muted)';
+                statusText.textContent = 'Default studio card will be used unless you upload an image or paste an image URL.';
+            }
+            return;
+        }
+
+        previewImg.onload = () => {
+            if (statusText) {
+                statusText.style.color = '#059669';
+                statusText.textContent = 'Image loaded and ready to display across all devices and student accounts.';
+            }
+        };
+        previewImg.onerror = () => {
+            previewImg.onerror = null;
+            previewImg.src = DEFAULT_COURSE_THUMB;
+            if (statusText) {
+                statusText.style.color = '#dc2626';
+                statusText.textContent = 'Could not load that URL directly — upload an image from your device or paste a direct image URL.';
+            }
+        };
+        previewImg.src = normalized;
+    }
+
     function openAdminConfirm({ title = 'Confirm Action', message = 'Are you sure?', confirmText = 'Delete', onConfirm }) {
         const modal = document.getElementById('adminConfirmModal');
         const titleEl = document.getElementById('adminConfirmTitle');
@@ -462,16 +551,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (adminPhotoFileInput) {
-            adminPhotoFileInput.addEventListener('change', (e) => {
+            adminPhotoFileInput.addEventListener('change', async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    tempAdminPhotoData = ev.target.result;
-                    adminPhotoUrlInput.value = '';
+                try {
+                    const dataUrl = await compressImageFileToDataUrl(file, 400, 400, 0.85);
+                    const finalUrl = (window.UseasStore && typeof window.UseasStore.uploadImageDataUrl === 'function')
+                        ? await window.UseasStore.uploadImageDataUrl(dataUrl, file.name)
+                        : dataUrl;
+                    tempAdminPhotoData = finalUrl;
+                    adminPhotoUrlInput.value = finalUrl.startsWith('/') ? finalUrl : '';
                     updatePhotoPreview(tempAdminPhotoData, adminNameSettingInput.value);
-                };
-                reader.readAsDataURL(file);
+                } catch (err) {
+                    showToast('Could not read selected photo.', 'danger');
+                }
             });
         }
 
@@ -557,6 +650,49 @@ document.addEventListener('DOMContentLoaded', () => {
         if (courseModal) {
             courseModal.addEventListener('click', (e) => {
                 if (e.target === courseModal) closeCourseModal();
+            });
+        }
+
+        // Course Thumbnail Upload + Clear + Live Preview
+        const courseThumbUploadBtn = document.getElementById('courseThumbUploadBtn');
+        const courseThumbFileInput = document.getElementById('courseThumbFileInput');
+        const courseThumbClearBtn = document.getElementById('courseThumbClearBtn');
+
+        if (courseThumbUploadBtn && courseThumbFileInput) {
+            courseThumbUploadBtn.addEventListener('click', () => courseThumbFileInput.click());
+            courseThumbFileInput.addEventListener('change', async (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                courseThumbUploadBtn.disabled = true;
+                courseThumbUploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
+                try {
+                    const dataUrl = await compressImageFileToDataUrl(file, 960, 540, 0.85);
+                    const finalUrl = (window.UseasStore && typeof window.UseasStore.uploadImageDataUrl === 'function')
+                        ? await window.UseasStore.uploadImageDataUrl(dataUrl, file.name)
+                        : dataUrl;
+                    if (courseThumbInput) courseThumbInput.value = finalUrl;
+                    updateCourseThumbPreview(finalUrl);
+                    showToast('Course thumbnail uploaded and ready to save!', 'success');
+                } catch (err) {
+                    showToast('Failed to process selected image file.', 'danger');
+                } finally {
+                    courseThumbUploadBtn.disabled = false;
+                    courseThumbUploadBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload Image';
+                    courseThumbFileInput.value = '';
+                }
+            });
+        }
+
+        if (courseThumbClearBtn) {
+            courseThumbClearBtn.addEventListener('click', () => {
+                if (courseThumbInput) courseThumbInput.value = '';
+                updateCourseThumbPreview('');
+            });
+        }
+
+        if (courseThumbInput) {
+            courseThumbInput.addEventListener('input', (e) => {
+                updateCourseThumbPreview(e.target.value);
             });
         }
 
@@ -928,11 +1064,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const isTop = Boolean(course.isTop);
             const isScrolling = course.isScrolling !== false;
             const isPublished = course.isPublished !== false;
+            const thumbSrc = normalizeCourseThumbUrl(course.thumbnail) || DEFAULT_COURSE_THUMB;
 
             return `
                 <tr>
                     <td>
-                        <img src="${course.thumbnail || DEFAULT_COURSE_THUMB}" alt="${course.title}" class="table-thumb" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
+                        <img src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(course.title)}" class="table-thumb" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COURSE_THUMB}'">
                     </td>
                     <td>
                         <strong style="color: var(--text-main); font-weight: 600;">${course.title}</strong>
@@ -1355,6 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (initialVideoGroup) initialVideoGroup.style.display = 'block';
         if (initialVideoUrlInput) initialVideoUrlInput.value = '';
 
+        updateCourseThumbPreview('');
         courseModalTitle.textContent = 'Add New Course';
         courseModal.classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -1368,7 +1506,8 @@ document.addEventListener('DOMContentLoaded', () => {
         courseTitleInput.value = course.title || '';
         courseCategoryInput.value = course.category || '';
         courseLevelInput.value = course.level || 'All Levels';
-        courseThumbInput.value = course.thumbnail || '';
+        const isDefaultSvg = typeof course.thumbnail === 'string' && course.thumbnail.startsWith('data:image/svg+xml');
+        courseThumbInput.value = isDefaultSvg ? '' : (course.thumbnail || '');
         courseDescInput.value = course.description || '';
         if (courseIsTopInput) courseIsTopInput.checked = Boolean(course.isTop);
         if (courseIsScrollingInput) courseIsScrollingInput.checked = course.isScrolling !== false;
@@ -1377,6 +1516,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const initialVideoGroup = document.getElementById('initialVideoGroup');
         if (initialVideoGroup) initialVideoGroup.style.display = 'none';
 
+        updateCourseThumbPreview(course.thumbnail || '');
         courseModalTitle.textContent = 'Edit Course Details';
         courseModal.classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -1404,6 +1544,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const initialVideoUrlInput = document.getElementById('initialVideoUrlInput');
         const initialVideoUrl = initialVideoUrlInput ? initialVideoUrlInput.value.trim() : '';
 
+        let resolvedThumb = normalizeCourseThumbUrl(courseThumbInput ? courseThumbInput.value : '');
+        if (!resolvedThumb && initialVideoUrl && window.UseasStore) {
+            const parsedInitial = window.UseasStore.parseVideoInput(initialVideoUrl);
+            if (parsedInitial && parsedInitial.source === 'youtube' && parsedInitial.videoId) {
+                resolvedThumb = `https://img.youtube.com/vi/${parsedInitial.videoId}/hqdefault.jpg`;
+            }
+        }
+        if (!resolvedThumb && !isNewCourse && window.UseasStore) {
+            const existingCourse = window.UseasStore.getCourseById(targetCourseId);
+            if (existingCourse && existingCourse.thumbnail) {
+                resolvedThumb = existingCourse.thumbnail;
+            }
+        }
+
         const coursePayload = {
             id: targetCourseId,
             title: titleVal,
@@ -1412,7 +1566,7 @@ document.addEventListener('DOMContentLoaded', () => {
             isTop: courseIsTopInput ? Boolean(courseIsTopInput.checked) : false,
             isScrolling: courseIsScrollingInput ? Boolean(courseIsScrollingInput.checked) : true,
             isPublished: courseIsPublishedInput ? Boolean(courseIsPublishedInput.checked) : true,
-            thumbnail: (courseThumbInput && courseThumbInput.value.trim()) || DEFAULT_COURSE_THUMB,
+            thumbnail: resolvedThumb || DEFAULT_COURSE_THUMB,
             description: descVal
         };
 
