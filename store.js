@@ -10,7 +10,7 @@ const DEFAULT_SITE_SETTINGS = {
 };
 
 const DEFAULT_ADMIN_PROFILE = {
-    email: 'ssrdevelopers@gmail.com',
+    email: 'ssrsdevelopers@gmail.com',
     name: 'Superadmin',
     photo: ''
 };
@@ -668,7 +668,7 @@ class StoreManager {
             return { error: 'Please enter both Superadmin Email and Password.' };
         }
         if (!email.includes('@')) {
-            return { error: 'Please enter your Superadmin email address (e.g. ssrdevelopers@gmail.com).' };
+            return { error: 'Please enter your Superadmin email address (e.g. ssrsdevelopers@gmail.com).' };
         }
 
         const res = await fb.signInWithEmail(email, pw);
