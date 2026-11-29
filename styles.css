@@ -2652,10 +2652,10 @@ textarea.form-control {
     margin-top: 2px;
 }
 
-/* Admin Section Switcher (All Courses | Student Course Registrations) */
+/* Admin Section Switcher (All Courses | Student Accounts | Logged-In Devices) */
 .admin-view-switcher {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
     margin-bottom: 1.5rem;
 }
@@ -2711,7 +2711,7 @@ textarea.form-control {
     color: #ffffff;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 820px) {
     .admin-view-switcher {
         grid-template-columns: 1fr;
         gap: 0.75rem;
@@ -3482,8 +3482,8 @@ textarea.form-control {
 }
 
 #adminMainContent .admin-stats-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.9rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.85rem;
     margin-bottom: 1rem;
 }
 
@@ -3657,7 +3657,74 @@ textarea.form-control {
     background: #ffffff;
 }
 
-@media (max-width: 1024px) {
+.session-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.24rem 0.65rem;
+    border-radius: var(--radius-full);
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.session-status-badge.online {
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+.session-status-badge.idle {
+    background: rgba(245, 158, 11, 0.12);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.session-status-badge.offline {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #cbd5e1;
+}
+
+.session-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.multi-device-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    background: rgba(99, 102, 241, 0.12);
+    color: var(--primary-dark);
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.direct-sync-pill {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #047857;
+    background: rgba(16, 185, 129, 0.12);
+    padding: 0.35rem 0.85rem;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: var(--transition);
+}
+
+.direct-sync-pill:hover {
+    background: rgba(16, 185, 129, 0.2);
+}
+
+@media (max-width: 1120px) {
     #adminMainContent .admin-stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
