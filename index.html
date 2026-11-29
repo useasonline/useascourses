@@ -441,13 +441,13 @@
             <!-- Log In Form -->
             <form id="loginForm" class="auth-form">
                 <div class="form-group">
-                    <label id="loginIdLabel" class="form-label" for="loginIdInput"><i class="fa-solid fa-user"></i> Email or Student Name</label>
-                    <input type="text" id="loginIdInput" class="form-input" placeholder="Enter Email or Student Name" required>
+                    <label id="loginIdLabel" class="form-label" for="loginIdInput"><i class="fa-solid fa-envelope"></i> Registered Email</label>
+                    <input type="email" id="loginIdInput" class="form-input" placeholder="Enter Registered Email" required>
                 </div>
                 <div class="form-group">
                     <div class="form-label-row">
                         <label class="form-label" for="loginPasswordInput"><i class="fa-solid fa-lock"></i> Account Password</label>
-                        <button type="button" id="openLoginChangePwBtn" class="inline-text-link-btn">Change Password?</button>
+                        <button type="button" id="openLoginChangePwBtn" class="inline-text-link-btn">Change / Reset Password?</button>
                     </div>
                     <input type="password" id="loginPasswordInput" class="form-input" placeholder="Enter your password" required>
                 </div>
@@ -455,13 +455,11 @@
                     <i class="fa-solid fa-right-to-bracket"></i> Log In to Portal
                 </button>
 
-                <div class="auth-divider" style="margin-top: 0.45rem;">
-                    <span>OR SYNC ACROSS DEVICES</span>
+                <div class="auth-divider">
+                    <span>OR</span>
                 </div>
-
-                <button type="button" id="googleStudentLoginBtn" class="btn btn-secondary google-student-auth-btn" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 700;">
-                    <i class="fa-brands fa-google" style="color: #4285F4;"></i>
-                    <span>Continue with Google</span>
+                <button type="button" id="studentGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                    <i class="fa-brands fa-google"></i> Continue with Google
                 </button>
 
                 <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
@@ -492,23 +490,21 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-lock"></i> Set Password</label>
-                    <input type="password" id="signupPasswordInput" class="form-input" placeholder="Create password" required>
+                    <input type="password" id="signupPasswordInput" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-shield-halved"></i> Confirm Password</label>
-                    <input type="password" id="signupConfirmPasswordInput" class="form-input" placeholder="Re-enter password to check" required>
+                    <input type="password" id="signupConfirmPasswordInput" class="form-input" placeholder="Re-enter password to check" minlength="6" required>
                 </div>
                 <button type="submit" id="signupSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
                     <i class="fa-solid fa-user-plus"></i> Create Account & Login
                 </button>
 
-                <div class="auth-divider" style="margin-top: 0.45rem;">
-                    <span>OR SYNC ACROSS DEVICES</span>
+                <div class="auth-divider">
+                    <span>OR</span>
                 </div>
-
-                <button type="button" id="googleStudentSignupBtn" class="btn btn-secondary google-student-auth-btn" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; font-weight: 700;">
-                    <i class="fa-brands fa-google" style="color: #4285F4;"></i>
-                    <span>Continue with Google</span>
+                <button type="button" id="studentGoogleSignupBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                    <i class="fa-brands fa-google"></i> Sign Up with Google
                 </button>
 
                 <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
@@ -604,8 +600,8 @@
 
             <form id="changePasswordForm" class="auth-form">
                 <div id="cpIdentifierGroup" class="form-group" style="display: none;">
-                    <label class="form-label" for="cpIdentifierInput"><i class="fa-solid fa-user"></i> Email, Name or SUC Code</label>
-                    <input type="text" id="cpIdentifierInput" class="form-input" placeholder="Enter Email, Name or SUC Code">
+                    <label class="form-label" for="cpIdentifierInput"><i class="fa-solid fa-envelope"></i> Registered Email Address</label>
+                    <input type="email" id="cpIdentifierInput" class="form-input" placeholder="Enter your registered Email">
                 </div>
 
                 <div id="cpCurrentPasswordGroup" class="form-group">
@@ -621,7 +617,7 @@
                 <div class="form-group">
                     <label class="form-label" for="cpNewPasswordInput"><i class="fa-solid fa-shield-halved"></i> New Password</label>
                     <div class="password-input-wrap">
-                        <input type="password" id="cpNewPasswordInput" class="form-input" placeholder="Minimum 4 characters" minlength="4" required>
+                        <input type="password" id="cpNewPasswordInput" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
                         <button type="button" class="toggle-pw-vis-btn" data-target="cpNewPasswordInput" aria-label="Toggle password visibility">
                             <i class="fa-regular fa-eye"></i>
                         </button>
@@ -631,7 +627,7 @@
                 <div class="form-group">
                     <label class="form-label" for="cpConfirmPasswordInput"><i class="fa-solid fa-circle-check"></i> Confirm New Password</label>
                     <div class="password-input-wrap">
-                        <input type="password" id="cpConfirmPasswordInput" class="form-input" placeholder="Re-enter new password" minlength="4" required>
+                        <input type="password" id="cpConfirmPasswordInput" class="form-input" placeholder="Re-enter new password" minlength="6" required>
                         <button type="button" class="toggle-pw-vis-btn" data-target="cpConfirmPasswordInput" aria-label="Toggle password visibility">
                             <i class="fa-regular fa-eye"></i>
                         </button>
