@@ -41,7 +41,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
-    "ssrdevelopers@gmail.com",
+    "ssrsdevelopers@gmail.com",
     "sairegulabandha@gmail.com",
     "saisandeep6781@gmail.com",
     "regulabandhas@gmail.com"
@@ -605,7 +605,7 @@ window.UseasFirebase = db ? {
             const refDoc = doc(db, "admin_profile", "primary");
             const existing = await getDoc(refDoc);
             const payload = {
-                email: clampStr(adminProfile.email || user.email || "ssrdevelopers@gmail.com", 200),
+                email: clampStr(adminProfile.email || user.email || "ssrsdevelopers@gmail.com", 200),
                 name: clampStr(adminProfile.name || "Admin", 150) || "Admin",
                 photo: clampStr(adminProfile.photo || "", 250000),
                 updatedAt: serverTimestamp()
