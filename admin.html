@@ -28,9 +28,9 @@
             <form id="adminLoginForm" class="auth-form" style="text-align: left;" novalidate>
                 <div class="form-group">
                     <label class="form-label" for="adminLoginEmailInput">
-                        <i class="fa-solid fa-envelope"></i> Superadmin Email / Name
+                        <i class="fa-solid fa-envelope"></i> Superadmin Email
                     </label>
-                    <input type="text" id="adminLoginEmailInput" class="form-input" placeholder="ssrdevelopers@gmail.com" autocomplete="username" required>
+                    <input type="email" id="adminLoginEmailInput" class="form-input" placeholder="regulabandhas@gmail.com" autocomplete="username" required>
                 </div>
 
                 <div class="form-group">
@@ -49,6 +49,14 @@
                     <i class="fa-solid fa-right-to-bracket"></i> Unlock Superadmin Portal
                 </button>
             </form>
+
+            <div class="auth-divider" style="margin: 1.15rem 0;">
+                <span>OR</span>
+            </div>
+
+            <button type="button" id="adminGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                <i class="fa-brands fa-google"></i> Sign In with Google (Superadmin)
+            </button>
 
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
                 <a href="index.html" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
@@ -202,7 +210,11 @@
 
         <!-- Superadmin Section Switcher -->
         <section class="admin-view-switcher" role="tablist" aria-label="Superadmin Workspace Sections">
-            <button id="tabAllCoursesBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="courses">
+            <button id="tabMasterControlBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="overview">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Master Control Room</span>
+            </button>
+            <button id="tabAllCoursesBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="courses">
                 <i class="fa-solid fa-book-open"></i>
                 <span>All Courses</span>
                 <span id="tabCoursesCount" class="admin-tab-count">0</span>
@@ -214,13 +226,18 @@
             </button>
             <button id="tabSessionsBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="sessions">
                 <i class="fa-solid fa-display"></i>
-                <span>Logged-In Accounts &amp; Devices</span>
+                <span>Logged-In Devices</span>
                 <span id="tabSessionsCount" class="admin-tab-count">0</span>
             </button>
         </section>
 
+        <!-- Unified SuperAdmin Portal Component (Master Control Room) -->
+        <section id="adminOverviewSection" class="superadmin-master-section">
+            <div id="superAdminPortalMount"></div>
+        </section>
+
         <!-- Courses Management Table Card -->
-        <section id="adminCoursesSection" class="admin-card">
+        <section id="adminCoursesSection" class="admin-card" style="display: none;">
             <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">All Courses</h2>
@@ -887,7 +904,7 @@
                 </div>
                 <div class="form-group">
                     <label for="addStudentPasswordInput">Account Password *</label>
-                    <input type="password" id="addStudentPasswordInput" class="form-control" placeholder="Create login password" minlength="4" required>
+                    <input type="password" id="addStudentPasswordInput" class="form-control" placeholder="Minimum 6 characters" minlength="6" required>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.15rem;">
@@ -919,7 +936,9 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <!-- Scripts -->
+    <script type="module" src="firebase-config.js"></script>
     <script src="store.js"></script>
+    <script src="superadmin-portal.js"></script>
     <script src="admin.js"></script>
 </body>
 </html>
