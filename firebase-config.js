@@ -1,24 +1,126 @@
 /**
- * useas - Firebase App, Analytics & Realtime Database Configuration
- * Project: tff-aim-bot-v108
- * Complete Realtime Cloud Data Backend for GitHub Pages Deployment
+ * useas - Firebase App, Google Auth & Cloud Firestore Configuration
+ * Multi-device & cross-URL real-time cloud backend
  */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
-import { getDatabase, ref, set, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import {
+    getAuth,
+    GoogleAuthProvider,
+    signInWithPopup,
+    signOut,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import {
+    getFirestore,
+    collection,
+    doc,
+    getDoc,
+    getDocs,
+    getDocFromServer,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    query,
+    where,
+    onSnapshot,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+const BOOTSTRAPPED_ADMIN_EMAIL = "saisandeep6781@gmail.com";
+
+const OperationType = {
+    CREATE: "create",
+    UPDATE: "update",
+    DELETE: "delete",
+    LIST: "list",
+    GET: "get",
+    WRITE: "write"
+};
 
 let app = null;
 let analytics = null;
 let db = null;
+let auth = null;
+let authReady = false;
+let currentAuthUser = null;
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
+
+const unsubMap = new Map();
+const imageCache = new Map();
+
+function sanitizeDocId(rawId, fallbackPrefix = "doc") {
+    const cleaned = String(rawId || "")
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .slice(0, 128);
+    return cleaned || `${fallbackPrefix}-${Date.now()}`;
+}
+
+function clampStr(val, maxLen) {
+    return String(val == null ? "" : val).slice(0, maxLen);
+}
+
+function toEpochMs(val) {
+    if (!val) return 0;
+    if (typeof val === "number") return val;
+    if (typeof val.toMillis === "function") return val.toMillis();
+    if (typeof val.seconds === "number") return val.seconds * 1000;
+    const parsed = Date.parse(val);
+    return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function handleFirestoreError(error, operationType, path) {
+    const user = auth ? auth.currentUser : null;
+    const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        authInfo: {
+            userId: user ? user.uid : null,
+            email: user ? user.email : null,
+            emailVerified: user ? user.emailVerified : null,
+            isAnonymous: user ? user.isAnonymous : null,
+            tenantId: user ? user.tenantId : null,
+            providerInfo: (user && Array.isArray(user.providerData) ? user.providerData : []).map(p => ({
+                providerId: p.providerId || null,
+                email: p.email || null
+            }))
+        },
+        operationType,
+        path
+    };
+    const serialized = JSON.stringify(errInfo);
+    console.error("Firestore Error: ", serialized);
+    throw new Error(serialized);
+}
+
+function isBootstrappedAdminUser(user = currentAuthUser) {
+    return Boolean(
+        user &&
+        user.emailVerified &&
+        String(user.email || "").toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
+    );
+}
+
+async function testConnection() {
+    if (!db) return;
+    try {
+        await getDocFromServer(doc(db, "test", "connection"));
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("the client is offline")) {
+            console.error("Please check your Firebase configuration.");
+        }
+    }
+}
 
 async function initFirebase() {
     try {
-        const res = await fetch('/api/firebase-config');
+        const res = await fetch("/api/firebase-config", { cache: "no-store" });
         if (!res.ok) return null;
         const payload = await res.json();
         if (!payload || !payload.configured || !payload.config || !payload.config.apiKey) {
-            console.info("Firebase not configured — running with LocalStorage persistence.");
+            console.info("Firebase not configured — running with server + LocalStorage persistence.");
             return null;
         }
 
@@ -31,286 +133,658 @@ async function initFirebase() {
             console.log("Firebase Analytics initialization skipped or offline:", e);
         }
 
-        if (payload.config.databaseURL) {
-            db = getDatabase(app);
-        }
+        db = payload.config.firestoreDatabaseId
+            ? getFirestore(app, payload.config.firestoreDatabaseId)
+            : getFirestore(app);
+        auth = getAuth(app);
+
+        await new Promise((resolve) => {
+            let settled = false;
+            onAuthStateChanged(auth, (user) => {
+                currentAuthUser = user || null;
+                authReady = true;
+                if (!settled) {
+                    settled = true;
+                    resolve();
+                }
+                window.dispatchEvent(new CustomEvent("firebase-auth-changed", {
+                    detail: {
+                        user: currentAuthUser ? {
+                            uid: currentAuthUser.uid,
+                            email: currentAuthUser.email || "",
+                            displayName: currentAuthUser.displayName || "",
+                            photoURL: currentAuthUser.photoURL || "",
+                            emailVerified: Boolean(currentAuthUser.emailVerified),
+                            isAdmin: isBootstrappedAdminUser(currentAuthUser)
+                        } : null
+                    }
+                }));
+            });
+        });
+
+        testConnection();
         return db;
     } catch (err) {
-        console.warn("Firebase config load failed — running with LocalStorage persistence:", err);
+        console.warn("Firebase config load failed — running with server + LocalStorage persistence:", err);
         return null;
     }
 }
 
 await initFirebase();
 
-// Global Firebase Manager Window Export (only active when Firebase DB is configured)
+function replaceListener(key, unsubFn) {
+    const prev = unsubMap.get(key);
+    if (typeof prev === "function") {
+        try { prev(); } catch (e) {}
+    }
+    if (typeof unsubFn === "function") {
+        unsubMap.set(key, unsubFn);
+    } else {
+        unsubMap.delete(key);
+    }
+}
+
+function buildCourseDocPayload(course, ownerUid, includeCreateFields) {
+    const id = sanitizeDocId(course.id, "course");
+    const lessons = Array.isArray(course.lessons)
+        ? JSON.parse(JSON.stringify(course.lessons.slice(0, 300)))
+        : [];
+    const thumbnail = clampStr(course.thumbnail || "", 250000);
+    const payload = {
+        id,
+        title: clampStr(course.title || "Untitled Course", 200) || "Untitled Course",
+        category: clampStr(course.category || "General", 100) || "General",
+        level: clampStr(course.level || "All Levels", 60),
+        description: clampStr(course.description || "", 4000),
+        thumbnail,
+        isTop: Boolean(course.isTop),
+        isScrolling: course.isScrolling !== false,
+        isPublished: course.isPublished !== false,
+        lessons,
+        updatedAt: serverTimestamp()
+    };
+    if (includeCreateFields) {
+        payload.ownerUid = ownerUid;
+        payload.createdAt = serverTimestamp();
+    }
+    return payload;
+}
+
 window.UseasFirebase = db ? {
     app,
     analytics,
     db,
+    auth,
     isConnected: true,
 
-    // Save or Update Admin Credentials & Profile
-    async saveAdminProfileToCloud(adminProfile) {
-        if (!adminProfile) return false;
+    isAuthReady() {
+        return authReady;
+    },
+
+    getCurrentAuthUser() {
+        const user = auth ? auth.currentUser : null;
+        if (!user) return null;
+        return {
+            uid: user.uid,
+            email: user.email || "",
+            displayName: user.displayName || "",
+            photoURL: user.photoURL || "",
+            emailVerified: Boolean(user.emailVerified),
+            isAdmin: isBootstrappedAdminUser(user)
+        };
+    },
+
+    isCurrentUserAdmin() {
+        return isBootstrappedAdminUser(auth ? auth.currentUser : null);
+    },
+
+    async signInWithGoogle() {
+        if (!auth) throw new Error("Firebase Auth is not initialized.");
+        const cred = await signInWithPopup(auth, googleProvider);
+        currentAuthUser = cred.user;
+        return this.getCurrentAuthUser();
+    },
+
+    async signOutGoogle() {
+        if (!auth) return;
+        await signOut(auth);
+        currentAuthUser = null;
+    },
+
+    // ==================== COURSE IMAGES (Cross-Device) ====================
+    async saveCourseImageToCloud(dataUrl, mimeType = "image/jpeg") {
+        const user = auth ? auth.currentUser : null;
+        if (!isBootstrappedAdminUser(user)) return null;
+        if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length < 10 || dataUrl.length > 700000) {
+            return null;
+        }
+        const imageId = sanitizeDocId(`img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+        const path = `course_images/${imageId}`;
         try {
-            const clean = JSON.parse(JSON.stringify(adminProfile));
-            await set(ref(db, 'admin_profile'), clean);
+            await setDoc(doc(db, "course_images", imageId), {
+                id: imageId,
+                dataUrl,
+                mimeType: clampStr(mimeType, 60),
+                ownerUid: user.uid,
+                createdAt: serverTimestamp()
+            });
+            imageCache.set(imageId, dataUrl);
+            return `firestore-img://${imageId}`;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, path);
+            return null;
+        }
+    },
+
+    async getCourseImageFromCloud(imageId) {
+        const cleanId = sanitizeDocId(imageId);
+        if (imageCache.has(cleanId)) return imageCache.get(cleanId);
+        const path = `course_images/${cleanId}`;
+        try {
+            const snap = await getDoc(doc(db, "course_images", cleanId));
+            if (snap.exists()) {
+                const data = snap.data();
+                if (data && data.dataUrl) {
+                    imageCache.set(cleanId, data.dataUrl);
+                    return data.dataUrl;
+                }
+            }
+            return "";
+        } catch (err) {
+            handleFirestoreError(err, OperationType.GET, path);
+            return "";
+        }
+    },
+
+    // ==================== ADMIN PROFILE ====================
+    async saveAdminProfileToCloud(adminProfile) {
+        const user = auth ? auth.currentUser : null;
+        if (!adminProfile || !isBootstrappedAdminUser(user)) return false;
+        const path = "admin_profile/primary";
+        try {
+            const refDoc = doc(db, "admin_profile", "primary");
+            const existing = await getDoc(refDoc);
+            const payload = {
+                email: clampStr(adminProfile.email || user.email || BOOTSTRAPPED_ADMIN_EMAIL, 200),
+                name: clampStr(adminProfile.name || "Admin", 150) || "Admin",
+                photo: clampStr(adminProfile.photo || "", 250000),
+                updatedAt: serverTimestamp()
+            };
+            if (existing.exists()) {
+                await updateDoc(refDoc, payload);
+            } else {
+                await setDoc(refDoc, { ...payload, ownerUid: user.uid });
+            }
             return true;
         } catch (err) {
-            console.error("Firebase saveAdminProfileToCloud error:", err);
+            handleFirestoreError(err, OperationType.WRITE, path);
             return false;
         }
     },
 
     listenAdminProfile(callback) {
-        try {
-            const adminRef = ref(db, 'admin_profile');
-            onValue(adminRef, (snapshot) => {
-                const data = snapshot.val();
-                callback(data || null);
-            }, (err) => {
-                console.warn("Firebase admin profile listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase admin profile listener:", e);
+        if (!isBootstrappedAdminUser(auth ? auth.currentUser : null)) {
+            replaceListener("admin_profile", null);
+            return;
         }
-    },
-
-    // Save or Update Single Course Node
-    async saveCourseToCloud(course) {
-        if (!course || !course.id) return false;
-        try {
-            const clean = JSON.parse(JSON.stringify(course));
-            await set(ref(db, `courses/${course.id}`), clean);
-            return true;
-        } catch (err) {
-            console.error("Firebase saveCourseToCloud error:", err);
-            return false;
-        }
-    },
-
-    // Delete Single Course Node
-    async deleteCourseFromCloud(courseId) {
-        if (!courseId) return false;
-        try {
-            await remove(ref(db, `courses/${courseId}`));
-            return true;
-        } catch (err) {
-            console.error("Firebase deleteCourseFromCloud error:", err);
-            return false;
-        }
-    },
-
-    // Bulk Sync / Seed Courses
-    async syncCoursesToCloud(courses) {
-        try {
-            const cleanList = JSON.parse(JSON.stringify(courses || []));
-            const updates = {};
-            cleanList.forEach(c => {
-                if (c && c.id) {
-                    updates[`courses/${c.id}`] = c;
-                }
-            });
-            if (Object.keys(updates).length > 0) {
-                await update(ref(db), updates);
+        const path = "admin_profile/primary";
+        const unsub = onSnapshot(doc(db, "admin_profile", "primary"), (snap) => {
+            if (snap.exists()) {
+                const d = snap.data();
+                callback({
+                    email: d.email || "",
+                    name: d.name || "",
+                    photo: d.photo || "",
+                    updatedAt: toEpochMs(d.updatedAt)
+                });
             } else {
-                await set(ref(db, 'courses'), []);
+                callback(null);
+            }
+        }, (err) => {
+            handleFirestoreError(err, OperationType.GET, path);
+        });
+        replaceListener("admin_profile", unsub);
+    },
+
+    // ==================== SITE SETTINGS ====================
+    async saveSiteSettingsToCloud(settings) {
+        const user = auth ? auth.currentUser : null;
+        if (!settings || typeof settings !== "object" || !isBootstrappedAdminUser(user)) return false;
+        const path = "site_settings/global";
+        try {
+            const refDoc = doc(db, "site_settings", "global");
+            const existing = await getDoc(refDoc);
+            const payload = {
+                showAbhyasLogin: Boolean(settings.showAbhyasLogin),
+                showStudentSucField: Boolean(settings.showStudentSucField),
+                updatedAt: serverTimestamp()
+            };
+            if (existing.exists()) {
+                await updateDoc(refDoc, payload);
+            } else {
+                await setDoc(refDoc, { ...payload, ownerUid: user.uid });
             }
             return true;
         } catch (err) {
-            console.error("Firebase syncCoursesToCloud error:", err);
-            return false;
-        }
-    },
-
-    // Reset All Courses Node
-    async resetCoursesInCloud() {
-        try {
-            await remove(ref(db, 'courses'));
-            return true;
-        } catch (err) {
-            console.error("Firebase resetCoursesInCloud error:", err);
-            return false;
-        }
-    },
-
-    // Save Progress Item
-    async saveProgressToCloud(key, progressData) {
-        if (!key) return false;
-        try {
-            const clean = JSON.parse(JSON.stringify(progressData || {}));
-            await set(ref(db, `progress/${key}`), clean);
-            return true;
-        } catch (err) {
-            console.error("Firebase saveProgressToCloud error:", err);
-            return false;
-        }
-    },
-
-    // Bulk Sync Progress Map
-    async syncProgressToCloud(progressMap) {
-        try {
-            const cleanProgress = JSON.parse(JSON.stringify(progressMap || {}));
-            await set(ref(db, 'progress'), cleanProgress);
-            return true;
-        } catch (err) {
-            console.error("Firebase DB sync error (progress):", err);
-            return false;
-        }
-    },
-
-    // Save Student Account Node
-    async saveStudentToCloud(student) {
-        if (!student || !student.id) return false;
-        try {
-            const clean = JSON.parse(JSON.stringify(student));
-            await set(ref(db, `students/${student.id}`), clean);
-            return true;
-        } catch (err) {
-            console.error("Firebase saveStudentToCloud error:", err);
-            return false;
-        }
-    },
-
-    // Bulk Sync Students List
-    async syncStudentsToCloud(students) {
-        try {
-            const cleanStudents = JSON.parse(JSON.stringify(students || []));
-            await set(ref(db, 'students'), cleanStudents);
-            return true;
-        } catch (err) {
-            console.error("Firebase DB sync error (students):", err);
-            return false;
-        }
-    },
-
-    // Save Course Registration Node
-    async saveRegistrationToCloud(registration) {
-        if (!registration || !registration.id) return false;
-        try {
-            const clean = JSON.parse(JSON.stringify(registration));
-            await set(ref(db, `registrations/${registration.id}`), clean);
-            return true;
-        } catch (err) {
-            console.error("Firebase saveRegistrationToCloud error:", err);
-            return false;
-        }
-    },
-
-    // Bulk Sync Course Registrations
-    async syncRegistrationsToCloud(registrations) {
-        try {
-            const cleanRegistrations = JSON.parse(JSON.stringify(registrations || []));
-            await set(ref(db, 'registrations'), cleanRegistrations);
-            return true;
-        } catch (err) {
-            console.error("Firebase DB sync error (registrations):", err);
-            return false;
-        }
-    },
-
-    // Realtime Listeners for Live Cloud Sync across all connected users
-    listenCourses(callback) {
-        try {
-            const coursesRef = ref(db, 'courses');
-            onValue(coursesRef, (snapshot) => {
-                const data = snapshot.val();
-                if (data !== null && data !== undefined) {
-                    const coursesList = Array.isArray(data) ? data.filter(Boolean) : Object.values(data);
-                    callback(coursesList);
-                } else {
-                    callback(null);
-                }
-            }, (err) => {
-                console.warn("Firebase courses listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase courses listener:", e);
-        }
-    },
-
-    listenProgress(callback) {
-        try {
-            const progressRef = ref(db, 'progress');
-            onValue(progressRef, (snapshot) => {
-                const data = snapshot.val();
-                callback(data || {});
-            }, (err) => {
-                console.warn("Firebase progress listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase progress listener:", e);
-        }
-    },
-
-    listenStudents(callback) {
-        try {
-            const studentsRef = ref(db, 'students');
-            onValue(studentsRef, (snapshot) => {
-                const data = snapshot.val();
-                if (data !== null && data !== undefined) {
-                    const studentsList = Array.isArray(data) ? data.filter(Boolean) : Object.values(data);
-                    callback(studentsList);
-                } else {
-                    callback([]);
-                }
-            }, (err) => {
-                console.warn("Firebase students listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase students listener:", e);
-        }
-    },
-
-    listenRegistrations(callback) {
-        try {
-            const regRef = ref(db, 'registrations');
-            onValue(regRef, (snapshot) => {
-                const data = snapshot.val();
-                if (data !== null && data !== undefined) {
-                    const regList = Array.isArray(data) ? data.filter(Boolean) : Object.values(data);
-                    callback(regList);
-                } else {
-                    callback([]);
-                }
-            }, (err) => {
-                console.warn("Firebase registrations listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase registrations listener:", e);
-        }
-    },
-
-    async saveSiteSettingsToCloud(settings) {
-        if (!settings || typeof settings !== 'object') return false;
-        try {
-            const clean = JSON.parse(JSON.stringify(settings));
-            await set(ref(db, 'site_settings'), clean);
-            return true;
-        } catch (err) {
-            console.error("Firebase saveSiteSettingsToCloud error:", err);
+            handleFirestoreError(err, OperationType.WRITE, path);
             return false;
         }
     },
 
     listenSiteSettings(callback) {
+        const path = "site_settings/global";
+        const unsub = onSnapshot(doc(db, "site_settings", "global"), (snap) => {
+            if (snap.exists()) {
+                const d = snap.data();
+                callback({
+                    showAbhyasLogin: Boolean(d.showAbhyasLogin),
+                    showStudentSucField: Boolean(d.showStudentSucField),
+                    updatedAt: toEpochMs(d.updatedAt)
+                });
+            } else {
+                callback(null);
+            }
+        }, (err) => {
+            handleFirestoreError(err, OperationType.GET, path);
+        });
+        replaceListener("site_settings", unsub);
+    },
+
+    // ==================== COURSES ====================
+    async saveCourseToCloud(course) {
+        const user = auth ? auth.currentUser : null;
+        if (!course || !course.id || !isBootstrappedAdminUser(user)) return false;
+        const id = sanitizeDocId(course.id, "course");
+        const path = `courses/${id}`;
         try {
-            const settingsRef = ref(db, 'site_settings');
-            onValue(settingsRef, (snapshot) => {
-                const data = snapshot.val();
-                callback(data && typeof data === 'object' ? data : null);
-            }, (err) => {
-                console.warn("Firebase site settings listener warning:", err);
-            });
-        } catch (e) {
-            console.warn("Could not attach Firebase site settings listener:", e);
+            const refDoc = doc(db, "courses", id);
+            const existing = await getDoc(refDoc);
+            if (existing.exists()) {
+                const payload = buildCourseDocPayload(course, user.uid, false);
+                delete payload.id;
+                await updateDoc(refDoc, payload);
+            } else {
+                const payload = buildCourseDocPayload(course, user.uid, true);
+                await setDoc(refDoc, payload);
+            }
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, path);
+            return false;
         }
+    },
+
+    async deleteCourseFromCloud(courseId) {
+        const user = auth ? auth.currentUser : null;
+        if (!courseId || !isBootstrappedAdminUser(user)) return false;
+        const id = sanitizeDocId(courseId, "course");
+        const path = `courses/${id}`;
+        try {
+            await deleteDoc(doc(db, "courses", id));
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.DELETE, path);
+            return false;
+        }
+    },
+
+    async syncCoursesToCloud(courses) {
+        const user = auth ? auth.currentUser : null;
+        if (!isBootstrappedAdminUser(user)) return false;
+        const list = Array.isArray(courses) ? courses : [];
+        for (const c of list) {
+            if (c && c.id) {
+                await this.saveCourseToCloud(c);
+            }
+        }
+        return true;
+    },
+
+    async resetCoursesInCloud() {
+        const user = auth ? auth.currentUser : null;
+        if (!isBootstrappedAdminUser(user)) return false;
+        const path = "courses";
+        try {
+            const snap = await getDocs(collection(db, "courses"));
+            for (const d of snap.docs) {
+                await deleteDoc(d.ref);
+            }
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.DELETE, path);
+            return false;
+        }
+    },
+
+    listenCourses(callback) {
+        const isAdmin = isBootstrappedAdminUser(auth ? auth.currentUser : null);
+        const path = "courses";
+        const q = isAdmin
+            ? collection(db, "courses")
+            : query(collection(db, "courses"), where("isPublished", "==", true));
+
+        const unsub = onSnapshot(q, (snapshot) => {
+            if (snapshot.empty) {
+                callback(null);
+                return;
+            }
+            const list = snapshot.docs.map((d) => {
+                const data = d.data();
+                return {
+                    ...data,
+                    id: data.id || d.id,
+                    createdAt: toEpochMs(data.createdAt),
+                    updatedAt: toEpochMs(data.updatedAt)
+                };
+            });
+            callback(list);
+        }, (err) => {
+            handleFirestoreError(err, OperationType.LIST, path);
+        });
+        replaceListener("courses", unsub);
+    },
+
+    // ==================== STUDENTS ====================
+    async saveStudentToCloud(student) {
+        const user = auth ? auth.currentUser : null;
+        if (!student || !student.id || !user || !user.emailVerified) return false;
+        const isAdmin = isBootstrappedAdminUser(user);
+        const id = sanitizeDocId(student.id, "std");
+        const path = `students/${id}`;
+        try {
+            const refDoc = doc(db, "students", id);
+            const existing = await getDoc(refDoc);
+            const targetUid = existing.exists()
+                ? existing.data().uid
+                : (isAdmin && student.uid ? clampStr(student.uid, 128) : user.uid);
+
+            if (!isAdmin && targetUid !== user.uid) return false;
+
+            const baseFields = {
+                fullName: clampStr(student.fullName || user.displayName || "Student", 160) || "Student",
+                sucCode: clampStr(student.sucCode || "", 40),
+                email: clampStr(student.email || user.email || "", 200),
+                collegeName: clampStr(student.collegeName || "", 200),
+                presentStudy: clampStr(student.presentStudy || "", 120),
+                group: clampStr(student.group || "", 120),
+                updatedAt: serverTimestamp()
+            };
+            if (isAdmin) {
+                baseFields.isAbhyas = Boolean(student.isAbhyas);
+            }
+
+            if (existing.exists()) {
+                await updateDoc(refDoc, baseFields);
+            } else {
+                await setDoc(refDoc, {
+                    id,
+                    uid: targetUid,
+                    ...baseFields,
+                    isAbhyas: Boolean(student.isAbhyas),
+                    createdAt: serverTimestamp()
+                });
+            }
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, path);
+            return false;
+        }
+    },
+
+    async syncStudentsToCloud(students) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified) return false;
+        const list = Array.isArray(students) ? students : [];
+        for (const s of list) {
+            if (s && s.id && (isBootstrappedAdminUser(user) || !s.uid || s.uid === user.uid)) {
+                await this.saveStudentToCloud(s);
+            }
+        }
+        return true;
+    },
+
+    async deleteStudentFromCloud(studentId) {
+        const user = auth ? auth.currentUser : null;
+        if (!studentId || !isBootstrappedAdminUser(user)) return false;
+        const id = sanitizeDocId(studentId, "std");
+        const path = `students/${id}`;
+        try {
+            await deleteDoc(doc(db, "students", id));
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.DELETE, path);
+            return false;
+        }
+    },
+
+    listenStudents(callback) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified) {
+            replaceListener("students", null);
+            return;
+        }
+        const path = "students";
+        const q = isBootstrappedAdminUser(user)
+            ? collection(db, "students")
+            : query(collection(db, "students"), where("uid", "==", user.uid));
+
+        const unsub = onSnapshot(q, (snapshot) => {
+            const list = snapshot.docs.map((d) => {
+                const data = d.data();
+                return {
+                    ...data,
+                    id: data.id || d.id,
+                    createdAt: toEpochMs(data.createdAt),
+                    updatedAt: toEpochMs(data.updatedAt)
+                };
+            });
+            callback(list);
+        }, (err) => {
+            handleFirestoreError(err, OperationType.LIST, path);
+        });
+        replaceListener("students", unsub);
+    },
+
+    // ==================== REGISTRATIONS ====================
+    async saveRegistrationToCloud(registration) {
+        const user = auth ? auth.currentUser : null;
+        if (!registration || !registration.id || !registration.courseId || !user || !user.emailVerified) return false;
+        const isAdmin = isBootstrappedAdminUser(user);
+        const id = sanitizeDocId(registration.id, "reg");
+        const courseId = sanitizeDocId(registration.courseId, "course");
+        const path = `registrations/${id}`;
+        try {
+            // Rules require referenced course to exist in /courses/{courseId}
+            const courseSnap = await getDoc(doc(db, "courses", courseId));
+            if (!courseSnap.exists()) return false;
+
+            const refDoc = doc(db, "registrations", id);
+            const existing = await getDoc(refDoc);
+            const targetUid = existing.exists()
+                ? existing.data().uid
+                : (isAdmin && registration.uid ? clampStr(registration.uid, 128) : user.uid);
+
+            if (existing.exists()) {
+                if (!isAdmin) return true;
+                await updateDoc(refDoc, {
+                    courseTitle: clampStr(registration.courseTitle || "", 200),
+                    studentId: clampStr(registration.studentId || "", 128),
+                    fullName: clampStr(registration.fullName || "Student", 160) || "Student",
+                    sucCode: clampStr(registration.sucCode || "", 40),
+                    collegeName: clampStr(registration.collegeName || "", 200),
+                    email: clampStr(registration.email || "", 200),
+                    presentStudy: clampStr(registration.presentStudy || "", 120)
+                });
+            } else {
+                await setDoc(refDoc, {
+                    id,
+                    uid: targetUid,
+                    courseId,
+                    courseTitle: clampStr(registration.courseTitle || "", 200),
+                    studentId: clampStr(registration.studentId || "", 128),
+                    fullName: clampStr(registration.fullName || user.displayName || "Student", 160) || "Student",
+                    sucCode: clampStr(registration.sucCode || "", 40),
+                    collegeName: clampStr(registration.collegeName || "", 200),
+                    email: clampStr(registration.email || user.email || "", 200),
+                    presentStudy: clampStr(registration.presentStudy || "", 120),
+                    registeredAt: serverTimestamp()
+                });
+            }
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, path);
+            return false;
+        }
+    },
+
+    async deleteRegistrationFromCloud(registrationId) {
+        const user = auth ? auth.currentUser : null;
+        if (!registrationId || !user || !user.emailVerified) return false;
+        const id = sanitizeDocId(registrationId, "reg");
+        const path = `registrations/${id}`;
+        try {
+            await deleteDoc(doc(db, "registrations", id));
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.DELETE, path);
+            return false;
+        }
+    },
+
+    async syncRegistrationsToCloud(registrations) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified) return false;
+        const list = Array.isArray(registrations) ? registrations : [];
+        for (const r of list) {
+            if (r && r.id && r.courseId) {
+                await this.saveRegistrationToCloud(r);
+            }
+        }
+        return true;
+    },
+
+    listenRegistrations(callback) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified) {
+            replaceListener("registrations", null);
+            return;
+        }
+        const path = "registrations";
+        const q = isBootstrappedAdminUser(user)
+            ? collection(db, "registrations")
+            : query(collection(db, "registrations"), where("uid", "==", user.uid));
+
+        const unsub = onSnapshot(q, (snapshot) => {
+            const list = snapshot.docs.map((d) => {
+                const data = d.data();
+                return {
+                    ...data,
+                    id: data.id || d.id,
+                    registeredAt: toEpochMs(data.registeredAt)
+                };
+            });
+            callback(list);
+        }, (err) => {
+            handleFirestoreError(err, OperationType.LIST, path);
+        });
+        replaceListener("registrations", unsub);
+    },
+
+    // ==================== PROGRESS ====================
+    async saveProgressToCloud(key, progressData, explicitCourseId = "") {
+        const user = auth ? auth.currentUser : null;
+        if (!key || !progressData || !user || !user.emailVerified) return false;
+
+        let courseId = explicitCourseId || progressData.courseId || "";
+        if (!courseId && typeof key === "string") {
+            const idx = key.indexOf("_course-");
+            courseId = idx >= 0 ? key.slice(idx + 1) : key;
+        }
+        courseId = sanitizeDocId(courseId, "course");
+        const id = sanitizeDocId(key, "prog");
+        const path = `progress/${id}`;
+
+        try {
+            const courseSnap = await getDoc(doc(db, "courses", courseId));
+            if (!courseSnap.exists()) return false;
+
+            const refDoc = doc(db, "progress", id);
+            const existing = await getDoc(refDoc);
+            const completedLessons = Array.isArray(progressData.completedLessons)
+                ? progressData.completedLessons.filter(x => typeof x === "string").slice(0, 500)
+                : [];
+
+            const mutableFields = {
+                completedLessons,
+                lastWatchedLessonId: progressData.lastWatchedLessonId ? clampStr(progressData.lastWatchedLessonId, 128) : null,
+                timestamps: (progressData.timestamps && typeof progressData.timestamps === "object")
+                    ? JSON.parse(JSON.stringify(progressData.timestamps))
+                    : {},
+                notes: (progressData.notes && typeof progressData.notes === "object")
+                    ? JSON.parse(JSON.stringify(progressData.notes))
+                    : {},
+                examResults: (progressData.examResults && typeof progressData.examResults === "object")
+                    ? JSON.parse(JSON.stringify(progressData.examResults))
+                    : {},
+                updatedAt: serverTimestamp()
+            };
+
+            if (existing.exists()) {
+                await updateDoc(refDoc, mutableFields);
+            } else {
+                await setDoc(refDoc, {
+                    id,
+                    uid: user.uid,
+                    courseId,
+                    ...mutableFields
+                });
+            }
+            return true;
+        } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, path);
+            return false;
+        }
+    },
+
+    async syncProgressToCloud(progressMap) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified || !progressMap || typeof progressMap !== "object") return false;
+        for (const [k, val] of Object.entries(progressMap)) {
+            if (k && val && typeof val === "object") {
+                await this.saveProgressToCloud(k, val);
+            }
+        }
+        return true;
+    },
+
+    listenProgress(callback) {
+        const user = auth ? auth.currentUser : null;
+        if (!user || !user.emailVerified) {
+            replaceListener("progress", null);
+            return;
+        }
+        const path = "progress";
+        const q = isBootstrappedAdminUser(user)
+            ? collection(db, "progress")
+            : query(collection(db, "progress"), where("uid", "==", user.uid));
+
+        const unsub = onSnapshot(q, (snapshot) => {
+            const map = {};
+            snapshot.docs.forEach((d) => {
+                const data = d.data();
+                map[data.id || d.id] = {
+                    ...data,
+                    updatedAt: toEpochMs(data.updatedAt)
+                };
+            });
+            callback(map);
+        }, (err) => {
+            handleFirestoreError(err, OperationType.LIST, path);
+        });
+        replaceListener("progress", unsub);
     }
 } : null;
 
-// Dispatch Event so Store & Apps know Firebase is initialized
 if (window.UseasFirebase) {
-    window.dispatchEvent(new CustomEvent('firebase-ready'));
+    window.dispatchEvent(new CustomEvent("firebase-ready"));
 }
-
