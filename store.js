@@ -53,6 +53,7 @@ class StoreManager {
     async _waitForFirebase(timeoutMs = 6000) {
         if (typeof window === 'undefined') return null;
         if (this._getFb()) return this._getFb();
+        if (window.__UseasFirebaseInitDone) return this._getFb();
 
         return new Promise((resolve) => {
             let settled = false;
@@ -67,6 +68,20 @@ class StoreManager {
             window.addEventListener('firebase-ready', onReady, { once: true });
             const timer = setTimeout(finish, timeoutMs);
         });
+    }
+
+    async _ensureFb(timeoutMs = 8000) {
+        const existing = this._getFb();
+        if (existing) return existing;
+        if (this.readyPromise) {
+            try {
+                await Promise.race([
+                    this.readyPromise,
+                    new Promise(resolve => setTimeout(resolve, timeoutMs))
+                ]);
+            } catch (e) {}
+        }
+        return this._getFb() || await this._waitForFirebase(timeoutMs);
     }
 
     async setupFirebaseSync() {
@@ -611,7 +626,7 @@ class StoreManager {
     }
 
     async verifyAdminLogin(identifier, password) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
@@ -653,7 +668,7 @@ class StoreManager {
     }
 
     async signInAdminWithGoogle() {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
@@ -1357,7 +1372,7 @@ class StoreManager {
     }
 
     async registerStudent({ fullName, sucCode, email, password }) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
@@ -1408,7 +1423,7 @@ class StoreManager {
     }
 
     async createStudentByAdmin({ fullName, sucCode = '', email = '', collegeName = '', presentStudy = '', password = '' } = {}) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb || !fb.isCurrentUserAdmin()) {
             return { error: 'Superadmin authentication is required to create student accounts.' };
         }
@@ -1470,7 +1485,7 @@ class StoreManager {
     }
 
     async loginStudent(identifier, password) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
@@ -1516,7 +1531,7 @@ class StoreManager {
     }
 
     async signInStudentWithGoogle() {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable. Please refresh the page.' };
         }
@@ -1555,7 +1570,7 @@ class StoreManager {
     }
 
     async loginOrRegisterAbhyasStudent({ name, email, group, sucCode, silentSession = false }) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable.' };
         }
@@ -1673,7 +1688,7 @@ class StoreManager {
     }
 
     async changeStudentPassword({ identifier = '', currentPassword = '', newPassword = '' } = {}) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) {
             return { error: 'Firebase connection is unavailable.' };
         }
@@ -1728,7 +1743,7 @@ class StoreManager {
     }
 
     async sendStudentPasswordReset(email) {
-        const fb = this._getFb();
+        const fb = await this._ensureFb();
         if (!fb) return { error: 'Firebase connection is unavailable.' };
         return await fb.sendPasswordReset(email);
     }
