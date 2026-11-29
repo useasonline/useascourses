@@ -21,7 +21,7 @@
                 <i class="fa-solid fa-user-shield"></i>
             </div>
             <h2 class="auth-title" style="font-size: 1.6rem;">Superadmin Portal Access</h2>
-            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with superadmin credentials to manage courses, student accounts, and live connected devices.</p>
+            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with superadmin credentials to manage courses and student accounts.</p>
 
             <div id="adminLoginError" class="auth-error-box" style="display: none; text-align: left;"></div>
 
@@ -30,7 +30,7 @@
                     <label class="form-label" for="adminLoginEmailInput">
                         <i class="fa-solid fa-envelope"></i> Superadmin Email
                     </label>
-                    <input type="email" id="adminLoginEmailInput" class="form-input" placeholder="ssrsdevelopers@gmail.com" autocomplete="username" required>
+                    <input type="email" id="adminLoginEmailInput" class="form-input" placeholder="developers.ssr.in@gmail.com" autocomplete="username" required>
                 </div>
 
                 <div class="form-group">
@@ -113,7 +113,7 @@
                 </div>
                 <h1 class="hero-title admin-hero-title">Superadmin <span>Control &amp; Management Portal</span></h1>
                 <p class="hero-subtitle admin-hero-subtitle">
-                    Create courses, publish photos &amp; videos directly, manage all student accounts, and monitor multi-device logins in real time.
+                    Create courses, publish photos &amp; videos directly, and manage all student accounts.
                 </p>
             </div>
         </section>
@@ -159,16 +159,6 @@
                     <div class="stat-label">Student Accounts</div>
                 </div>
             </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #059669;">
-                    <i class="fa-solid fa-laptop-code"></i>
-                </div>
-                <div>
-                    <div id="statActiveSessions" class="stat-val">0</div>
-                    <div class="stat-label">Logged-In Devices</div>
-                </div>
-            </div>
         </section>
 
         <!-- Customer Abhyas Login & Student SUC Code Visibility Controls (2-Column Medium Grid) -->
@@ -210,11 +200,7 @@
 
         <!-- Superadmin Section Switcher -->
         <section class="admin-view-switcher" role="tablist" aria-label="Superadmin Workspace Sections">
-            <button id="tabMasterControlBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="overview">
-                <i class="fa-solid fa-sliders"></i>
-                <span>Master Control Room</span>
-            </button>
-            <button id="tabAllCoursesBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="courses">
+            <button id="tabAllCoursesBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="courses">
                 <i class="fa-solid fa-book-open"></i>
                 <span>All Courses</span>
                 <span id="tabCoursesCount" class="admin-tab-count">0</span>
@@ -224,20 +210,10 @@
                 <span>Student Accounts</span>
                 <span id="tabRegistrationsCount" class="admin-tab-count">0</span>
             </button>
-            <button id="tabSessionsBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="sessions">
-                <i class="fa-solid fa-display"></i>
-                <span>Logged-In Devices</span>
-                <span id="tabSessionsCount" class="admin-tab-count">0</span>
-            </button>
-        </section>
-
-        <!-- Unified SuperAdmin Portal Component (Master Control Room) -->
-        <section id="adminOverviewSection" class="superadmin-master-section">
-            <div id="superAdminPortalMount"></div>
         </section>
 
         <!-- Courses Management Table Card -->
-        <section id="adminCoursesSection" class="admin-card" style="display: none;">
+        <section id="adminCoursesSection" class="admin-card">
             <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">All Courses</h2>
@@ -344,52 +320,11 @@
                             <th>College</th>
                             <th>Email ID</th>
                             <th>Group / Study</th>
-                            <th>Live Devices</th>
                             <th>Registered Courses</th>
                             <th style="text-align: right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="adminRegistrationsTableBody">
-                        <!-- Populated by admin.js -->
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Logged-In User Accounts & Multi-Device Monitor Card -->
-        <section id="adminSessionsSection" class="admin-card" style="display: none;">
-            <div class="table-header-row" style="flex-wrap: wrap; gap: 0.85rem;">
-                <div>
-                    <h2 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
-                        <i class="fa-solid fa-display" style="color: var(--primary);"></i> Logged-In Accounts &amp; Connected Devices
-                    </h2>
-                    <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.2rem 0 0;">
-                        Shows every student account currently logged in across all phones, tablets, and computers in real time.
-                    </p>
-                </div>
-                <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-                    <input type="text" id="adminSessionSearchInput" class="form-control" style="max-width: 240px; padding: 0.5rem 0.85rem; font-size: 0.84rem;" placeholder="Filter user, email, device...">
-                    <button type="button" id="clearInactiveSessionsBtn" class="btn btn-secondary btn-sm" title="Remove sessions idle for over 2 minutes">
-                        <i class="fa-solid fa-broom"></i> Clear Inactive
-                    </button>
-                    <button type="button" id="refreshSessionsBtn" class="btn btn-primary btn-sm" title="Sync sessions now">
-                        <i class="fa-solid fa-rotate"></i> Refresh
-                    </button>
-                </div>
-            </div>
-
-            <div class="table-responsive">
-                <table class="custom-table">
-                    <thead>
-                        <tr>
-                            <th>User Account</th>
-                            <th>Device &amp; Browser</th>
-                            <th>Connection Status</th>
-                            <th>Login &amp; Last Active</th>
-                            <th style="text-align: right;">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminSessionsTableBody">
                         <!-- Populated by admin.js -->
                     </tbody>
                 </table>
@@ -938,7 +873,6 @@
     <!-- Scripts -->
     <script type="module" src="firebase-config.js"></script>
     <script src="store.js"></script>
-    <script src="superadmin-portal.js"></script>
     <script src="admin.js"></script>
 </body>
 </html>
