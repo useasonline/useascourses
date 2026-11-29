@@ -50,6 +50,17 @@
                 </button>
             </form>
 
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1.15rem 0 0.9rem; color: var(--text-dim); font-size: 0.75rem; font-weight: 700;">
+                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
+                <span>OR GLOBAL CLOUD SYNC</span>
+                <span style="flex: 1; height: 1px; background: #e2e8f0;"></span>
+            </div>
+
+            <button type="button" id="adminGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-weight: 700;">
+                <i class="fa-brands fa-google" style="color: #4285F4;"></i>
+                <span>Sign in with Google (Admin Sync)</span>
+            </button>
+
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
                 <a href="index.html" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
                     <i class="fa-solid fa-arrow-left"></i> Back to Student Portal
@@ -72,9 +83,9 @@
             </a>
             
             <div class="nav-actions" style="gap: 0.75rem; flex-wrap: wrap;">
-                <span class="cloud-badge" title="Firebase Realtime Database Connected" style="font-size: 0.78rem; font-weight: 700; color: var(--accent-green); background: rgba(16, 185, 129, 0.1); padding: 0.35rem 0.75rem; border-radius: var(--radius-full); border: 1px solid rgba(16, 185, 129, 0.25);">
-                    <i class="fa-solid fa-cloud-check"></i> Synced
-                </span>
+                <button type="button" id="adminCloudSyncBtn" class="cloud-badge" title="Connect Google Cloud Sync to publish courses & images to all devices" style="font-size: 0.78rem; font-weight: 700; color: var(--primary-dark); background: rgba(99, 102, 241, 0.1); padding: 0.35rem 0.85rem; border-radius: var(--radius-full); border: 1px solid rgba(99, 102, 241, 0.25); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <i class="fa-brands fa-google"></i> <span>Connect Cloud Sync</span>
+                </button>
 
                 <!-- Admin Profile & Settings Button -->
                 <button id="openAdminSettingsBtn" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem 0.35rem 0.45rem; border-radius: var(--radius-full);">
@@ -423,8 +434,26 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="courseThumbInput">Thumbnail Image URL</label>
-                    <input type="url" id="courseThumbInput" class="form-control" placeholder="https://images.unsplash.com/...">
+                    <label for="courseThumbInput">Course Thumbnail Image (Upload from Device or Paste Image URL)</label>
+                    <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+                        <input type="text" id="courseThumbInput" class="form-control" style="flex: 1; min-width: 220px;" placeholder="https://... or upload an image file">
+                        <input type="file" id="courseThumbFileInput" accept="image/*" style="display: none;">
+                        <button type="button" id="courseThumbUploadBtn" class="btn btn-secondary btn-sm" style="white-space: nowrap;">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Upload Image
+                        </button>
+                        <button type="button" id="courseThumbClearBtn" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
+                            <i class="fa-solid fa-xmark"></i> Clear
+                        </button>
+                    </div>
+                    <div id="courseThumbPreviewWrap" style="margin-top: 0.65rem; display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                        <img id="courseThumbPreview" src="" alt="Thumbnail Preview" referrerpolicy="no-referrer" style="width: 112px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(15, 23, 42, 0.1); background: #e2e8f0; flex-shrink: 0;">
+                        <div style="min-width: 0;">
+                            <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-main);">Live Course Card Preview</div>
+                            <div id="courseThumbStatusText" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.15rem;">
+                                Supports uploaded JPG/PNG/WebP images, direct image URLs, Google Drive links, or YouTube links.
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group">
