@@ -89,9 +89,20 @@ service cloud.firestore {
 
     function isValidSiteSetting(data) {
       return data.keys().hasAll(['showAbhyasLogin', 'showStudentSucField', 'ownerUid', 'updatedAt']) &&
-        data.keys().hasOnly(['showAbhyasLogin', 'showStudentSucField', 'ownerUid', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'showAbhyasLogin', 'showStudentSucField',
+          'enableHeroScrolling', 'allowVideoForward', 'showAnotherTabNotice',
+          'playUrlsInside', 'allowMobileAccess', 'allowLaptopAccess',
+          'ownerUid', 'updatedAt'
+        ]) &&
         data.showAbhyasLogin is bool &&
         data.showStudentSucField is bool &&
+        (!('enableHeroScrolling' in data) || data.enableHeroScrolling is bool) &&
+        (!('allowVideoForward' in data) || data.allowVideoForward is bool) &&
+        (!('showAnotherTabNotice' in data) || data.showAnotherTabNotice is bool) &&
+        (!('playUrlsInside' in data) || data.playUrlsInside is bool) &&
+        (!('allowMobileAccess' in data) || data.allowMobileAccess is bool) &&
+        (!('allowLaptopAccess' in data) || data.allowLaptopAccess is bool) &&
         data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
         data.updatedAt is timestamp;
     }
@@ -272,7 +283,12 @@ service cloud.firestore {
         isValidSiteSetting(incoming()) &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['showAbhyasLogin', 'showStudentSucField', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'showAbhyasLogin', 'showStudentSucField',
+          'enableHeroScrolling', 'allowVideoForward', 'showAnotherTabNotice',
+          'playUrlsInside', 'allowMobileAccess', 'allowLaptopAccess',
+          'updatedAt'
+        ]);
       allow delete: if false;
     }
 
