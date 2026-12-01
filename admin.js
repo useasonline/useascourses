@@ -260,6 +260,10 @@ document.addEventListener('DOMContentLoaded', () => {
         previewImg.src = normalized;
     }
 
+    function syncAdminBodyScrollLock() {
+        document.body.style.overflow = document.querySelector('.modal-overlay.active') ? 'hidden' : '';
+    }
+
     function openAdminConfirm({ title = 'Confirm Action', message = 'Are you sure?', confirmText = 'Delete', onConfirm }) {
         const modal = document.getElementById('adminConfirmModal');
         const titleEl = document.getElementById('adminConfirmTitle');
@@ -274,12 +278,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (okBtn) okBtn.textContent = confirmText;
         activeConfirmCallback = onConfirm || null;
         modal.classList.add('active');
+        syncAdminBodyScrollLock();
     }
 
     function closeAdminConfirm() {
         const modal = document.getElementById('adminConfirmModal');
         if (modal) modal.classList.remove('active');
         activeConfirmCallback = null;
+        syncAdminBodyScrollLock();
     }
 
     const adminConfirmCancelBtn = document.getElementById('adminConfirmCancelBtn');
@@ -316,6 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderAdminRegistrations();
                 renderAbhyasLoginPublishBar();
                 renderSucFieldControlBar();
+                renderPlatformControlBars();
             });
         }
 
@@ -325,6 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderAdminRegistrations();
             renderAbhyasLoginPublishBar();
             renderSucFieldControlBar();
+            renderPlatformControlBars();
         });
 
         window.addEventListener('cloud-sync-error', (e) => {
@@ -549,11 +557,173 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function renderPlatformControlBars() {
+        const settings = (window.UseasStore && typeof window.UseasStore.getSiteSettings === 'function')
+            ? window.UseasStore.getSiteSettings()
+            : {};
+
+        const applyToggleBar = ({ btnId, statusId, enabled, onText, offText, onBtnHtml, offBtnHtml }) => {
+            const btn = document.getElementById(btnId);
+            const statusEl = document.getElementById(statusId);
+            if (statusEl) statusEl.textContent = enabled ? onText : offText;
+            if (btn) {
+                btn.className = enabled ? 'btn btn-success btn-sm' : 'btn btn-secondary btn-sm';
+                btn.innerHTML = enabled ? onBtnHtml : offBtnHtml;
+            }
+        };
+
+        applyToggleBar({
+            btnId: 'adminToggleHeroScrollBtn',
+            statusId: 'adminHeroScrollStatusText',
+            enabled: settings.enableHeroScrolling !== false,
+            onText: 'Active — Smooth auto-scroll & swipe enabled across devices.',
+            offText: 'Paused — Hero Top Courses row displays statically without auto-scroll.',
+            onBtnHtml: '<i class="fa-solid fa-film"></i> Smooth Scroll On',
+            offBtnHtml: '<i class="fa-solid fa-pause"></i> Smooth Scroll Off'
+        });
+
+        applyToggleBar({
+            btnId: 'adminToggleVideoForwardBtn',
+            statusId: 'adminVideoForwardStatusText',
+            enabled: settings.allowVideoForward !== false,
+            onText: 'Smooth Mode — Seek forward, +10s & speed enabled (skip block removed).',
+            offText: 'Strict Mode — Forward skipping blocked until video is watched.',
+            onBtnHtml: '<i class="fa-solid fa-forward-fast"></i> Forward Allowed',
+            offBtnHtml: '<i class="fa-solid fa-lock"></i> Forward Blocked'
+        });
+
+        applyToggleBar({
+            btnId: 'adminToggleTabNoticeBtn',
+            statusId: 'adminTabNoticeStatusText',
+            enabled: settings.showAnotherTabNotice !== false,
+            onText: 'Active — Pauses cleanly & notifies when student switches tab.',
+            offText: 'Off — Switching tabs will not show the Another Tab Opened alert.',
+            onBtnHtml: '<i class="fa-solid fa-bell"></i> Tab Alert On',
+            offBtnHtml: '<i class="fa-solid fa-bell-slash"></i> Tab Alert Off'
+        });
+
+        applyToggleBar({
+            btnId: 'adminTogglePlayUrlsInsideBtn',
+            statusId: 'adminPlayUrlsInsideStatusText',
+            enabled: settings.playUrlsInside !== false,
+            onText: 'Enabled — Links & pasted URLs play smoothly inside the player.',
+            offText: 'Disabled — In-app URL launcher button hidden on customer portal.',
+            onBtnHtml: '<i class="fa-solid fa-circle-play"></i> Inside On',
+            offBtnHtml: '<i class="fa-solid fa-circle-xmark"></i> Inside Off'
+        });
+
+        applyToggleBar({
+            btnId: 'adminToggleMobileAccessBtn',
+            statusId: 'adminMobileAccessStatusText',
+            enabled: settings.allowMobileAccess !== false,
+            onText: 'Enabled — Responsive phone layout & touch scrolling active.',
+            offText: 'Blocked — Mobile phone visitors see a device-restricted notice.',
+            onBtnHtml: '<i class="fa-solid fa-check"></i> Mobile On',
+            offBtnHtml: '<i class="fa-solid fa-ban"></i> Mobile Off'
+        });
+
+        applyToggleBar({
+            btnId: 'adminToggleLaptopAccessBtn',
+            statusId: 'adminLaptopAccessStatusText',
+            enabled: settings.allowLaptopAccess !== false,
+            onText: 'Enabled — Full laptop/desktop workspace & player active.',
+            offText: 'Blocked — Laptop/desktop visitors see a device-restricted notice.',
+            onBtnHtml: '<i class="fa-solid fa-check"></i> Laptop On',
+            offBtnHtml: '<i class="fa-solid fa-ban"></i> Laptop Off'
+        });
+    }
+
+    function openAdminUrlPlayerModal(initialUrl = '') {
+        const modal = document.getElementById('adminUrlPlayerModal');
+        const inputEl = document.getElementById('adminUrlPlayerInput');
+        if (!modal) return;
+        modal.classList.add('active');
+        syncAdminBodyScrollLock();
+        if (initialUrl) {
+            playAdminInAppUrl(initialUrl);
+        } else if (inputEl) {
+            setTimeout(() => inputEl.focus(), 80);
+        }
+    }
+
+    function closeAdminUrlPlayerModal() {
+        const modal = document.getElementById('adminUrlPlayerModal');
+        const videoEl = document.getElementById('adminUrlPlayerVideo');
+        const iframeEl = document.getElementById('adminUrlPlayerIframe');
+        const emptyEl = document.getElementById('adminUrlEmptyHint');
+        const extLink = document.getElementById('adminUrlExternalLink');
+        if (modal) modal.classList.remove('active');
+        if (videoEl) {
+            videoEl.pause();
+            videoEl.removeAttribute('src');
+            videoEl.style.display = 'none';
+        }
+        if (iframeEl) {
+            iframeEl.src = '';
+            iframeEl.style.display = 'none';
+        }
+        if (emptyEl) emptyEl.style.display = '';
+        if (extLink) extLink.style.display = 'none';
+        syncAdminBodyScrollLock();
+    }
+
+    function playAdminInAppUrl(rawUrl) {
+        const cleanUrl = String(rawUrl || '').trim();
+        if (!cleanUrl || !window.UseasStore) return;
+        const parsed = window.UseasStore.parseVideoInput(cleanUrl);
+        if (!parsed || !parsed.source) {
+            showToast('Please enter a valid video or web URL.', 'warning');
+            return;
+        }
+        const inputEl = document.getElementById('adminUrlPlayerInput');
+        const emptyEl = document.getElementById('adminUrlEmptyHint');
+        const extLink = document.getElementById('adminUrlExternalLink');
+        const videoEl = document.getElementById('adminUrlPlayerVideo');
+        const iframeEl = document.getElementById('adminUrlPlayerIframe');
+
+        if (inputEl) inputEl.value = cleanUrl;
+        if (emptyEl) emptyEl.style.display = 'none';
+        if (extLink) {
+            extLink.href = parsed.rawUrl || parsed.videoUrl || cleanUrl;
+            extLink.style.display = 'inline-flex';
+        }
+
+        if (parsed.source === 'direct') {
+            if (iframeEl) {
+                iframeEl.src = '';
+                iframeEl.style.display = 'none';
+            }
+            if (videoEl) {
+                videoEl.src = parsed.videoUrl;
+                videoEl.style.display = 'block';
+                const p = videoEl.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+        } else {
+            if (videoEl) {
+                videoEl.pause();
+                videoEl.removeAttribute('src');
+                videoEl.style.display = 'none';
+            }
+            if (iframeEl) {
+                let frameSrc = parsed.videoUrl;
+                if (parsed.source === 'youtube' && parsed.videoId) {
+                    frameSrc = `https://www.youtube-nocookie.com/embed/${parsed.videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+                } else if (parsed.source === 'vimeo' && parsed.videoId) {
+                    frameSrc = `https://player.vimeo.com/video/${parsed.videoId}?autoplay=1&dnt=1&title=0&byline=0&portrait=0`;
+                }
+                iframeEl.src = frameSrc;
+                iframeEl.style.display = 'block';
+            }
+        }
+    }
+
     function initAdmin() {
         renderAdminDashboard();
         renderAdminRegistrations();
         renderAbhyasLoginPublishBar();
         renderSucFieldControlBar();
+        renderPlatformControlBars();
         setupAdminEventListeners();
         setupAdminSettingsHandlers();
 
@@ -566,6 +736,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('site-settings-updated', () => {
             renderAbhyasLoginPublishBar();
             renderSucFieldControlBar();
+            renderPlatformControlBars();
         });
 
         if (directSyncBadge) {
@@ -616,6 +787,87 @@ document.addEventListener('DOMContentLoaded', () => {
                         : 'Student SUC Code field hidden. Students use Email & Password.',
                     nextState ? 'success' : 'info'
                 );
+            });
+        }
+
+        const bindPlatformToggle = (btnId, key, defaultVal, enabledMsg, disabledMsg) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('click', async () => {
+                if (!window.UseasStore || typeof window.UseasStore.getSiteSettings !== 'function') return;
+                const settings = window.UseasStore.getSiteSettings();
+                const current = settings[key] !== undefined ? Boolean(settings[key]) : defaultVal;
+                const nextState = !current;
+                await window.UseasStore.updateSiteSettings({ [key]: nextState });
+                renderPlatformControlBars();
+                showToast(nextState ? enabledMsg : disabledMsg, nextState ? 'success' : 'info');
+            });
+        };
+
+        bindPlatformToggle(
+            'adminToggleHeroScrollBtn',
+            'enableHeroScrolling',
+            true,
+            'Smooth course scrolling enabled across devices!',
+            'Smooth hero auto-scroll paused.'
+        );
+        bindPlatformToggle(
+            'adminToggleVideoForwardBtn',
+            'allowVideoForward',
+            true,
+            'Smooth video forward, +10s & speed controls enabled!',
+            'Strict video forward-skip restriction enabled.'
+        );
+        bindPlatformToggle(
+            'adminToggleTabNoticeBtn',
+            'showAnotherTabNotice',
+            true,
+            'Another Tab Opened notice enabled.',
+            'Another Tab Opened notice turned off.'
+        );
+        bindPlatformToggle(
+            'adminTogglePlayUrlsInsideBtn',
+            'playUrlsInside',
+            true,
+            'In-app URL playback enabled on portal!',
+            'In-app URL launcher hidden on portal.'
+        );
+        bindPlatformToggle(
+            'adminToggleMobileAccessBtn',
+            'allowMobileAccess',
+            true,
+            'Mobile phone access enabled!',
+            'Mobile phone access restricted.'
+        );
+        bindPlatformToggle(
+            'adminToggleLaptopAccessBtn',
+            'allowLaptopAccess',
+            true,
+            'Laptop & desktop access enabled!',
+            'Laptop & desktop access restricted.'
+        );
+
+        const adminOpenUrlLauncherBtn = document.getElementById('adminOpenUrlLauncherBtn');
+        const closeAdminUrlPlayerBtn = document.getElementById('closeAdminUrlPlayerBtn');
+        const adminUrlPlayerModal = document.getElementById('adminUrlPlayerModal');
+        const adminUrlPlayerForm = document.getElementById('adminUrlPlayerForm');
+
+        if (adminOpenUrlLauncherBtn) {
+            adminOpenUrlLauncherBtn.addEventListener('click', () => openAdminUrlPlayerModal());
+        }
+        if (closeAdminUrlPlayerBtn) {
+            closeAdminUrlPlayerBtn.addEventListener('click', closeAdminUrlPlayerModal);
+        }
+        if (adminUrlPlayerModal) {
+            adminUrlPlayerModal.addEventListener('click', (e) => {
+                if (e.target === adminUrlPlayerModal) closeAdminUrlPlayerModal();
+            });
+        }
+        if (adminUrlPlayerForm) {
+            adminUrlPlayerForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const inputEl = document.getElementById('adminUrlPlayerInput');
+                playAdminInAppUrl(inputEl ? inputEl.value : '');
             });
         }
 
@@ -694,13 +946,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 updatePhotoPreview(tempAdminPhotoData, profile.name || profile.email);
 
                 adminSettingsModal.classList.add('active');
-                document.body.style.overflow = 'hidden';
+                syncAdminBodyScrollLock();
             });
         }
 
         const closeSettings = () => {
             adminSettingsModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
+            syncAdminBodyScrollLock();
         };
 
         if (closeAdminSettingsBtn) closeAdminSettingsBtn.addEventListener('click', closeSettings);
@@ -894,7 +1146,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 closeEditStudentModal();
                 closeAddStudentModal();
                 closeAdminConfirm();
-                if (adminSettingsModal) adminSettingsModal.classList.remove('active');
+                closeAdminUrlPlayerModal();
+                if (adminSettingsModal) {
+                    adminSettingsModal.classList.remove('active');
+                    syncAdminBodyScrollLock();
+                }
             }
         });
 
@@ -1595,7 +1851,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (modal) {
             modal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncAdminBodyScrollLock();
         }
     }
 
@@ -1603,7 +1859,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.getElementById('studentCoursesModal');
         if (modal) modal.classList.remove('active');
         activeViewingAccountKey = null;
-        document.body.style.overflow = 'auto';
+        syncAdminBodyScrollLock();
     }
 
     function openEditStudentModal(accountKey) {
@@ -1622,14 +1878,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (modal) {
             modal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncAdminBodyScrollLock();
         }
     }
 
     function closeEditStudentModal() {
         const modal = document.getElementById('editStudentModal');
         if (modal) modal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+        syncAdminBodyScrollLock();
     }
 
     async function handleEditStudentSubmit(e) {
@@ -1673,14 +1929,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.getElementById('addStudentModal');
         if (modal) {
             modal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncAdminBodyScrollLock();
         }
     }
 
     function closeAddStudentModal() {
         const modal = document.getElementById('addStudentModal');
         if (modal) modal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+        syncAdminBodyScrollLock();
     }
 
     async function handleAddStudentSubmit(e) {
@@ -1744,7 +2000,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateCourseThumbPreview('');
         courseModalTitle.textContent = 'Add New Course';
         courseModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        syncAdminBodyScrollLock();
     }
 
     function openEditCourseModal(courseId) {
@@ -1768,12 +2024,12 @@ document.addEventListener('DOMContentLoaded', () => {
         updateCourseThumbPreview(course.thumbnail || '');
         courseModalTitle.textContent = 'Edit Course Details';
         courseModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        syncAdminBodyScrollLock();
     }
 
     function closeCourseModal() {
         courseModal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+        syncAdminBodyScrollLock();
     }
 
     function handleCourseSubmit(e) {
@@ -2265,14 +2521,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         renderLessonsTable(course);
         lessonsModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        syncAdminBodyScrollLock();
     }
 
     function closeLessonsModal() {
         lessonsModal.classList.remove('active');
         if (previewIframe) previewIframe.src = '';
         activeManagingCourseId = null;
-        document.body.style.overflow = 'auto';
+        syncAdminBodyScrollLock();
         renderAdminDashboard();
     }
 
@@ -2384,6 +2640,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             } else if (srcType === 'vimeo') {
                                 typeBadge = `<span style="background: rgba(2,132,199,0.12); color: var(--accent-cyan); font-weight:700; padding:0.15rem 0.5rem; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-shield-halved"></i> Vimeo (Ad-Free)</span>`;
                                 detailsHtml = `<code style="color: var(--primary-dark); background: rgba(99,102,241,0.1); padding: 0.15rem 0.4rem; border-radius: 4px;">Vimeo: ${les.videoId || 'N/A'}</code>`;
+                            } else if (srcType === 'embed') {
+                                typeBadge = `<span style="background: rgba(147,51,234,0.12); color: #9333ea; font-weight:700; padding:0.15rem 0.5rem; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-globe"></i> In-Portal URL</span>`;
+                                detailsHtml = `<code style="color: #7e22ce; background: rgba(147,51,234,0.08); padding: 0.15rem 0.4rem; border-radius: 4px;">Embed / Web Player</code>`;
                             } else {
                                 typeBadge = `<span style="background: rgba(2,132,199,0.12); color: var(--accent-cyan); font-weight:700; padding:0.15rem 0.5rem; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-video"></i> YouTube</span>`;
                                 detailsHtml = `<code style="color: var(--primary-dark); background: rgba(99,102,241,0.1); padding: 0.15rem 0.4rem; border-radius: 4px;">YT: ${les.videoId || 'N/A'}</code>`;
@@ -2510,7 +2769,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const videoUrl = lessonUrlInput.value.trim();
             const parsed = window.UseasStore.parseVideoInput(videoUrl);
             if (!parsed || !parsed.source) {
-                showToast('Please enter a valid Direct MP4/WebM URL, Vimeo URL, or YouTube URL/ID.', 'danger');
+                showToast('Please enter a valid Video, Embed, or Web URL.', 'danger');
                 return;
             }
             lessonPayload.videoSource = parsed.source;
@@ -2573,7 +2832,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const parsed = window.UseasStore.parseVideoInput(videoUrl);
 
         if (!parsed || !parsed.source) {
-            showToast('Please enter a valid MP4/WebM URL, Vimeo URL, or YouTube URL first.', 'warning');
+            showToast('Please enter a valid Video, Embed, or Web URL first.', 'warning');
             return;
         }
 
@@ -2600,6 +2859,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 previewIframe.src = `https://player.vimeo.com/video/${parsed.videoId}?dnt=1&title=0&byline=0&portrait=0`;
             }
             if (previewLabel) previewLabel.innerHTML = '<i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i> Ad-Free Vimeo Preview:';
+        } else if (parsed.source === 'embed') {
+            if (previewDirectVideo) {
+                previewDirectVideo.pause();
+                previewDirectVideo.style.display = 'none';
+            }
+            if (previewIframe) {
+                previewIframe.style.display = 'block';
+                previewIframe.src = parsed.videoUrl;
+            }
+            if (previewLabel) previewLabel.innerHTML = '<i class="fa-solid fa-globe" style="color: #9333ea;"></i> Embedded URL Inside-Player Preview:';
         } else {
             if (previewDirectVideo) {
                 previewDirectVideo.pause();
