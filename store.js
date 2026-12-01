@@ -6,7 +6,13 @@
 
 const DEFAULT_SITE_SETTINGS = {
     showAbhyasLogin: false,
-    showStudentSucField: false
+    showStudentSucField: false,
+    enableHeroScrolling: true,
+    allowVideoForward: true,
+    showAnotherTabNotice: true,
+    playUrlsInside: true,
+    allowMobileAccess: true,
+    allowLaptopAccess: true
 };
 
 const DEFAULT_ADMIN_PROFILE = {
@@ -35,9 +41,15 @@ class StoreManager {
         this._cloudTimestampSyncMap = new Map();
         this._cloudTimestampTimers = new Map();
         this._coursesFirstSnapResolve = null;
+        this._coursesLoaded = false;
         this._handlingAuthUid = null;
+        this._serverEventSource = null;
 
         this.readyPromise = this.setupFirebaseSync();
+    }
+
+    hasLoadedCourses() {
+        return Boolean(this._coursesLoaded);
     }
 
     ready() {
@@ -115,19 +127,55 @@ class StoreManager {
         }));
     }
 
+    async _hydrateFromServerStore() {
+        if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+        try {
+            const res = await fetch('/api/store', { cache: 'no-store' });
+            if (!res.ok) return;
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) return;
+            const data = await res.json();
+            if (data && data.siteSettings && typeof data.siteSettings === 'object') {
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...(this.siteSettings || {}), ...data.siteSettings };
+                window.dispatchEvent(new CustomEvent('site-settings-updated'));
+            }
+            if (!this._coursesLoaded && Array.isArray(data && data.courses) && data.courses.length > 0 && this.courses.length === 0) {
+                this.courses = data.courses.filter(c => c && typeof c === 'object' && c.id && !this.deletedCourseIds.has(c.id));
+                this._coursesLoaded = true;
+                window.dispatchEvent(new CustomEvent('courses-updated'));
+            }
+        } catch (e) {}
+    }
+
+    _attachServerEvents() {
+        if (typeof window === 'undefined' || typeof EventSource === 'undefined' || this._serverEventSource) return;
+        try {
+            const es = new EventSource('/api/events');
+            this._serverEventSource = es;
+            es.addEventListener('site-settings-updated', () => {
+                this._hydrateFromServerStore();
+            });
+        } catch (e) {}
+    }
+
     async setupFirebaseSync() {
         if (typeof window === 'undefined') return;
 
-        const fb = await this._waitForFirebase(6000);
+        this._hydrateFromServerStore();
+        this._attachServerEvents();
+
+        const fb = await this._waitForFirebase(5000);
         if (!fb) {
+            this._coursesLoaded = true;
+            window.dispatchEvent(new CustomEvent('courses-updated'));
             console.warn('Firebase SDK is not available. Please verify firebase-applet-config.json.');
             return;
         }
 
-        // Public site settings listener
+        // Public site settings listener (merge without wiping server-hydrated toggles)
         fb.listenSiteSettings((settings) => {
             if (settings && typeof settings === 'object') {
-                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...settings };
+                this.siteSettings = { ...DEFAULT_SITE_SETTINGS, ...(this.siteSettings || {}), ...settings };
                 window.dispatchEvent(new CustomEvent('site-settings-updated'));
             }
         });
@@ -136,12 +184,13 @@ class StoreManager {
         const firstCoursesPromise = new Promise((resolve) => {
             this._coursesFirstSnapResolve = resolve;
             setTimeout(() => {
+                this._coursesLoaded = true;
                 if (this._coursesFirstSnapResolve) {
                     const r = this._coursesFirstSnapResolve;
                     this._coursesFirstSnapResolve = null;
                     r();
                 }
-            }, 2500);
+            }, 2200);
         });
 
         this._attachCoursesListener(fb);
@@ -173,6 +222,7 @@ class StoreManager {
                 : [];
             list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
             this.courses = list;
+            this._coursesLoaded = true;
 
             if (this._coursesFirstSnapResolve) {
                 const r = this._coursesFirstSnapResolve;
@@ -596,16 +646,37 @@ class StoreManager {
             ...current,
             ...(updates && typeof updates === 'object' ? updates : {})
         };
-        if (updates && updates.showAbhyasLogin !== undefined) {
-            this.siteSettings.showAbhyasLogin = Boolean(updates.showAbhyasLogin);
-        }
-        if (updates && updates.showStudentSucField !== undefined) {
-            this.siteSettings.showStudentSucField = Boolean(updates.showStudentSucField);
-        }
+        const boolKeys = [
+            'showAbhyasLogin',
+            'showStudentSucField',
+            'enableHeroScrolling',
+            'allowVideoForward',
+            'showAnotherTabNotice',
+            'playUrlsInside',
+            'allowMobileAccess',
+            'allowLaptopAccess'
+        ];
+        boolKeys.forEach((k) => {
+            if (updates && updates[k] !== undefined) {
+                this.siteSettings[k] = Boolean(updates[k]);
+            }
+        });
+
+        try {
+            if (typeof fetch === 'function') {
+                await fetch('/api/site-settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.siteSettings)
+                });
+            }
+        } catch (e) {}
 
         const fb = this._getFb();
         if (fb && fb.isCurrentUserAdmin()) {
-            await fb.saveSiteSettingsToCloud(this.siteSettings);
+            try {
+                await fb.saveSiteSettingsToCloud(this.siteSettings);
+            } catch (e) {}
         }
 
         if (typeof window !== 'undefined') {
@@ -754,20 +825,60 @@ class StoreManager {
         return match && match[1] ? match[1] : '';
     }
 
+    isDirectMediaUrl(urlStr) {
+        const trimmed = String(urlStr || '').trim();
+        if (!trimmed) return false;
+        if (/^(blob:|data:video\/|\/uploads\/)/i.test(trimmed)) return true;
+        const cleanPath = trimmed.split('#')[0].split('?')[0];
+        return /\.(mp4|webm|ogg|ogv|mov|m4v|m3u8)$/i.test(cleanPath);
+    }
+
+    normalizeEmbedUrl(rawUrl) {
+        let trimmed = String(rawUrl || '').trim();
+        if (!trimmed) return '';
+        if (/^www\./i.test(trimmed)) {
+            trimmed = `https://${trimmed}`;
+        }
+        // Google Drive preview link conversion
+        const driveFileMatch = trimmed.match(/https?:\/\/drive\.google\.com\/file\/d\/([^/?#]+)/i)
+            || trimmed.match(/https?:\/\/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([^&#]+)/i);
+        if (driveFileMatch && driveFileMatch[1]) {
+            return `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;
+        }
+        // Loom share -> embed
+        const loomMatch = trimmed.match(/https?:\/\/(?:www\.)?loom\.com\/share\/([a-zA-Z0-9]+)/i);
+        if (loomMatch && loomMatch[1]) {
+            return `https://www.loom.com/embed/${loomMatch[1]}`;
+        }
+        // Dailymotion -> embed
+        const dmMatch = trimmed.match(/https?:\/\/(?:www\.)?(?:dailymotion\.com\/video|dai\.ly)\/([a-zA-Z0-9]+)/i);
+        if (dmMatch && dmMatch[1]) {
+            return `https://www.dailymotion.com/embed/video/${dmMatch[1]}`;
+        }
+        // Dropbox direct toggle
+        if (/dropbox\.com/i.test(trimmed) && /[?&]dl=0\b/i.test(trimmed)) {
+            return trimmed.replace(/([?&])dl=0\b/i, '$1raw=1');
+        }
+        return trimmed;
+    }
+
     detectVideoSource(urlOrId) {
         if (!urlOrId) return '';
-        const trimmed = String(urlOrId).trim();
+        let trimmed = String(urlOrId).trim();
         if (!trimmed) return '';
+        if (/^www\./i.test(trimmed)) trimmed = `https://${trimmed}`;
         if (this.extractYoutubeId(trimmed)) return 'youtube';
         if (this.extractVimeoId(trimmed)) return 'vimeo';
-        if (/^(https?:\/\/|\/|\.\/|blob:|data:video\/)/i.test(trimmed)) {
-            return 'direct';
+        if (this.isDirectMediaUrl(trimmed)) return 'direct';
+        if (/^(https?:\/\/|\/|\.\/)/i.test(trimmed)) {
+            return 'embed';
         }
         return '';
     }
 
     parseVideoInput(urlOrId) {
-        const trimmed = String(urlOrId || '').trim();
+        let trimmed = String(urlOrId || '').trim();
+        if (/^www\./i.test(trimmed)) trimmed = `https://${trimmed}`;
         const source = this.detectVideoSource(trimmed);
         if (!source) {
             return { source: '', videoUrl: '', videoId: '' };
@@ -784,6 +895,17 @@ class StoreManager {
                 source: 'vimeo',
                 videoUrl: trimmed,
                 videoId: this.extractVimeoId(trimmed)
+            };
+        }
+        if (source === 'embed') {
+            const embedUrl = this.normalizeEmbedUrl(trimmed);
+            if (this.isDirectMediaUrl(embedUrl)) {
+                return { source: 'direct', videoUrl: embedUrl, videoId: '' };
+            }
+            return {
+                source: 'embed',
+                videoUrl: embedUrl,
+                videoId: ''
             };
         }
         return {
