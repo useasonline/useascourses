@@ -8,11 +8,12 @@ const DEFAULT_SITE_SETTINGS = {
     showAbhyasLogin: false,
     showStudentSucField: false,
     enableHeroScrolling: true,
-    allowVideoForward: true,
+    allowVideoForward: false,
     showAnotherTabNotice: true,
     playUrlsInside: true,
     allowMobileAccess: true,
-    allowLaptopAccess: true
+    allowLaptopAccess: true,
+    abhyasLoginUrl: ''
 };
 
 const DEFAULT_ADMIN_PROFILE = {
@@ -661,6 +662,9 @@ class StoreManager {
                 this.siteSettings[k] = Boolean(updates[k]);
             }
         });
+        if (updates && updates.abhyasLoginUrl !== undefined) {
+            this.siteSettings.abhyasLoginUrl = String(updates.abhyasLoginUrl || '').trim();
+        }
 
         try {
             if (typeof fetch === 'function') {
@@ -2194,6 +2198,150 @@ class StoreManager {
             window.dispatchEvent(new CustomEvent('progress-updated'));
             window.dispatchEvent(new CustomEvent('registrations-updated'));
         }
+    }
+
+    // ==================== ABHYAS URL ENCODE / DECODE HELPERS ====================
+    encodeAbhyasToken(value) {
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        try {
+            const utf8Bytes = new TextEncoder().encode(raw);
+            let bin = '';
+            utf8Bytes.forEach((b) => { bin += String.fromCharCode(b); });
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        } catch (e) {
+            try {
+                return btoa(unescape(encodeURIComponent(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+            } catch (err) {
+                return encodeURIComponent(raw);
+            }
+        }
+    }
+
+    decodeAbhyasToken(token) {
+        const clean = String(token || '').trim();
+        if (!clean || !/^[A-Za-z0-9+/_=-]{4,}$/.test(clean)) return '';
+        try {
+            const norm = clean.replace(/-/g, '+').replace(/_/g, '/');
+            const padded = norm + '='.repeat((4 - (norm.length % 4)) % 4);
+            const bin = atob(padded);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) {
+                bytes[i] = bin.charCodeAt(i);
+            }
+            const decoded = new TextDecoder().decode(bytes);
+            // Validate printable UTF-8 characters only
+            if (!decoded || /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(decoded)) return '';
+            return decoded.trim();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    decodeAbhyasInput(rawInput) {
+        const original = String(rawInput || '').trim();
+        if (!original) {
+            return { rawInput: '', decodedText: '', decodedUrl: '', sucCode: '', wasEncoded: false };
+        }
+
+        const safeUriDecode = (str) => {
+            let cur = String(str || '').trim();
+            for (let i = 0; i < 2; i += 1) {
+                if (!/%[0-9A-Fa-f]{2}/.test(cur)) break;
+                try {
+                    const next = decodeURIComponent(cur);
+                    if (next === cur) break;
+                    cur = next;
+                } catch (e) {
+                    break;
+                }
+            }
+            return cur;
+        };
+
+        let decodedText = safeUriDecode(original);
+        let wasEncoded = decodedText !== original;
+        let decodedUrl = /^https?:\/\//i.test(decodedText) ? decodedText : '';
+
+        // Check query/hash params like ?abhyas=... or ?suc=... or ?abhyasUrl=...
+        const paramMatch = decodedText.match(/(?:^|[?&#])(?:abhyasUrl|abhyas|suc|code|token|url)=([^&#\s]+)/i);
+        if (paramMatch && paramMatch[1]) {
+            const paramVal = safeUriDecode(paramMatch[1]);
+            const tokenDecoded = this.decodeAbhyasToken(paramVal);
+            const resolvedParam = tokenDecoded || paramVal;
+            if (tokenDecoded) wasEncoded = true;
+            decodedText = resolvedParam;
+            if (/^https?:\/\//i.test(resolvedParam)) {
+                decodedUrl = resolvedParam;
+            }
+        } else {
+            // Try decoding whole input if it is a Base64/Base64URL token
+            const tokenDecoded = this.decodeAbhyasToken(decodedText);
+            if (tokenDecoded && (/^https?:\/\//i.test(tokenDecoded) || /\d{10}/.test(tokenDecoded))) {
+                decodedText = safeUriDecode(tokenDecoded);
+                wasEncoded = true;
+                if (/^https?:\/\//i.test(decodedText)) {
+                    decodedUrl = decodedText;
+                }
+            }
+        }
+
+        // If decodedText became a nested URL with query params, extract one more time
+        if (/^https?:\/\//i.test(decodedText)) {
+            decodedUrl = decodedText;
+            const nestedMatch = decodedText.match(/(?:[?&#])(?:abhyasUrl|abhyas|suc|code|token)=([^&#\s]+)/i);
+            if (nestedMatch && nestedMatch[1]) {
+                const innerVal = safeUriDecode(nestedMatch[1]);
+                const innerDecoded = this.decodeAbhyasToken(innerVal);
+                if (innerDecoded) {
+                    wasEncoded = true;
+                    decodedText = innerDecoded;
+                } else {
+                    decodedText = innerVal;
+                }
+            }
+        }
+
+        // Extract 10-digit SUC code (preferring explicit 10+ digit sequence)
+        let sucCode = '';
+        const digitGroup = decodedText.match(/(\d{10,})/);
+        if (digitGroup && digitGroup[1]) {
+            sucCode = digitGroup[1].slice(-10);
+        } else {
+            const digitsOnly = decodedText.replace(/\D/g, '');
+            if (digitsOnly.length >= 10) {
+                sucCode = digitsOnly.slice(-10);
+            }
+        }
+
+        return {
+            rawInput: original,
+            decodedText,
+            decodedUrl,
+            sucCode,
+            wasEncoded
+        };
+    }
+
+    encodeAbhyasUrl(rawInput, baseOrigin = '') {
+        const clean = String(rawInput || '').trim();
+        const origin = baseOrigin || (typeof window !== 'undefined' && window.location && window.location.origin ? window.location.origin : '');
+        const decoded = this.decodeAbhyasInput(clean);
+        const targetPayload = decoded.decodedUrl || decoded.sucCode || decoded.decodedText || clean;
+        const token = this.encodeAbhyasToken(targetPayload);
+        const encodedPortalLink = token
+            ? `${origin ? origin.replace(/\/+$/, '') : ''}/?abhyas=${encodeURIComponent(token)}`
+            : '';
+        const percentEncoded = clean ? encodeURIComponent(clean) : '';
+
+        return {
+            rawInput: clean,
+            sucCode: decoded.sucCode,
+            targetPayload,
+            token,
+            encodedPortalLink,
+            percentEncoded
+        };
     }
 }
 
