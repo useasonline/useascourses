@@ -161,7 +161,7 @@
             </div>
         </section>
 
-        <!-- Customer Abhyas Login & Student SUC Code Visibility Controls (2-Column Medium Grid) -->
+        <!-- Global Smooth Playback, Scrolling, Device Access, Tab Alert & URL Controls -->
         <section class="admin-toggles-grid">
             <div class="admin-abhyas-publish-bar">
                 <div class="admin-abhyas-publish-info">
@@ -194,6 +194,113 @@
                 </div>
                 <button type="button" id="adminToggleSucFieldBtn" class="btn btn-primary btn-sm">
                     <i class="fa-solid fa-eye"></i> Show SUC Code
+                </button>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                        <i class="fa-solid fa-arrows-left-right"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Smooth Course Scrolling</div>
+                        <div id="adminHeroScrollStatusText" class="admin-abhyas-publish-sub">
+                            Active — Smooth auto-scroll &amp; swipe enabled across devices.
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="adminToggleHeroScrollBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-film"></i> Smooth Scroll On
+                </button>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">
+                        <i class="fa-solid fa-forward"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Video Forward &amp; Speed Control</div>
+                        <div id="adminVideoForwardStatusText" class="admin-abhyas-publish-sub">
+                            Smooth Mode — Seek forward, +10s &amp; speed enabled (skip block removed).
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="adminToggleVideoForwardBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-forward-fast"></i> Forward Allowed
+                </button>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                        <i class="fa-solid fa-window-restore"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Another Tab Open Notice</div>
+                        <div id="adminTabNoticeStatusText" class="admin-abhyas-publish-sub">
+                            Active — Pauses cleanly &amp; notifies when student switches tab.
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="adminToggleTabNoticeBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-bell"></i> Tab Alert On
+                </button>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(168, 85, 247, 0.12); color: #9333ea;">
+                        <i class="fa-solid fa-link"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Play Any URL Inside Portal</div>
+                        <div id="adminPlayUrlsInsideStatusText" class="admin-abhyas-publish-sub">
+                            Enabled — Links &amp; pasted URLs play smoothly inside the player.
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                    <button type="button" id="adminOpenUrlLauncherBtn" class="btn btn-secondary btn-sm" title="Open & play any URL inside">
+                        <i class="fa-solid fa-play"></i> Open URL
+                    </button>
+                    <button type="button" id="adminTogglePlayUrlsInsideBtn" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-circle-play"></i> Inside On
+                    </button>
+                </div>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Mobile Phone Access</div>
+                        <div id="adminMobileAccessStatusText" class="admin-abhyas-publish-sub">
+                            Enabled — Responsive phone layout &amp; touch scrolling active.
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="adminToggleMobileAccessBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-check"></i> Mobile On
+                </button>
+            </div>
+
+            <div class="admin-abhyas-publish-bar">
+                <div class="admin-abhyas-publish-info">
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.12); color: #4f46e5;">
+                        <i class="fa-solid fa-laptop"></i>
+                    </div>
+                    <div>
+                        <div class="admin-abhyas-publish-title">Laptop / Desktop Access</div>
+                        <div id="adminLaptopAccessStatusText" class="admin-abhyas-publish-sub">
+                            Enabled — Full laptop/desktop workspace &amp; player active.
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="adminToggleLaptopAccessBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-check"></i> Laptop On
                 </button>
             </div>
         </section>
@@ -410,7 +517,7 @@
                     <input type="text" id="courseTitleInput" class="form-control" placeholder="e.g. Master React & Tailwind" required>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="admin-form-grid-2">
                     <div class="form-group">
                         <label for="courseCategoryInput">Category *</label>
                         <input type="text" id="courseCategoryInput" class="form-control" placeholder="e.g. Web Development" required list="categoryList">
@@ -542,7 +649,7 @@
                     <input type="hidden" id="lessonTypeInput" value="video">
 
                     <!-- Common Fields -->
-                    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div class="admin-form-grid-2-wide" style="margin-bottom: 1rem;">
                         <div class="form-group" style="margin-bottom: 0;">
                             <label for="lessonTitleInput">Step Title *</label>
                             <input type="text" id="lessonTitleInput" class="form-control" placeholder="e.g. 1. Introduction to Web Semantics" required>
@@ -556,11 +663,11 @@
                     <!-- Type Specific: VIDEO -->
                     <div id="videoFieldsGroup">
                         <div class="form-group">
-                            <label for="lessonUrlInput">Video URL (Direct MP4/WebM for Ad-Free, Vimeo, or YouTube) *</label>
-                            <input type="text" id="lessonUrlInput" class="form-control" placeholder="https://.../video.mp4 or https://vimeo.com/... or YouTube URL">
+                            <label for="lessonUrlInput">Video / Content URL (YouTube, Vimeo, MP4, Google Drive, Loom, or Web URL) *</label>
+                            <input type="text" id="lessonUrlInput" class="form-control" placeholder="https://.../video.mp4, Vimeo, YouTube, Drive, or any URL">
                             <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.3rem;">
                                 <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
-                                Use a <strong>Direct MP4 / WebM URL</strong> or <strong>Vimeo</strong> link for 100% ad-free playback (YouTube links may play YouTube's own ads).
+                                Supports <strong>Direct MP4/WebM</strong>, <strong>Vimeo</strong>, <strong>YouTube</strong>, <strong>Google Drive</strong>, <strong>Loom</strong>, or any embeddable URL inside the player.
                             </div>
                         </div>
                         <div class="form-group">
@@ -589,7 +696,7 @@
 
                     <!-- Type Specific: EXAM / TEST BUILDER -->
                     <div id="examFieldsGroup" style="display: none;">
-                        <div style="display: grid; grid-template-columns: 1.4fr 0.8fr 1.2fr; gap: 0.85rem; margin-bottom: 0.9rem;">
+                        <div class="admin-form-grid-3" style="margin-bottom: 0.9rem;">
                             <div class="form-group" style="margin-bottom: 0;">
                                 <label for="examModeInput"><i class="fa-solid fa-sliders"></i> Exam Format</label>
                                 <select id="examModeInput" class="form-control">
@@ -697,7 +804,7 @@
                     </h4>
                     <span style="font-size: 0.76rem; color: var(--text-muted);">Paste one URL per line or <code>Title | URL</code></span>
                 </div>
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div class="admin-form-grid-2-wide" style="margin-bottom: 0.75rem;">
                     <input type="text" id="bulkTitlePrefixInput" class="form-control" placeholder="Default title prefix (e.g. Video Lesson)" value="Video Lesson">
                     <input type="text" id="bulkDurationInput" class="form-control" placeholder="Default duration (e.g. 10 mins)" value="10 mins">
                 </div>
@@ -771,7 +878,7 @@
                     <label for="editStudentNameInput">Student Full Name *</label>
                     <input type="text" id="editStudentNameInput" class="form-control" required>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                <div class="admin-form-grid-2">
                     <div class="form-group">
                         <label for="editStudentSucInput">SUC Code</label>
                         <input type="text" id="editStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
@@ -819,7 +926,7 @@
                     <label for="addStudentNameInput">Student Full Name *</label>
                     <input type="text" id="addStudentNameInput" class="form-control" placeholder="e.g. Rahul Sharma" required>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                <div class="admin-form-grid-2">
                     <div class="form-group">
                         <label for="addStudentSucInput">SUC Code (Optional)</label>
                         <input type="text" id="addStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
@@ -863,6 +970,40 @@
             <div style="display: flex; justify-content: center; gap: 0.75rem;">
                 <button type="button" id="adminConfirmCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
                 <button type="button" id="adminConfirmOkBtn" class="btn btn-danger btn-sm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin In-App URL Player Modal -->
+    <div id="adminUrlPlayerModal" class="modal-overlay" style="z-index: 5900;">
+        <div class="form-modal-content in-app-url-modal-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-play-circle" style="color: var(--primary);"></i>
+                    <span>Play Any URL Inside Portal</span>
+                </h3>
+                <button type="button" id="closeAdminUrlPlayerBtn" class="close-modal-btn" title="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="adminUrlPlayerForm" class="in-app-url-bar">
+                <input type="url" id="adminUrlPlayerInput" class="form-input" placeholder="Paste YouTube, Vimeo, Google Drive, Loom, MP4, or Web URL..." required>
+                <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;">
+                    <i class="fa-solid fa-play"></i> Play Inside
+                </button>
+                <a id="adminUrlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> New Tab
+                </a>
+            </form>
+
+            <div class="in-app-url-stage">
+                <div id="adminUrlEmptyHint" class="in-app-url-empty">
+                    <i class="fa-solid fa-globe" style="font-size: 2rem; color: var(--primary); margin-bottom: 0.5rem;"></i>
+                    <p>Paste any video or website link above to test smooth inside-player playback and scrolling.</p>
+                </div>
+                <video id="adminUrlPlayerVideo" controls playsinline style="display: none; width: 100%; height: 100%; background: #000;"></video>
+                <iframe id="adminUrlPlayerIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen style="display: none; width: 100%; height: 100%; border: 0; background: #fff;"></iframe>
             </div>
         </div>
     </div>
