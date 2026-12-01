@@ -13,6 +13,8 @@ const DEFAULT_SITE_SETTINGS = {
     playUrlsInside: true,
     allowMobileAccess: true,
     allowLaptopAccess: true,
+    allowExternalSiteEmbed: true,
+    portalSiteUrl: 'https://www.useas.online/',
     abhyasLoginUrl: ''
 };
 
@@ -655,7 +657,8 @@ class StoreManager {
             'showAnotherTabNotice',
             'playUrlsInside',
             'allowMobileAccess',
-            'allowLaptopAccess'
+            'allowLaptopAccess',
+            'allowExternalSiteEmbed'
         ];
         boolKeys.forEach((k) => {
             if (updates && updates[k] !== undefined) {
@@ -664,6 +667,9 @@ class StoreManager {
         });
         if (updates && updates.abhyasLoginUrl !== undefined) {
             this.siteSettings.abhyasLoginUrl = String(updates.abhyasLoginUrl || '').trim();
+        }
+        if (updates && updates.portalSiteUrl !== undefined) {
+            this.siteSettings.portalSiteUrl = String(updates.portalSiteUrl || '').trim() || 'https://www.useas.online/';
         }
 
         try {
