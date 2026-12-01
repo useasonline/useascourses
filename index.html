@@ -148,13 +148,8 @@
                     </button>
                 </div>
 
-                <!-- Video Player Container with PiP Floating Support -->
+                <!-- Video Player Container -->
                 <div id="videoContainer" class="video-container-wrapper">
-                    <!-- Picture-in-Picture Mini-Player Header -->
-                    <div id="pipTitleBar" class="pip-title-bar" style="display: none;">
-                        <span><i class="fa-solid fa-tv"></i> Picture-in-Picture Mini-Player</span>
-                        <button id="exitPipBtn" class="pip-close-btn" title="Exit Mini-Player">✕</button>
-                    </div>
 
                     <!-- Video Wrapper -->
                     <div class="video-wrapper" id="videoWrapper">
@@ -219,7 +214,7 @@
                     <div id="customVideoControlsBar" class="custom-video-controls-bar">
                         <!-- Scrub / Progress Bar -->
                         <div id="customScrubContainer" class="custom-scrub-container">
-                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Seek backward or forward">
+                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Rewind allowed · Forward skipping blocked">
                             <div id="customScrubWatched" class="custom-scrub-watched"></div>
                             <div id="customScrubFill" class="custom-scrub-fill"></div>
                         </div>
@@ -243,36 +238,16 @@
                                     <i class="fa-solid fa-rotate-left"></i> 10s
                                 </button>
 
-                                <button id="customForward10Btn" type="button" class="ctrl-btn-text" title="Forward 10 Seconds">
-                                    10s <i class="fa-solid fa-rotate-right"></i>
-                                </button>
-
                                 <span id="customTimeDisplay" class="custom-time-display">0:00 / 0:00</span>
                                 <span id="customRemainingDisplay" class="custom-remaining-display" title="Remaining video time">0:00 left</span>
                             </div>
 
-                            <!-- Right Group: Speed, Notes, PiP, Fullscreen -->
+                            <!-- Right Group: Notes, Fullscreen -->
                             <div class="controls-right-group">
                                 <a id="openEmbedExternalBtn" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-btn-text" style="display: none;" title="Open embedded link in a separate tab if blocked">
                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                     <span>External</span>
                                 </a>
-
-                                <div id="speedMenuWrap" class="speed-menu-wrap" style="position: relative;">
-                                    <button id="speedMenuBtn" type="button" class="ctrl-btn-text" title="Playback Speed">1x</button>
-                                    <div id="speedMenuDropdown" class="speed-menu-dropdown" style="display: none;">
-                                        <button type="button" class="speed-option" data-speed="0.75">0.75x</button>
-                                        <button type="button" class="speed-option active" data-speed="1">1x</button>
-                                        <button type="button" class="speed-option" data-speed="1.25">1.25x</button>
-                                        <button type="button" class="speed-option" data-speed="1.5">1.5x</button>
-                                        <button type="button" class="speed-option" data-speed="2">2x</button>
-                                    </div>
-                                </div>
-
-                                <button id="pipToggleBtn" type="button" class="ctrl-btn-text" title="Floating Mini-Player">
-                                    <i class="fa-solid fa-tv"></i>
-                                    <span>Mini</span>
-                                </button>
 
                                 <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
                                     <i class="fa-solid fa-pen-to-square"></i>
@@ -286,19 +261,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- PiP Placeholder Container inside Modal when PiP is active -->
-                <div id="pipPlaceholderCard" class="pip-placeholder-card" style="display: none;">
-                    <div class="pip-placeholder-icon">
-                        <i class="fa-solid fa-clone"></i>
-                    </div>
-                    <h3 class="pip-placeholder-title">Playing in Picture-in-Picture</h3>
-                    <p class="pip-placeholder-desc">Video is running in a floating mini-player</p>
-                    <button id="pipReturnBtn" class="btn-pip-return">
-                        <span>Return to video</span>
-                        <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
-                    </button>
                 </div>
 
                 <!-- Text Article View Container -->
@@ -555,20 +517,49 @@
                     <span class="abhyas-tagline">Student Verification Portal</span>
                 </div>
 
-                <!-- 10-Digit SUC Input -->
+                <!-- 10-Digit SUC Input or Encoded Abhyas URL Link -->
                 <form id="abhyasSucForm" style="display: flex; flex-direction: column; gap: 1rem;">
                     <div class="form-group">
-                        <label class="form-label"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code</label>
+                        <label class="form-label" for="abhyasSucInput"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code or URL Link</label>
                         <input type="text" id="abhyasSucInput" class="form-input abhyas-suc-input" 
-                               placeholder="Enter 10-digit number (e.g. 2546640496)" 
-                               inputmode="numeric"
+                               placeholder="Enter 10-digit SUC (e.g. 2546640496) or paste encoded URL link" 
                                required>
-                        <span class="input-help-text">Enter your 10-digit Abhyas SUC number (last 10 digits used) to fetch your details.</span>
+                        <span class="input-help-text">Supports your 10-digit SUC number or an encoded/decoded Abhyas login URL link.</span>
                     </div>
 
                     <button type="submit" id="abhyasSucSubmitBtn" class="btn btn-abhyas-primary">
                         <i class="fa-solid fa-magnifying-glass"></i> Fetch Student Details
                     </button>
+
+                    <div id="abhyasConfiguredUrlWrap" style="display: none;">
+                        <button type="button" id="abhyasConfiguredUrlBtn" class="btn btn-secondary btn-sm" style="width: 100%;">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Configured Abhyas Link Inside
+                        </button>
+                    </div>
+
+                    <div class="abhyas-link-tool-wrap">
+                        <button type="button" id="toggleAbhyasLinkToolBtn" class="inline-text-link-btn">
+                            <i class="fa-solid fa-code"></i> Encode / Decode Abhyas URL Link
+                        </button>
+                        <div id="abhyasLinkToolBox" class="abhyas-link-tool-box" style="display: none;">
+                            <input type="text" id="abhyasLinkToolInput" class="form-input" placeholder="Paste Abhyas URL, encoded link, or 10-digit SUC...">
+                            <div class="abhyas-link-tool-actions">
+                                <button type="button" id="abhyasClientEncodeBtn" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-lock"></i> Encode
+                                </button>
+                                <button type="button" id="abhyasClientDecodeBtn" class="btn btn-secondary btn-sm">
+                                    <i class="fa-solid fa-unlock"></i> Decode
+                                </button>
+                                <button type="button" id="abhyasClientCopyBtn" class="btn btn-secondary btn-sm" style="display: none;">
+                                    <i class="fa-regular fa-copy"></i> Copy
+                                </button>
+                                <button type="button" id="abhyasClientApplyBtn" class="btn btn-success btn-sm" style="display: none;">
+                                    <i class="fa-solid fa-check"></i> Use SUC
+                                </button>
+                            </div>
+                            <textarea id="abhyasLinkToolOutput" class="form-input abhyas-url-output" rows="2" readonly style="display: none;"></textarea>
+                        </div>
+                    </div>
                 </form>
 
                 <!-- Fetched 4 Student Details Card (Name, SUC Code, Email ID, Group) -->
