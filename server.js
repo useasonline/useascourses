@@ -35,7 +35,8 @@ function createInitialStoreState() {
       showAnotherTabNotice: true,
       playUrlsInside: true,
       allowMobileAccess: true,
-      allowLaptopAccess: true
+      allowLaptopAccess: true,
+      abhyasLoginUrl: ''
     },
     updatedAt: 0
   };
@@ -67,6 +68,7 @@ function loadStoreState() {
             playUrlsInside: true,
             allowMobileAccess: true,
             allowLaptopAccess: true,
+            abhyasLoginUrl: '',
             ...(parsed.siteSettings && typeof parsed.siteSettings === 'object' ? parsed.siteSettings : {})
           }
         };
@@ -692,8 +694,22 @@ app.get('/api/firebase-config', (req, res) => {
 });
 
 app.get('/api/abhyas/student/:sucCode', async (req, res) => {
-  const rawInput = String(req.params.sucCode || '').trim();
-  const digitsOnly = rawInput.replace(/\D/g, '');
+  let rawInput = String(req.params.sucCode || '').trim();
+  try {
+    rawInput = decodeURIComponent(rawInput);
+  } catch (e) {}
+  let digitsOnly = rawInput.replace(/\D/g, '');
+  if (digitsOnly.length < 10 && /^[A-Za-z0-9+/_=-]{6,}$/.test(rawInput)) {
+    try {
+      const normalized = rawInput.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+      const decoded = Buffer.from(padded, 'base64').toString('utf8').trim();
+      const decodedDigits = decoded.replace(/\D/g, '');
+      if (decodedDigits.length >= 10) {
+        digitsOnly = decodedDigits;
+      }
+    } catch (e) {}
+  }
   if (digitsOnly.length < 10) {
     return res.status(400).json({
       status: 'error',
