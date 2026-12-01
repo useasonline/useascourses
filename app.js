@@ -1279,13 +1279,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function isEmbeddedInParentSite() {
+        try {
+            return window.self !== window.top;
+        } catch (e) {
+            return true;
+        }
+    }
+
     function syncSiteSettingsAndAccess() {
         const settings = getSiteSettingsSafe();
+        const isEmbedded = isEmbeddedInParentSite();
 
-        // 1. Hero Top Courses Smooth Scrolling
+        document.documentElement.classList.toggle('is-embedded-site', isEmbedded);
+        if (document.body) {
+            document.body.classList.toggle('is-embedded-site', isEmbedded);
+        }
+
+        // 1. Hero Top Courses Smooth Scrolling & Smooth Site Scroll
         const heroCoursesTrack = document.getElementById('heroCoursesTrack');
         const heroHintEl = document.querySelector('.hero-carousel-hint');
         const scrollOn = settings.enableHeroScrolling !== false;
+        document.documentElement.classList.toggle('smooth-scroll-enabled', scrollOn);
         if (heroCoursesTrack) {
             heroCoursesTrack.classList.toggle('is-static', !scrollOn);
         }
@@ -1307,30 +1322,32 @@ document.addEventListener('DOMContentLoaded', () => {
             sendYTCommand('setPlaybackRate', [1]);
         }
 
-        // 3. Play URLs Inside Button
-        const openUrlBtn = document.getElementById('openUrlPlayerBtn');
-        if (openUrlBtn) {
-            openUrlBtn.style.display = (settings.playUrlsInside !== false) ? 'inline-flex' : 'none';
-        }
-
-        // 4. Device Access Control (Mobile Phone vs Laptop / Desktop)
+        // 3. External Site Embed & Device Access Control (Mobile Phone vs Laptop / Desktop)
         const deviceOverlay = document.getElementById('deviceAccessOverlay');
         if (deviceOverlay) {
+            const embedBlocked = isEmbedded && (settings.allowExternalSiteEmbed === false);
             const isMobile = isMobileDeviceViewport();
-            const isBlocked = isMobile
+            const deviceBlocked = isMobile
                 ? (settings.allowMobileAccess === false)
                 : (settings.allowLaptopAccess === false);
 
-            if (isBlocked) {
+            if (embedBlocked || deviceBlocked) {
                 const iconEl = document.getElementById('deviceAccessIcon');
                 const titleEl = document.getElementById('deviceAccessTitle');
                 const descEl = document.getElementById('deviceAccessDesc');
-                if (iconEl) iconEl.className = isMobile ? 'fa-solid fa-mobile-screen' : 'fa-solid fa-laptop';
-                if (titleEl) titleEl.textContent = isMobile ? 'Mobile Phone Access Paused' : 'Laptop / Desktop Access Paused';
-                if (descEl) {
-                    descEl.textContent = isMobile
-                        ? 'Mobile phone access is currently paused in the Admin Panel. Open on a laptop or enable Mobile Access in Admin.'
-                        : 'Laptop/desktop access is currently paused in the Admin Panel. Open on a phone or enable Laptop Access in Admin.';
+                if (embedBlocked) {
+                    const siteUrl = String(settings.portalSiteUrl || 'https://www.useas.online/').trim();
+                    if (iconEl) iconEl.className = 'fa-solid fa-globe';
+                    if (titleEl) titleEl.textContent = 'Site Embed Mode Paused';
+                    if (descEl) descEl.textContent = `Embedded loading under ${siteUrl} is currently paused in the Admin Panel.`;
+                } else {
+                    if (iconEl) iconEl.className = isMobile ? 'fa-solid fa-mobile-screen' : 'fa-solid fa-laptop';
+                    if (titleEl) titleEl.textContent = isMobile ? 'Mobile Phone Access Paused' : 'Laptop / Desktop Access Paused';
+                    if (descEl) {
+                        descEl.textContent = isMobile
+                            ? 'Mobile phone access is currently paused in the Admin Panel. Open on a laptop or enable Mobile Access in Admin.'
+                            : 'Laptop/desktop access is currently paused in the Admin Panel. Open on a phone or enable Laptop Access in Admin.';
+                    }
                 }
                 if (isCurrentlyPlaying) {
                     isCurrentlyPlaying = false;
@@ -1920,8 +1937,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (customPlayPauseBtn) customPlayPauseBtn.addEventListener('click', () => togglePlayPause());
         if (customRewind10Btn) customRewind10Btn.addEventListener('click', () => rewind10Seconds());
 
-        // In-App Smooth URL Player Modal
-        const openUrlPlayerBtn = document.getElementById('openUrlPlayerBtn');
+        // In-App Smooth URL Player Modal (for Admin/Abhyas configured link playback)
         const inAppUrlModal = document.getElementById('inAppUrlModal');
         const closeInAppUrlModalBtn = document.getElementById('closeInAppUrlModalBtn');
         const inAppUrlForm = document.getElementById('inAppUrlForm');
@@ -2005,7 +2021,6 @@ document.addEventListener('DOMContentLoaded', () => {
             syncBodyScrollLock();
         };
 
-        if (openUrlPlayerBtn) openUrlPlayerBtn.addEventListener('click', () => openInAppUrlModal());
         if (closeInAppUrlModalBtn) closeInAppUrlModalBtn.addEventListener('click', closeInAppUrlModal);
         if (inAppUrlModal) {
             inAppUrlModal.addEventListener('click', (e) => {
