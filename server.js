@@ -29,7 +29,13 @@ function createInitialStoreState() {
     adminProfile: null,
     siteSettings: {
       showAbhyasLogin: false,
-      showStudentSucField: false
+      showStudentSucField: false,
+      enableHeroScrolling: true,
+      allowVideoForward: true,
+      showAnotherTabNotice: true,
+      playUrlsInside: true,
+      allowMobileAccess: true,
+      allowLaptopAccess: true
     },
     updatedAt: 0
   };
@@ -55,6 +61,12 @@ function loadStoreState() {
           siteSettings: {
             showAbhyasLogin: false,
             showStudentSucField: false,
+            enableHeroScrolling: true,
+            allowVideoForward: true,
+            showAnotherTabNotice: true,
+            playUrlsInside: true,
+            allowMobileAccess: true,
+            allowLaptopAccess: true,
             ...(parsed.siteSettings && typeof parsed.siteSettings === 'object' ? parsed.siteSettings : {})
           }
         };
