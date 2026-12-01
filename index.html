@@ -96,6 +96,10 @@
                         <span>Browse All Courses</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </a>
+                    <button type="button" id="openUrlPlayerBtn" class="btn btn-secondary hero-secondary-btn" title="Paste and play any video or web URL inside the app">
+                        <i class="fa-solid fa-link"></i>
+                        <span>Play URL Inside</span>
+                    </button>
                 </div>
             </div>
             <div class="hero-carousel-panel" aria-label="Top Courses Scrolling Showcase">
@@ -215,7 +219,7 @@
                     <div id="customVideoControlsBar" class="custom-video-controls-bar">
                         <!-- Scrub / Progress Bar -->
                         <div id="customScrubContainer" class="custom-scrub-container">
-                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Rewind only — forward skipping is blocked">
+                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Seek backward or forward">
                             <div id="customScrubWatched" class="custom-scrub-watched"></div>
                             <div id="customScrubFill" class="custom-scrub-fill"></div>
                         </div>
@@ -224,27 +228,52 @@
                         <div class="controls-row">
                             <!-- Left Group -->
                             <div class="controls-left-group">
-                                <button id="customPlayPauseBtn" class="ctrl-btn" title="Play / Pause">
+                                <button id="customPlayPauseBtn" type="button" class="ctrl-btn" title="Play / Pause">
                                     <i id="customPlayIcon" class="fa-solid fa-play"></i>
                                 </button>
 
                                 <div class="volume-group">
-                                    <button id="customMuteBtn" class="ctrl-btn" title="Mute / Unmute">
+                                    <button id="customMuteBtn" type="button" class="ctrl-btn" title="Mute / Unmute">
                                         <i id="customMuteIcon" class="fa-solid fa-volume-high"></i>
                                     </button>
-                                    <input type="range" id="customVolumeSlider" min="0" max="1" step="0.05" value="1" class="volume-slider">
+                                    <input type="range" id="customVolumeSlider" min="0" max="1" step="0.05" value="1" class="volume-slider" aria-label="Volume">
                                 </div>
 
-                                <button id="customRewind10Btn" class="ctrl-btn-text" title="Rewind 10 Seconds">
+                                <button id="customRewind10Btn" type="button" class="ctrl-btn-text" title="Rewind 10 Seconds">
                                     <i class="fa-solid fa-rotate-left"></i> 10s
+                                </button>
+
+                                <button id="customForward10Btn" type="button" class="ctrl-btn-text" title="Forward 10 Seconds">
+                                    10s <i class="fa-solid fa-rotate-right"></i>
                                 </button>
 
                                 <span id="customTimeDisplay" class="custom-time-display">0:00 / 0:00</span>
                                 <span id="customRemainingDisplay" class="custom-remaining-display" title="Remaining video time">0:00 left</span>
                             </div>
 
-                            <!-- Right Group: Notes & Fullscreen -->
+                            <!-- Right Group: Speed, Notes, PiP, Fullscreen -->
                             <div class="controls-right-group">
+                                <a id="openEmbedExternalBtn" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-btn-text" style="display: none;" title="Open embedded link in a separate tab if blocked">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    <span>External</span>
+                                </a>
+
+                                <div id="speedMenuWrap" class="speed-menu-wrap" style="position: relative;">
+                                    <button id="speedMenuBtn" type="button" class="ctrl-btn-text" title="Playback Speed">1x</button>
+                                    <div id="speedMenuDropdown" class="speed-menu-dropdown" style="display: none;">
+                                        <button type="button" class="speed-option" data-speed="0.75">0.75x</button>
+                                        <button type="button" class="speed-option active" data-speed="1">1x</button>
+                                        <button type="button" class="speed-option" data-speed="1.25">1.25x</button>
+                                        <button type="button" class="speed-option" data-speed="1.5">1.5x</button>
+                                        <button type="button" class="speed-option" data-speed="2">2x</button>
+                                    </div>
+                                </div>
+
+                                <button id="pipToggleBtn" type="button" class="ctrl-btn-text" title="Floating Mini-Player">
+                                    <i class="fa-solid fa-tv"></i>
+                                    <span>Mini</span>
+                                </button>
+
                                 <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                     <span>Notes</span>
@@ -758,6 +787,53 @@
                     <i class="fa-solid fa-rocket"></i> Launch Exam in Secure Tab
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- In-App Smooth URL Player Modal -->
+    <div id="inAppUrlModal" class="modal-overlay">
+        <div class="form-modal-content in-app-url-modal-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-play-circle" style="color: var(--primary);"></i>
+                    <span id="inAppUrlModalTitle">Play URL Inside Player</span>
+                </h3>
+                <button type="button" id="closeInAppUrlModalBtn" class="close-modal-btn" title="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="inAppUrlForm" class="in-app-url-bar">
+                <input type="url" id="inAppUrlInput" class="form-input" placeholder="Paste any YouTube, Vimeo, Google Drive, Loom, MP4, or Web URL..." required>
+                <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;">
+                    <i class="fa-solid fa-play"></i> Play Inside
+                </button>
+                <a id="inAppUrlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> New Tab
+                </a>
+            </form>
+
+            <div id="inAppUrlStage" class="in-app-url-stage">
+                <div id="inAppUrlEmptyHint" class="in-app-url-empty">
+                    <i class="fa-solid fa-globe" style="font-size: 2rem; color: var(--primary); margin-bottom: 0.5rem;"></i>
+                    <p>Paste any video or website link above to play &amp; scroll smoothly inside this portal without leaving the page.</p>
+                </div>
+                <video id="inAppUrlVideo" controls playsinline style="display: none; width: 100%; height: 100%; background: #000;"></video>
+                <iframe id="inAppUrlIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen style="display: none; width: 100%; height: 100%; border: 0; background: #fff;"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Device Access Notice Overlay (shown only if Admin restricts current device class) -->
+    <div id="deviceAccessOverlay" class="modal-overlay" style="z-index: 6500;">
+        <div class="auth-card" style="text-align: center; max-width: 440px; padding: 2.2rem 1.75rem;">
+            <div class="brand-logo" style="width: 56px; height: 56px; font-size: 1.5rem; margin: 0 auto 1rem auto; background: linear-gradient(135deg, #f59e0b, #ef4444);">
+                <i id="deviceAccessIcon" class="fa-solid fa-mobile-screen"></i>
+            </div>
+            <h2 id="deviceAccessTitle" class="auth-title" style="font-size: 1.4rem;">Device Access Paused</h2>
+            <p id="deviceAccessDesc" class="auth-subtitle" style="margin-top: 0.5rem;">
+                Access from this device type is currently paused by the Superadmin.
+            </p>
         </div>
     </div>
 
