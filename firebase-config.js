@@ -262,34 +262,18 @@ async function initFirebase() {
             ? getFirestore(app, config.firestoreDatabaseId)
             : getFirestore(app);
         auth = getAuth(app);
-        try {
-            await setPersistence(auth, browserLocalPersistence);
-        } catch (e) {
+        setPersistence(auth, browserLocalPersistence).catch((e) => {
             console.warn("Firebase Auth persistence notice:", e);
-        }
+        });
 
-        await new Promise((resolve) => {
-            let settled = false;
-            const safetyTimer = setTimeout(() => {
-                if (!settled) {
-                    settled = true;
-                    authReady = true;
-                    resolve();
-                }
-            }, 3000);
-            onAuthStateChanged(auth, async (user) => {
-                currentAuthUser = user || null;
-                await resolveAdminAllowlist(currentAuthUser);
-                authReady = true;
-                if (!settled) {
-                    settled = true;
-                    clearTimeout(safetyTimer);
-                    resolve();
-                }
-                window.dispatchEvent(new CustomEvent("firebase-auth-changed", {
-                    detail: { user: formatAuthUser(currentAuthUser) }
-                }));
-            });
+        // Attach auth state listener asynchronously so public courses & site settings load immediately without waiting on auth resolution
+        onAuthStateChanged(auth, async (user) => {
+            currentAuthUser = user || null;
+            await resolveAdminAllowlist(currentAuthUser);
+            authReady = true;
+            window.dispatchEvent(new CustomEvent("firebase-auth-changed", {
+                detail: { user: formatAuthUser(currentAuthUser) }
+            }));
         });
 
         testConnection();
@@ -651,18 +635,36 @@ window.UseasFirebase = db ? {
         const user = auth ? auth.currentUser : null;
         if (!settings || typeof settings !== "object" || !isBootstrappedAdminUser(user)) return false;
         const path = "site_settings/global";
+        const legacyPayload = {
+            showAbhyasLogin: Boolean(settings.showAbhyasLogin),
+            showStudentSucField: Boolean(settings.showStudentSucField),
+            updatedAt: serverTimestamp()
+        };
+        const fullPayload = {
+            ...legacyPayload,
+            enableHeroScrolling: settings.enableHeroScrolling !== false,
+            allowVideoForward: settings.allowVideoForward !== false,
+            showAnotherTabNotice: settings.showAnotherTabNotice !== false,
+            playUrlsInside: settings.playUrlsInside !== false,
+            allowMobileAccess: settings.allowMobileAccess !== false,
+            allowLaptopAccess: settings.allowLaptopAccess !== false
+        };
         try {
             const refDoc = doc(db, "site_settings", "global");
             const existing = await getDoc(refDoc);
-            const payload = {
-                showAbhyasLogin: Boolean(settings.showAbhyasLogin),
-                showStudentSucField: Boolean(settings.showStudentSucField),
-                updatedAt: serverTimestamp()
-            };
-            if (existing.exists()) {
-                await updateDoc(refDoc, payload);
-            } else {
-                await setDoc(refDoc, { ...payload, ownerUid: user.uid });
+            try {
+                if (existing.exists()) {
+                    await updateDoc(refDoc, fullPayload);
+                } else {
+                    await setDoc(refDoc, { ...fullPayload, ownerUid: user.uid });
+                }
+            } catch (extErr) {
+                // If live Firestore security rules only whitelist legacy fields, write legacy fields cleanly
+                if (existing.exists()) {
+                    await updateDoc(refDoc, legacyPayload);
+                } else {
+                    await setDoc(refDoc, { ...legacyPayload, ownerUid: user.uid });
+                }
             }
             return true;
         } catch (err) {
@@ -675,12 +677,19 @@ window.UseasFirebase = db ? {
         const path = "site_settings/global";
         const unsub = onSnapshot(doc(db, "site_settings", "global"), (snap) => {
             if (snap.exists()) {
-                const d = snap.data();
-                callback({
+                const d = snap.data() || {};
+                const parsed = {
                     showAbhyasLogin: Boolean(d.showAbhyasLogin),
                     showStudentSucField: Boolean(d.showStudentSucField),
                     updatedAt: toEpochMs(d.updatedAt)
-                });
+                };
+                if ("enableHeroScrolling" in d) parsed.enableHeroScrolling = Boolean(d.enableHeroScrolling);
+                if ("allowVideoForward" in d) parsed.allowVideoForward = Boolean(d.allowVideoForward);
+                if ("showAnotherTabNotice" in d) parsed.showAnotherTabNotice = Boolean(d.showAnotherTabNotice);
+                if ("playUrlsInside" in d) parsed.playUrlsInside = Boolean(d.playUrlsInside);
+                if ("allowMobileAccess" in d) parsed.allowMobileAccess = Boolean(d.allowMobileAccess);
+                if ("allowLaptopAccess" in d) parsed.allowLaptopAccess = Boolean(d.allowLaptopAccess);
+                callback(parsed);
             } else {
                 callback(null);
             }
