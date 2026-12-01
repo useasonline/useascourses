@@ -643,11 +643,12 @@ window.UseasFirebase = db ? {
         const fullPayload = {
             ...legacyPayload,
             enableHeroScrolling: settings.enableHeroScrolling !== false,
-            allowVideoForward: settings.allowVideoForward !== false,
+            allowVideoForward: Boolean(settings.allowVideoForward),
             showAnotherTabNotice: settings.showAnotherTabNotice !== false,
             playUrlsInside: settings.playUrlsInside !== false,
             allowMobileAccess: settings.allowMobileAccess !== false,
-            allowLaptopAccess: settings.allowLaptopAccess !== false
+            allowLaptopAccess: settings.allowLaptopAccess !== false,
+            abhyasLoginUrl: String(settings.abhyasLoginUrl || '').trim()
         };
         try {
             const refDoc = doc(db, "site_settings", "global");
@@ -689,6 +690,7 @@ window.UseasFirebase = db ? {
                 if ("playUrlsInside" in d) parsed.playUrlsInside = Boolean(d.playUrlsInside);
                 if ("allowMobileAccess" in d) parsed.allowMobileAccess = Boolean(d.allowMobileAccess);
                 if ("allowLaptopAccess" in d) parsed.allowLaptopAccess = Boolean(d.allowLaptopAccess);
+                if ("abhyasLoginUrl" in d) parsed.abhyasLoginUrl = String(d.abhyasLoginUrl || '').trim();
                 callback(parsed);
             } else {
                 callback(null);
