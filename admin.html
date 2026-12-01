@@ -161,7 +161,7 @@
             </div>
         </section>
 
-        <!-- Global Smooth Playback, Scrolling, Device Access, Tab Alert & URL Controls -->
+        <!-- Global Smooth Playback, Skip Blocking, Another Tab, URL & Device Access Controls -->
         <section class="admin-toggles-grid">
             <div class="admin-abhyas-publish-bar">
                 <div class="admin-abhyas-publish-info">
@@ -175,9 +175,14 @@
                         </div>
                     </div>
                 </div>
-                <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-globe"></i> Publish to Customer
-                </button>
+                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                    <button type="button" id="adminOpenAbhyasUrlToolBtn" class="btn btn-secondary btn-sm" title="Encode or Decode Abhyas SUC URL Link">
+                        <i class="fa-solid fa-link"></i> Encode / Decode URL
+                    </button>
+                    <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-globe"></i> Publish to Customer
+                    </button>
+                </div>
             </div>
 
             <div class="admin-abhyas-publish-bar">
@@ -200,74 +205,35 @@
             <div class="admin-abhyas-publish-bar">
                 <div class="admin-abhyas-publish-info">
                     <div class="admin-abhyas-publish-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
-                        <i class="fa-solid fa-arrows-left-right"></i>
+                        <i class="fa-solid fa-sliders"></i>
                     </div>
                     <div>
-                        <div class="admin-abhyas-publish-title">Smooth Course Scrolling</div>
-                        <div id="adminHeroScrollStatusText" class="admin-abhyas-publish-sub">
-                            Active — Smooth auto-scroll &amp; swipe enabled across devices.
+                        <div class="admin-abhyas-publish-title">Smooth, Video Skip &amp; Another Tab</div>
+                        <div id="adminSmoothSuiteStatusText" class="admin-abhyas-publish-sub">
+                            All Active — Smooth scroll, skip protection &amp; another-tab alert enabled.
                         </div>
                     </div>
                 </div>
-                <button type="button" id="adminToggleHeroScrollBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-film"></i> Smooth Scroll On
+                <button type="button" id="adminToggleSmoothSuiteBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-shield-halved"></i> All Protection On
                 </button>
             </div>
 
             <div class="admin-abhyas-publish-bar">
                 <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">
-                        <i class="fa-solid fa-forward"></i>
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(239, 68, 68, 0.12); color: #dc2626;">
+                        <i class="fa-solid fa-ban"></i>
                     </div>
                     <div>
-                        <div class="admin-abhyas-publish-title">Video Forward &amp; Speed Control</div>
+                        <div class="admin-abhyas-publish-title">Video Skip Blocking</div>
                         <div id="adminVideoForwardStatusText" class="admin-abhyas-publish-sub">
-                            Smooth Mode — Seek forward, +10s &amp; speed enabled (skip block removed).
+                            Strict Mode — Forward skipping is blocked until video is watched.
                         </div>
                     </div>
                 </div>
                 <button type="button" id="adminToggleVideoForwardBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-forward-fast"></i> Forward Allowed
+                    <i class="fa-solid fa-lock"></i> Skip Blocked
                 </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
-                        <i class="fa-solid fa-window-restore"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Another Tab Open Notice</div>
-                        <div id="adminTabNoticeStatusText" class="admin-abhyas-publish-sub">
-                            Active — Pauses cleanly &amp; notifies when student switches tab.
-                        </div>
-                    </div>
-                </div>
-                <button type="button" id="adminToggleTabNoticeBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-bell"></i> Tab Alert On
-                </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(168, 85, 247, 0.12); color: #9333ea;">
-                        <i class="fa-solid fa-link"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Play Any URL Inside Portal</div>
-                        <div id="adminPlayUrlsInsideStatusText" class="admin-abhyas-publish-sub">
-                            Enabled — Links &amp; pasted URLs play smoothly inside the player.
-                        </div>
-                    </div>
-                </div>
-                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                    <button type="button" id="adminOpenUrlLauncherBtn" class="btn btn-secondary btn-sm" title="Open & play any URL inside">
-                        <i class="fa-solid fa-play"></i> Open URL
-                    </button>
-                    <button type="button" id="adminTogglePlayUrlsInsideBtn" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-circle-play"></i> Inside On
-                    </button>
-                </div>
             </div>
 
             <div class="admin-abhyas-publish-bar">
@@ -276,31 +242,37 @@
                         <i class="fa-solid fa-mobile-screen-button"></i>
                     </div>
                     <div>
-                        <div class="admin-abhyas-publish-title">Mobile Phone Access</div>
-                        <div id="adminMobileAccessStatusText" class="admin-abhyas-publish-sub">
-                            Enabled — Responsive phone layout &amp; touch scrolling active.
+                        <div class="admin-abhyas-publish-title">Mobile &amp; Laptop Access</div>
+                        <div id="adminDeviceAccessStatusText" class="admin-abhyas-publish-sub">
+                            Enabled — Both mobile phone &amp; laptop/desktop access active.
                         </div>
                     </div>
                 </div>
-                <button type="button" id="adminToggleMobileAccessBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-check"></i> Mobile On
+                <button type="button" id="adminToggleDeviceAccessBtn" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-check"></i> Mobile &amp; Laptop On
                 </button>
             </div>
 
             <div class="admin-abhyas-publish-bar">
                 <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.12); color: #4f46e5;">
-                        <i class="fa-solid fa-laptop"></i>
+                    <div class="admin-abhyas-publish-icon" style="background: rgba(168, 85, 247, 0.12); color: #9333ea;">
+                        <i class="fa-solid fa-globe"></i>
                     </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Laptop / Desktop Access</div>
-                        <div id="adminLaptopAccessStatusText" class="admin-abhyas-publish-sub">
-                            Enabled — Full laptop/desktop workspace &amp; player active.
+                    <div style="flex: 1; min-width: 0;">
+                        <div class="admin-abhyas-publish-title">
+                            Site Embed, Video &amp; Smooth Mode
+                            <a id="adminOpenUseasSiteLink" href="https://www.useas.online/" target="_blank" rel="noopener noreferrer" class="admin-inline-site-pill" title="Preview https://www.useas.online/ inside Admin">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> https://www.useas.online/
+                            </a>
                         </div>
+                        <div id="adminUseasSiteStatusText" class="admin-abhyas-publish-sub">
+                            Active — Loads cleanly under https://www.useas.online/ with smooth video &amp; scrolling.
+                        </div>
+                        <input type="url" id="adminPortalSiteUrlInput" class="admin-inline-site-input" value="https://www.useas.online/" placeholder="https://www.useas.online/" aria-label="Configured website URL">
                     </div>
                 </div>
-                <button type="button" id="adminToggleLaptopAccessBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-check"></i> Laptop On
+                <button type="button" id="adminToggleUseasSiteBtn" class="btn btn-success btn-sm" title="One button to control site embed, video playing & smooth scrolling">
+                    <i class="fa-solid fa-check"></i> useas.online On
                 </button>
             </div>
         </section>
@@ -1004,6 +976,52 @@
                 </div>
                 <video id="adminUrlPlayerVideo" controls playsinline style="display: none; width: 100%; height: 100%; background: #000;"></video>
                 <iframe id="adminUrlPlayerIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen style="display: none; width: 100%; height: 100%; border: 0; background: #fff;"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Abhyas SUC Login URL Encode / Decode Modal -->
+    <div id="adminAbhyasUrlModal" class="modal-overlay" style="z-index: 5950;">
+        <div class="form-modal-content" style="max-width: 580px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+                    <i class="fa-solid fa-code" style="color: var(--primary);"></i>
+                    <span>Abhyas SUC URL Link — Encode &amp; Decode</span>
+                </h3>
+                <button type="button" id="closeAdminAbhyasUrlModalBtn" class="close-modal-btn" title="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="form-group">
+                <label for="adminAbhyasUrlInput">Abhyas URL Link, Encoded Link, or 10-Digit SUC Code</label>
+                <input type="text" id="adminAbhyasUrlInput" class="form-control" placeholder="e.g. https://analysis.aditya.ac.in/... or 2546640496 or ?abhyas=...">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <button type="button" id="adminAbhyasEncodeBtn" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-lock"></i> Encode URL Link
+                </button>
+                <button type="button" id="adminAbhyasDecodeBtn" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-unlock"></i> Decode URL Link
+                </button>
+                <button type="button" id="adminAbhyasSaveUrlBtn" class="btn btn-success btn-sm" title="Save link to Abhyas SUC Login button">
+                    <i class="fa-solid fa-floppy-disk"></i> Save to Abhyas Button
+                </button>
+                <button type="button" id="adminAbhyasClearUrlBtn" class="btn btn-secondary btn-sm" title="Clear saved Abhyas URL">
+                    <i class="fa-solid fa-eraser"></i> Clear Saved
+                </button>
+            </div>
+
+            <div id="adminAbhyasUrlResultCard" class="abhyas-url-result-card" style="display: none;">
+                <div class="abhyas-url-result-row">
+                    <span id="adminAbhyasResultLabel" class="abhyas-url-result-label">Result</span>
+                    <button type="button" id="adminAbhyasCopyResultBtn" class="btn btn-secondary btn-sm" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                </div>
+                <textarea id="adminAbhyasResultOutput" class="form-control abhyas-url-output" rows="2" readonly></textarea>
+                <div id="adminAbhyasResultMeta" class="abhyas-url-result-meta"></div>
             </div>
         </div>
     </div>
