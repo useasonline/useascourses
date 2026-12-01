@@ -648,6 +648,8 @@ window.UseasFirebase = db ? {
             playUrlsInside: settings.playUrlsInside !== false,
             allowMobileAccess: settings.allowMobileAccess !== false,
             allowLaptopAccess: settings.allowLaptopAccess !== false,
+            allowExternalSiteEmbed: settings.allowExternalSiteEmbed !== false,
+            portalSiteUrl: String(settings.portalSiteUrl || 'https://www.useas.online/').trim(),
             abhyasLoginUrl: String(settings.abhyasLoginUrl || '').trim()
         };
         try {
@@ -690,6 +692,8 @@ window.UseasFirebase = db ? {
                 if ("playUrlsInside" in d) parsed.playUrlsInside = Boolean(d.playUrlsInside);
                 if ("allowMobileAccess" in d) parsed.allowMobileAccess = Boolean(d.allowMobileAccess);
                 if ("allowLaptopAccess" in d) parsed.allowLaptopAccess = Boolean(d.allowLaptopAccess);
+                if ("allowExternalSiteEmbed" in d) parsed.allowExternalSiteEmbed = Boolean(d.allowExternalSiteEmbed);
+                if ("portalSiteUrl" in d) parsed.portalSiteUrl = String(d.portalSiteUrl || 'https://www.useas.online/').trim();
                 if ("abhyasLoginUrl" in d) parsed.abhyasLoginUrl = String(d.abhyasLoginUrl || '').trim();
                 callback(parsed);
             } else {
