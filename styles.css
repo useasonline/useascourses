@@ -48,13 +48,20 @@
     padding: 0;
 }
 
+html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+}
+
 body {
     font-family: var(--font-body);
     background-color: var(--bg-dark);
     color: var(--text-main);
     line-height: 1.6;
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
+    touch-action: pan-y;
     position: relative;
     -webkit-tap-highlight-color: transparent;
 }
@@ -664,6 +671,8 @@ button, input, select, textarea {
 .hero-cta-row {
     display: flex;
     align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
     flex-shrink: 0;
 }
 
@@ -671,6 +680,14 @@ button, input, select, textarea {
     padding: 0.65rem 1.3rem;
     border-radius: 10px;
     font-size: 0.88rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.hero-secondary-btn {
+    padding: 0.65rem 1.15rem;
+    border-radius: 10px;
+    font-size: 0.86rem;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -718,10 +735,18 @@ button, input, select, textarea {
 .hero-carousel-viewport {
     position: relative;
     width: 100%;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y;
     border-radius: 12px;
     mask-image: linear-gradient(90deg, transparent 0%, #000 2.5%, #000 97.5%, transparent 100%);
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 2.5%, #000 97.5%, transparent 100%);
+}
+
+.hero-carousel-viewport::-webkit-scrollbar {
+    display: none;
 }
 
 .hero-carousel-track {
@@ -730,10 +755,18 @@ button, input, select, textarea {
     gap: 0.95rem;
     width: max-content;
     animation: heroCourseMarquee 26s linear infinite;
+    will-change: transform;
 }
 
-.hero-carousel-viewport:hover .hero-carousel-track {
-    animation-play-state: paused;
+.hero-carousel-track.is-static {
+    animation: none !important;
+    transform: none !important;
+}
+
+@media (hover: hover) {
+    .hero-carousel-viewport:hover .hero-carousel-track {
+        animation-play-state: paused;
+    }
 }
 
 @keyframes heroCourseMarquee {
@@ -1424,6 +1457,17 @@ button, input, select, textarea {
     max-height: none !important;
 }
 
+/* Interactive Embedded URL Frame (Google Drive, Loom, Dailymotion, Generic Web URLs) */
+.video-wrapper.is-embed-source iframe,
+.video-wrapper.is-embed-source #youtubeIframe {
+    pointer-events: auto !important;
+    inset: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: #ffffff;
+}
+
 /* Big Center Play/Pause Overlay Button */
 .big-center-play-btn {
     position: absolute;
@@ -1720,6 +1764,7 @@ button, input, select, textarea {
     cursor: pointer;
 }
 
+.speed-menu-wrap,
 .speed-menu-container {
     position: relative;
 }
@@ -1754,8 +1799,13 @@ button, input, select, textarea {
 }
 
 .speed-option {
-    padding: 6px 12px;
-    font-size: 0.8rem;
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 7px 12px;
+    font-size: 0.82rem;
     color: #ffffff;
     cursor: pointer;
     transition: background-color 0.15s ease;
@@ -3221,6 +3271,88 @@ textarea.form-control {
     white-space: nowrap;
 }
 
+/* In-App URL Player Modal & Loading Card & Responsive Admin Form Grids */
+.in-app-url-modal-card {
+    max-width: 860px;
+    width: 100%;
+}
+
+.in-app-url-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+}
+
+.in-app-url-bar .form-input {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.in-app-url-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 240px;
+    max-height: 62dvh;
+    background: #0f172a;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.in-app-url-empty {
+    padding: 1.75rem 1.25rem;
+    text-align: center;
+    color: #cbd5e1;
+    font-size: 0.88rem;
+    max-width: 440px;
+    line-height: 1.5;
+}
+
+.courses-loading-card {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1.25rem;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(99, 102, 241, 0.16);
+    border-radius: 18px;
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+
+.courses-loading-card i {
+    font-size: 1.75rem;
+    color: var(--primary);
+}
+
+.admin-form-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.admin-form-grid-2-wide {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 1rem;
+}
+
+.admin-form-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
 /* =========================================================
    Responsive Layout: Laptop, Tablet, and Mobile Devices
    ========================================================= */
@@ -3239,25 +3371,27 @@ textarea.form-control {
 
 @media (max-width: 992px) {
     .modal-overlay {
-        padding: 0.65rem;
+        padding: 0.55rem;
         align-items: flex-start;
         overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
     }
     .player-modal {
         display: flex;
         flex-direction: column;
         height: auto;
-        max-height: 94dvh;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
+        max-height: none;
+        overflow: visible;
         border-radius: 18px;
-        margin: auto 0;
+        margin: 0 auto;
     }
     .player-main {
         height: auto;
         min-height: auto;
-        overflow-y: visible;
+        overflow: visible;
+        overscroll-behavior: auto;
         flex-shrink: 0;
     }
     .player-sidebar {
@@ -3269,9 +3403,15 @@ textarea.form-control {
         border-top: 1px solid rgba(99, 102, 241, 0.14);
     }
     .lessons-list {
-        max-height: 360px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
+        max-height: none;
+        overflow-y: visible;
+        overscroll-behavior: auto;
+    }
+    .form-modal-content,
+    .auth-card {
+        max-height: none;
+        overflow: visible;
+        margin: auto 0;
     }
     .video-container-wrapper {
         width: calc(100% - 1.25rem);
@@ -3284,6 +3424,15 @@ textarea.form-control {
 }
 
 @media (max-width: 768px) {
+    input, select, textarea, .form-control, .form-input, .search-box input {
+        font-size: 16px !important;
+    }
+    .admin-form-grid-2,
+    .admin-form-grid-2-wide,
+    .admin-form-grid-3 {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
     .hero-showcase {
         gap: 0.95rem;
         padding: 1.05rem;
@@ -3298,7 +3447,7 @@ textarea.form-control {
         height: 142px;
     }
     .navbar {
-        padding: 0.55rem 1rem;
+        padding: 0.55rem 0.85rem;
     }
     .nav-container {
         gap: 0.65rem;
@@ -3311,14 +3460,18 @@ textarea.form-control {
         font-size: 0.78rem !important;
     }
     .container {
-        padding: 1rem 1rem 2rem;
+        padding: 0.9rem 0.85rem 2.25rem;
     }
     .hero-subtitle {
         font-size: 0.88rem;
         margin-bottom: 0.9rem;
     }
     .hero-cta-row {
-        gap: 0.75rem;
+        width: 100%;
+        gap: 0.6rem;
+    }
+    .hero-cta-row .btn {
+        flex: 1 1 auto;
     }
     .filter-bar {
         padding: 0.65rem;
@@ -3330,7 +3483,7 @@ textarea.form-control {
         width: 100%;
     }
     .player-header {
-        padding: 0.9rem 1rem;
+        padding: 0.85rem 1rem;
     }
     .player-course-title {
         font-size: 0.98rem;
@@ -3349,8 +3502,24 @@ textarea.form-control {
     }
     .form-modal-content,
     .auth-card {
-        padding: 1.35rem;
+        padding: 1.25rem;
         border-radius: 20px;
+    }
+    .custom-scrub-container {
+        height: 28px;
+    }
+    .custom-scrub-slider {
+        height: 8px;
+        touch-action: none;
+    }
+    .custom-scrub-slider::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px;
+    }
+    .custom-scrub-watched,
+    .custom-scrub-fill {
+        top: 10px;
+        height: 8px;
     }
 }
 
@@ -3362,6 +3531,11 @@ textarea.form-control {
         width: calc(100% - 0.75rem);
         margin-top: 0.5rem;
         border-radius: 10px;
+    }
+    .video-container-wrapper.pip-active {
+        width: 290px !important;
+        bottom: 14px !important;
+        right: 12px !important;
     }
     .custom-video-controls-bar {
         padding: 8px 10px 10px;
@@ -3377,14 +3551,14 @@ textarea.form-control {
         flex-wrap: wrap;
     }
     .ctrl-btn {
-        width: 30px;
-        height: 30px;
-        font-size: 0.84rem;
+        width: 34px;
+        height: 34px;
+        font-size: 0.88rem;
     }
     .ctrl-btn-text {
-        height: 28px;
-        padding: 0 8px;
-        font-size: 0.72rem;
+        height: 32px;
+        padding: 0 9px;
+        font-size: 0.74rem;
     }
     .volume-slider {
         width: 44px;
