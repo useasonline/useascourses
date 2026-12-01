@@ -111,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPipActive = false;
     let hasPlayerError = false;
     let currentVideoId = '';
-    let activeVideoSource = 'youtube'; // 'youtube' | 'vimeo' | 'direct'
+    let activeVideoSource = 'youtube'; // 'youtube' | 'vimeo' | 'direct' | 'embed'
     let ytPassthroughActive = false;
     let ytPassthroughTimeout = null;
     let isYouTubeAdPlaying = false;
@@ -131,6 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let directFallbackMsgReceived = false;
     let lastFullscreenToggleMs = 0;
     let lastPlayClickMs = 0;
+    let lastSeekAtMs = 0;
     const nativeCourseVideo = document.getElementById('nativeCourseVideo');
 
     // Watch-Time & Background Guard State
@@ -148,6 +149,39 @@ document.addEventListener('DOMContentLoaded', () => {
     let playlistSearchQuery = '';
     let playlistRenderLimit = 80;
     const PLAYLIST_CHUNK_SIZE = 80;
+
+    function syncBodyScrollLock() {
+        const hasOpenModal = Boolean(document.querySelector('.modal-overlay.active'));
+        document.body.style.overflow = hasOpenModal ? 'hidden' : '';
+    }
+
+    function getSiteSettingsSafe() {
+        return (window.UseasStore && typeof window.UseasStore.getSiteSettings === 'function')
+            ? window.UseasStore.getSiteSettings()
+            : {};
+    }
+
+    function isHeroScrollingEnabled() {
+        return getSiteSettingsSafe().enableHeroScrolling !== false;
+    }
+
+    function isForwardAllowed() {
+        return getSiteSettingsSafe().allowVideoForward !== false;
+    }
+
+    function isTabNoticeEnabled() {
+        return getSiteSettingsSafe().showAnotherTabNotice !== false;
+    }
+
+    function isPlayUrlsInsideEnabled() {
+        return getSiteSettingsSafe().playUrlsInside !== false;
+    }
+
+    function isMobileDeviceViewport() {
+        const narrow = window.innerWidth < 768;
+        const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+        return narrow || (coarse && window.innerWidth <= 1024);
+    }
 
     function clearPlayWatchdog() {
         if (playWatchdogTimer) {
@@ -299,14 +333,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // 2. Cross-origin YouTube IFrame API ad detection via getVideoData() / getAdState()
+        // 2. Cross-origin YouTube IFrame API ad detection via genuine getAdState() === 1 only
         if (ytPlayer && ytPlayerReady) {
             try {
-                const vData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
                 const apiAdState = typeof ytPlayer.getAdState === 'function' ? ytPlayer.getAdState() : 0;
-                const pState = getYTPlayerState();
-                const idMismatch = Boolean(vData && vData.video_id && currentVideoId && vData.video_id !== currentVideoId && (pState === 1 || pState === 3));
-                const adDetected = apiAdState === 1 || idMismatch;
+                const adDetected = apiAdState === 1;
 
                 if (adDetected) {
                     const now = Date.now();
@@ -325,6 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         adBypassAttempts += 1;
                         const adDur = getYTDuration();
                         if (adDur > 0 && adDur < 180) {
+                            lastSeekAtMs = now;
                             sendYTCommand('seekTo', [adDur, true]);
                         }
                     }
@@ -596,8 +628,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateCornerLogoShield() {
         const wrap = document.getElementById('videoWrapper');
         const shouldClipYtChrome = !hasPlayerError && activeVideoSource === 'youtube';
+        const isEmbedMode = !hasPlayerError && activeVideoSource === 'embed';
         if (wrap) {
             wrap.classList.toggle('is-youtube-source', shouldClipYtChrome);
+            wrap.classList.toggle('is-embed-source', isEmbedMode);
         }
     }
 
@@ -612,7 +646,7 @@ document.addEventListener('DOMContentLoaded', () => {
             maskHideTimeout = null;
         }
 
-        if (hasPlayerError) {
+        if (hasPlayerError || activeVideoSource === 'embed') {
             mask.style.display = 'none';
             return;
         }
@@ -653,13 +687,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const bigCenterBtn = document.getElementById('bigCenterPlayBtn');
         const bigCenterIcon = document.getElementById('bigCenterPlayIcon');
         const clickOverlayIcon = document.getElementById('playPauseIcon');
+        const clickOverlayEl = document.getElementById('videoClickOverlay');
 
         if (playIcon) playIcon.className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
         if (bigCenterIcon) bigCenterIcon.className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
         if (clickOverlayIcon) clickOverlayIcon.className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
 
+        if (clickOverlayEl) {
+            clickOverlayEl.style.display = (hasPlayerError || activeVideoSource === 'embed') ? 'none' : 'flex';
+        }
+
         if (bigCenterBtn) {
-            if (hasPlayerError || isYouTubeAdPlaying) {
+            if (hasPlayerError || isYouTubeAdPlaying || activeVideoSource === 'embed') {
                 bigCenterBtn.style.display = 'none';
             } else {
                 bigCenterBtn.style.display = isPlaying ? 'none' : 'flex';
@@ -684,10 +723,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (titleEl) titleEl.textContent = title;
         if (descEl) descEl.textContent = desc;
         if (iconWrap) {
-            iconWrap.className = 'proctor-gate-icon';
-            iconWrap.innerHTML = mode === 'incomplete'
-                ? '<i class="fa-solid fa-lock"></i>'
-                : '<i class="fa-solid fa-ban"></i>';
+            iconWrap.className = (mode === 'tab' || mode === 'background')
+                ? 'proctor-gate-icon info'
+                : 'proctor-gate-icon';
+            if (mode === 'incomplete') {
+                iconWrap.innerHTML = '<i class="fa-solid fa-lock"></i>';
+            } else if (mode === 'tab' || mode === 'background') {
+                iconWrap.innerHTML = '<i class="fa-solid fa-window-restore"></i>';
+            } else {
+                iconWrap.innerHTML = '<i class="fa-solid fa-ban"></i>';
+            }
         }
         if (actionBtn) {
             actionBtn.innerHTML = `<i class="fa-solid fa-play"></i> ${actionLabel || 'Resume Video'}`;
@@ -713,7 +758,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const gain = ctx.createGain();
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-                gain.gain.setValueAtTime(0.08, now + idx * 0.16);
+                gain.gain.setValueAtTime(0.06, now + idx * 0.16);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
@@ -724,29 +769,29 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     }
 
-    function handleBackgroundSwitchViolation(reasonText) {
+    function handleAnotherTabOpened(reasonText = '') {
+        if (!isTabNoticeEnabled()) return;
         if (!playerModal || !playerModal.classList.contains('active')) return;
         if (!activeLesson || (activeLesson.type || 'video') !== 'video' || hasPlayerError) return;
-        if (proctorGateActive && proctorGateMode === 'background') return;
+        if (proctorGateActive && proctorGateMode === 'tab') return;
 
         backgroundViolationCount += 1;
         playAttentionAlertTone();
 
-        const curr = getYTCurrentTime();
-        const repeatTarget = Math.max(0, curr - 10);
-        maxWatchedTime = Math.min(maxWatchedTime, repeatTarget);
-        latestYtCurrentTime = repeatTarget;
-        sendYTCommand('seekTo', [repeatTarget, true]);
-        triggerTopBarShield(4200);
-        updateVideoAnalysisUI(repeatTarget, getYTDuration());
+        const curr = getYTCurrentTime() || 0;
+        if (curr > 1 && activeCourse && activeLesson && window.UseasStore) {
+            try {
+                window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, curr, true);
+            } catch (e) {}
+        }
 
         showProctorGate(
-            'background',
-            'Background App / Website Blocked',
-            `${reasonText} Opening other websites or switching apps is blocked. Rewound 10s — stay on this window to continue.`,
-            'Return & Resume Video'
+            'tab',
+            'Another Tab Opened',
+            reasonText || 'Playback was paused because another browser tab or window was opened. Click Resume below to continue right where you left off.',
+            'Resume Video Here'
         );
-        showToast('🚫 Another website / app switch blocked! Video paused.', 'danger');
+        showToast('⏸ Another tab opened — video paused at current position.', 'info');
     }
 
     function togglePlayPause() {
@@ -812,9 +857,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const curr = getYTCurrentTime();
         const newTime = Math.max(0, curr - 10);
         latestYtCurrentTime = newTime;
+        lastSeekAtMs = Date.now();
         triggerTopBarShield(4200);
         sendYTCommand('seekTo', [newTime, true]);
         showToast('⏪ Rewound 10 seconds', 'info');
+    }
+
+    function forward10Seconds() {
+        const dur = getYTDuration();
+        const curr = getYTCurrentTime();
+        if (!isForwardAllowed() && !isLessonVideoCompleted) {
+            blockSkipAttempt(dur);
+            return;
+        }
+        const target = dur > 0 ? Math.min(dur, curr + 10) : curr + 10;
+        latestYtCurrentTime = target;
+        maxWatchedTime = Math.max(maxWatchedTime, target);
+        lastSeekAtMs = Date.now();
+        triggerTopBarShield(4200);
+        sendYTCommand('seekTo', [target, true]);
+        showToast('⏩ Forwarded 10 seconds', 'info');
     }
 
     function toggleMute() {
@@ -856,20 +918,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setPlaybackSpeed(speed) {
-        playbackSpeed = speed;
-        sendYTCommand('setPlaybackRate', [speed]);
+        const nextSpeed = isForwardAllowed() ? speed : 1;
+        playbackSpeed = nextSpeed;
+        sendYTCommand('setPlaybackRate', [nextSpeed]);
         const speedBtn = document.getElementById('speedMenuBtn');
         const dropdown = document.getElementById('speedMenuDropdown');
 
-        if (speedBtn) speedBtn.textContent = `${speed}x`;
+        if (speedBtn) speedBtn.textContent = `${nextSpeed}x`;
         if (dropdown) {
             dropdown.style.display = 'none';
             dropdown.querySelectorAll('.speed-option').forEach(opt => {
                 const spd = parseFloat(opt.getAttribute('data-speed'));
-                opt.classList.toggle('active', spd === speed);
+                opt.classList.toggle('active', spd === nextSpeed);
             });
         }
-        showToast(`⚡ Playback speed set to ${speed}x`, 'info');
+        showToast(`⚡ Playback speed set to ${nextSpeed}x`, 'info');
     }
 
     function togglePip() {
@@ -1033,17 +1096,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function blockSkipAttempt(dur, customMsg = '') {
+        if (isForwardAllowed()) return;
         const safeDur = dur > 0 ? dur : getYTDuration();
         const allowedMax = (isLessonVideoCompleted && safeDur > 0) ? safeDur : Math.max(0, maxWatchedTime);
         const now = Date.now();
 
-        if (now - lastSkipBlockedAlertMs > 850) {
+        if (now - lastSkipBlockedAlertMs > 1200) {
             skipViolationCount += 1;
             lastSkipBlockedAlertMs = now;
-            showToast(customMsg || '🚫 Video skipping is blocked! Watch the full video without skipping forward.', 'warning');
+            showToast(customMsg || '🚫 Forward skipping is currently restricted by Admin.', 'warning');
         }
 
         latestYtCurrentTime = allowedMax;
+        lastSeekAtMs = now;
         triggerTopBarShield(4200);
         sendYTCommand('seekTo', [allowedMax, true]);
 
@@ -1068,6 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateCustomBarUI(curr, dur) {
         const state = getYTPlayerState();
         const now = Date.now();
+        const forwardOk = isForwardAllowed();
 
         if (isYouTubeAdPlaying) {
             lastWatchTickMs = now;
@@ -1082,29 +1148,39 @@ document.addEventListener('DOMContentLoaded', () => {
                 updatePlayPauseUI(true);
                 updatePausedMask(true);
             }
-            // Enforce normal 1x playback speed so speed-skipping cannot bypass watch duration
-            try {
-                if (ytPlayer && typeof ytPlayer.getPlaybackRate === 'function' && ytPlayer.getPlaybackRate() !== 1) {
-                    sendYTCommand('setPlaybackRate', [1]);
-                }
-            } catch (e) {}
 
-            if (!isLessonVideoCompleted && dur > 0 && curr > maxWatchedTime + 1.5) {
-                blockSkipAttempt(dur);
-                return;
+            if (!forwardOk) {
+                try {
+                    if (ytPlayer && typeof ytPlayer.getPlaybackRate === 'function' && ytPlayer.getPlaybackRate() !== 1) {
+                        sendYTCommand('setPlaybackRate', [1]);
+                    }
+                } catch (e) {}
+
+                if (!isLessonVideoCompleted && dur > 0 && (now - lastSeekAtMs > 1400) && curr > maxWatchedTime + 1.5) {
+                    blockSkipAttempt(dur);
+                    return;
+                }
+            } else {
+                try {
+                    if (ytPlayer && typeof ytPlayer.getPlaybackRate === 'function' && Math.abs(ytPlayer.getPlaybackRate() - playbackSpeed) > 0.05) {
+                        sendYTCommand('setPlaybackRate', [playbackSpeed]);
+                    }
+                } catch (e) {}
             }
 
             const dt = lastWatchTickMs > 0 ? Math.min(1.2, Math.max(0, (now - lastWatchTickMs) / 1000)) : 0.3;
             if (lastWatchTickMs > 0) {
-                actualWatchedSeconds += dt;
+                actualWatchedSeconds += dt * (forwardOk ? (playbackSpeed || 1) : 1);
             }
             lastWatchTickMs = now;
 
             if (!isLessonVideoCompleted && curr > maxWatchedTime) {
-                maxWatchedTime = Math.min(curr, maxWatchedTime + Math.max(0.45, dt * 1.4));
+                maxWatchedTime = forwardOk
+                    ? curr
+                    : Math.min(curr, maxWatchedTime + Math.max(0.45, dt * 1.4));
             }
             if (curr > 1 && activeCourse && activeLesson && window.UseasStore) {
-                window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, Math.min(curr, maxWatchedTime));
+                window.UseasStore.saveLessonTimestamp(activeCourse.id, activeLesson.id, forwardOk ? curr : Math.min(curr, maxWatchedTime));
             }
         } else {
             lastWatchTickMs = now;
@@ -1115,6 +1191,7 @@ document.addEventListener('DOMContentLoaded', () => {
             pendingResumeTimestamp = 0;
             maxWatchedTime = Math.max(maxWatchedTime, resumeTime);
             latestYtCurrentTime = resumeTime;
+            lastSeekAtMs = now;
             triggerTopBarShield(4200);
             sendYTCommand('seekTo', [resumeTime, true]);
             const pct = Math.round((resumeTime / dur) * 100);
@@ -1143,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
             scrubSlider.value = pct;
             scrubFill.style.width = `${pct}%`;
             if (scrubWatched) {
-                const watchedPct = isLessonVideoCompleted ? 100 : Math.min(100, (maxWatchedTime / dur) * 100);
+                const watchedPct = (isLessonVideoCompleted || forwardOk) ? pct : Math.min(100, (maxWatchedTime / dur) * 100);
                 scrubWatched.style.width = `${watchedPct}%`;
             }
         }
@@ -1159,18 +1236,91 @@ document.addEventListener('DOMContentLoaded', () => {
         if (dur > 0 && activeCourse && activeLesson && window.UseasStore) {
             const liveRatio = Math.min(1.0, actualWatchedSeconds / dur);
             const progress = window.UseasStore.getCourseProgress(activeCourse.id);
+            const watchCompleted = forwardOk ? (curr >= dur - 1.5) : (curr >= dur - 1 && actualWatchedSeconds >= dur * 0.90);
 
-            if (curr >= dur - 1 && actualWatchedSeconds >= dur * 0.90 && !isLessonVideoCompleted && !progress.completedLessons.includes(activeLesson.id)) {
+            if (watchCompleted && !isLessonVideoCompleted && !progress.completedLessons.includes(activeLesson.id)) {
                 isLessonVideoCompleted = true;
                 const newProgress = window.UseasStore.toggleLessonComplete(activeCourse.id, activeLesson.id, true);
                 updatePlayerProgressUI(newProgress, 1.0);
-                renderLessonsPlaylist();
+                renderLessonsPlaylist(true);
                 renderCourses();
                 updateNextBtnLockState();
-                showToast('🎉 Full video watched & verified! Next lesson unlocked.', 'success');
+                showToast('🎉 Video completed! Next lesson unlocked.', 'success');
             } else {
                 updatePlayerProgressUI(progress, liveRatio);
             }
+        }
+    }
+
+    function syncSiteSettingsAndAccess() {
+        const settings = getSiteSettingsSafe();
+
+        // 1. Hero Top Courses Smooth Scrolling
+        const heroCoursesTrack = document.getElementById('heroCoursesTrack');
+        const heroHintEl = document.querySelector('.hero-carousel-hint');
+        const scrollOn = settings.enableHeroScrolling !== false;
+        if (heroCoursesTrack) {
+            heroCoursesTrack.classList.toggle('is-static', !scrollOn);
+        }
+        if (heroHintEl) {
+            heroHintEl.textContent = scrollOn
+                ? 'Swipe or hover to pause · Click to open'
+                : 'Auto-scroll paused · Swipe or click to open';
+        }
+
+        // 2. Video Forward & Speed Controls
+        const forwardOn = settings.allowVideoForward !== false;
+        const forward10Btn = document.getElementById('customForward10Btn');
+        const speedMenuWrap = document.getElementById('speedMenuWrap');
+        const customScrubSlider = document.getElementById('customScrubSlider');
+        if (forward10Btn) forward10Btn.style.display = forwardOn ? 'flex' : 'none';
+        if (speedMenuWrap) speedMenuWrap.style.display = forwardOn ? 'block' : 'none';
+        if (customScrubSlider) {
+            customScrubSlider.title = forwardOn
+                ? 'Seek backward or forward'
+                : 'Rewind allowed · Forward skip restricted by Admin';
+        }
+        if (!forwardOn && playbackSpeed !== 1) {
+            playbackSpeed = 1;
+            const speedBtn = document.getElementById('speedMenuBtn');
+            if (speedBtn) speedBtn.textContent = '1x';
+            if (activeVideoSource !== 'embed') sendYTCommand('setPlaybackRate', [1]);
+        }
+
+        // 3. Play URLs Inside Button
+        const openUrlBtn = document.getElementById('openUrlPlayerBtn');
+        if (openUrlBtn) {
+            openUrlBtn.style.display = (settings.playUrlsInside !== false) ? 'inline-flex' : 'none';
+        }
+
+        // 4. Device Access Control (Mobile Phone vs Laptop / Desktop)
+        const deviceOverlay = document.getElementById('deviceAccessOverlay');
+        if (deviceOverlay) {
+            const isMobile = isMobileDeviceViewport();
+            const isBlocked = isMobile
+                ? (settings.allowMobileAccess === false)
+                : (settings.allowLaptopAccess === false);
+
+            if (isBlocked) {
+                const iconEl = document.getElementById('deviceAccessIcon');
+                const titleEl = document.getElementById('deviceAccessTitle');
+                const descEl = document.getElementById('deviceAccessDesc');
+                if (iconEl) iconEl.className = isMobile ? 'fa-solid fa-mobile-screen' : 'fa-solid fa-laptop';
+                if (titleEl) titleEl.textContent = isMobile ? 'Mobile Phone Access Paused' : 'Laptop / Desktop Access Paused';
+                if (descEl) {
+                    descEl.textContent = isMobile
+                        ? 'Mobile phone access is currently paused in the Admin Panel. Open on a laptop or enable Mobile Access in Admin.'
+                        : 'Laptop/desktop access is currently paused in the Admin Panel. Open on a phone or enable Laptop Access in Admin.';
+                }
+                if (isCurrentlyPlaying) {
+                    isCurrentlyPlaying = false;
+                    sendYTCommand('pauseVideo');
+                }
+                deviceOverlay.classList.add('active');
+            } else {
+                deviceOverlay.classList.remove('active');
+            }
+            syncBodyScrollLock();
         }
     }
 
@@ -1180,15 +1330,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function init() {
         setupAuthHandlers();
         setupEventListeners();
+        syncSiteSettingsAndAccess();
         updateStudentHeaderUI();
         renderCourses();
 
         if (window.UseasStore && typeof window.UseasStore.ready === 'function') {
             Promise.race([
                 window.UseasStore.ready(),
-                new Promise(resolve => setTimeout(resolve, 3500))
+                new Promise(resolve => setTimeout(resolve, 2500))
             ]).then(() => {
                 syncAbhyasLoginVisibility();
+                syncSiteSettingsAndAccess();
                 updateStudentHeaderUI();
                 renderCourses();
             });
@@ -1198,6 +1350,9 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('focus', () => {
             renderCourses();
         });
+        window.addEventListener('resize', () => {
+            syncSiteSettingsAndAccess();
+        }, { passive: true });
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
                 renderCourses();
@@ -1482,9 +1637,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 watchBtn.style.display = '';
                 watchBtn.href = activeLesson.videoUrl;
             }
+        } else if (activeVideoSource === 'embed') {
+            if (restrictedTitle) restrictedTitle.textContent = 'Embedded URL Cannot Load Inside Frame';
+            if (restrictedDesc) restrictedDesc.textContent = 'This site restricts iframe embedding. Open it directly in a new tab using the button below.';
+            if (watchBtn && activeLesson && activeLesson.videoUrl) {
+                watchBtn.style.display = '';
+                watchBtn.href = activeLesson.videoUrl;
+            }
         } else if (errCode === 'invalid_video_id') {
             if (restrictedTitle) restrictedTitle.textContent = 'Invalid or Missing Video URL';
-            if (restrictedDesc) restrictedDesc.textContent = 'Please update this lesson with a valid YouTube, Vimeo, or direct MP4/WebM video URL in the Admin Panel.';
+            if (restrictedDesc) restrictedDesc.textContent = 'Please update this lesson with a valid video or web URL in the Admin Panel.';
             if (watchBtn) watchBtn.style.display = 'none';
         } else {
             if (restrictedTitle) restrictedTitle.textContent = 'Video Embedding Restricted by Owner';
@@ -1507,7 +1669,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const dur = getYTDuration();
         const requiredWatch = dur > 0 ? dur * 0.90 : 0;
 
-        if (isLessonVideoCompleted || dur <= 0 || actualWatchedSeconds >= requiredWatch) {
+        if (isForwardAllowed() || isLessonVideoCompleted || dur <= 0 || actualWatchedSeconds >= requiredWatch) {
             isLessonVideoCompleted = true;
             const newProgress = window.UseasStore.toggleLessonComplete(activeCourse.id, activeLesson.id, true);
             updatePlayerProgressUI(newProgress);
@@ -1515,11 +1677,12 @@ document.addEventListener('DOMContentLoaded', () => {
             renderCourses();
             updateNextBtnLockState();
             updateVideoAnalysisUI(dur, dur);
-            showToast('🎉 Full video watched & verified! Next lesson unlocked.', 'success');
+            showToast('🎉 Video completed! Next lesson unlocked.', 'success');
         } else {
             const rewindTo = Math.max(0, Math.min(maxWatchedTime, actualWatchedSeconds));
             maxWatchedTime = rewindTo;
             latestYtCurrentTime = rewindTo;
+            lastSeekAtMs = Date.now();
             sendYTCommand('seekTo', [rewindTo, true]);
             sendYTCommand('pauseVideo');
             updateVideoAnalysisUI(rewindTo, dur);
@@ -1672,10 +1835,139 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const customPlayPauseBtn = document.getElementById('customPlayPauseBtn');
         const customRewind10Btn = document.getElementById('customRewind10Btn');
+        const customForward10Btn = document.getElementById('customForward10Btn');
         const customScrubSlider = document.getElementById('customScrubSlider');
+        const speedMenuBtn = document.getElementById('speedMenuBtn');
+        const speedMenuDropdown = document.getElementById('speedMenuDropdown');
+        const pipToggleBtn = document.getElementById('pipToggleBtn');
+        const exitPipBtn = document.getElementById('exitPipBtn');
+        const pipReturnBtn = document.getElementById('pipReturnBtn');
 
         if (customPlayPauseBtn) customPlayPauseBtn.addEventListener('click', () => togglePlayPause());
         if (customRewind10Btn) customRewind10Btn.addEventListener('click', () => rewind10Seconds());
+        if (customForward10Btn) customForward10Btn.addEventListener('click', () => forward10Seconds());
+        if (speedMenuBtn) {
+            speedMenuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSpeedMenu();
+            });
+        }
+        if (speedMenuDropdown) {
+            speedMenuDropdown.querySelectorAll('.speed-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const spd = parseFloat(opt.getAttribute('data-speed')) || 1;
+                    setPlaybackSpeed(spd);
+                });
+            });
+            document.addEventListener('click', () => {
+                if (speedMenuDropdown.style.display !== 'none') {
+                    speedMenuDropdown.style.display = 'none';
+                }
+            });
+        }
+        if (pipToggleBtn) pipToggleBtn.addEventListener('click', () => togglePip());
+        if (exitPipBtn) exitPipBtn.addEventListener('click', () => { if (isPipActive) togglePip(); });
+        if (pipReturnBtn) pipReturnBtn.addEventListener('click', () => { if (isPipActive) togglePip(); });
+
+        // In-App Smooth URL Player Modal
+        const openUrlPlayerBtn = document.getElementById('openUrlPlayerBtn');
+        const inAppUrlModal = document.getElementById('inAppUrlModal');
+        const closeInAppUrlModalBtn = document.getElementById('closeInAppUrlModalBtn');
+        const inAppUrlForm = document.getElementById('inAppUrlForm');
+        const inAppUrlInput = document.getElementById('inAppUrlInput');
+        const inAppUrlVideo = document.getElementById('inAppUrlVideo');
+        const inAppUrlIframe = document.getElementById('inAppUrlIframe');
+        const inAppUrlEmptyHint = document.getElementById('inAppUrlEmptyHint');
+        const inAppUrlExternalLink = document.getElementById('inAppUrlExternalLink');
+
+        const playInAppUrl = (rawUrl) => {
+            const cleanUrl = String(rawUrl || '').trim();
+            if (!cleanUrl || !window.UseasStore) return;
+            const parsed = window.UseasStore.parseVideoInput(cleanUrl);
+            if (!parsed || !parsed.source) {
+                showToast('Please enter a valid video or website URL.', 'warning');
+                return;
+            }
+            if (inAppUrlInput) inAppUrlInput.value = cleanUrl;
+            if (inAppUrlEmptyHint) inAppUrlEmptyHint.style.display = 'none';
+            if (inAppUrlExternalLink) {
+                inAppUrlExternalLink.href = parsed.rawUrl || parsed.videoUrl || cleanUrl;
+                inAppUrlExternalLink.style.display = 'inline-flex';
+            }
+            if (parsed.source === 'direct') {
+                if (inAppUrlIframe) {
+                    inAppUrlIframe.src = '';
+                    inAppUrlIframe.style.display = 'none';
+                }
+                if (inAppUrlVideo) {
+                    inAppUrlVideo.src = parsed.videoUrl;
+                    inAppUrlVideo.style.display = 'block';
+                    const p = inAppUrlVideo.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                }
+            } else {
+                if (inAppUrlVideo) {
+                    inAppUrlVideo.pause();
+                    inAppUrlVideo.removeAttribute('src');
+                    inAppUrlVideo.style.display = 'none';
+                }
+                if (inAppUrlIframe) {
+                    let frameSrc = parsed.videoUrl;
+                    if (parsed.source === 'youtube' && parsed.videoId) {
+                        frameSrc = `https://www.youtube-nocookie.com/embed/${parsed.videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+                    } else if (parsed.source === 'vimeo' && parsed.videoId) {
+                        frameSrc = `https://player.vimeo.com/video/${parsed.videoId}?autoplay=1&dnt=1&title=0&byline=0&portrait=0`;
+                    }
+                    inAppUrlIframe.src = frameSrc;
+                    inAppUrlIframe.style.display = 'block';
+                }
+            }
+        };
+
+        const openInAppUrlModal = (initialUrl = '') => {
+            if (!inAppUrlModal) return;
+            inAppUrlModal.classList.add('active');
+            syncBodyScrollLock();
+            if (initialUrl) {
+                playInAppUrl(initialUrl);
+            } else if (inAppUrlInput) {
+                setTimeout(() => inAppUrlInput.focus(), 80);
+            }
+        };
+
+        const closeInAppUrlModal = () => {
+            if (!inAppUrlModal) return;
+            inAppUrlModal.classList.remove('active');
+            if (inAppUrlVideo) {
+                inAppUrlVideo.pause();
+                inAppUrlVideo.removeAttribute('src');
+                inAppUrlVideo.style.display = 'none';
+            }
+            if (inAppUrlIframe) {
+                inAppUrlIframe.src = '';
+                inAppUrlIframe.style.display = 'none';
+            }
+            if (inAppUrlEmptyHint) inAppUrlEmptyHint.style.display = '';
+            if (inAppUrlExternalLink) inAppUrlExternalLink.style.display = 'none';
+            syncBodyScrollLock();
+        };
+
+        if (openUrlPlayerBtn) openUrlPlayerBtn.addEventListener('click', () => openInAppUrlModal());
+        if (closeInAppUrlModalBtn) closeInAppUrlModalBtn.addEventListener('click', closeInAppUrlModal);
+        if (inAppUrlModal) {
+            inAppUrlModal.addEventListener('click', (e) => {
+                if (e.target === inAppUrlModal) closeInAppUrlModal();
+            });
+        }
+        if (inAppUrlForm) {
+            inAppUrlForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                playInAppUrl(inAppUrlInput ? inAppUrlInput.value : '');
+            });
+        }
+        window.__openInAppUrlPlayer = openInAppUrlModal;
+        window.__closeInAppUrlPlayer = closeInAppUrlModal;
 
         const proctorGateActionBtn = document.getElementById('proctorGateActionBtn');
         if (proctorGateActionBtn) {
@@ -1950,10 +2242,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (customScrubSlider) {
             customScrubSlider.addEventListener('mousedown', () => { isScrubbing = true; });
-            customScrubSlider.addEventListener('touchstart', () => { isScrubbing = true; });
+            customScrubSlider.addEventListener('touchstart', () => { isScrubbing = true; }, { passive: true });
 
             customScrubSlider.addEventListener('keydown', (e) => {
-                if (['ArrowRight', 'ArrowUp', 'PageUp', 'End'].includes(e.key) && !isLessonVideoCompleted) {
+                if (['ArrowRight', 'ArrowUp', 'PageUp', 'End'].includes(e.key) && !isForwardAllowed() && !isLessonVideoCompleted) {
                     e.preventDefault();
                     e.stopPropagation();
                     blockSkipAttempt(getYTDuration());
@@ -1965,7 +2257,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const dur = getYTDuration();
                 if (dur > 0) {
                     const targetSec = (pct / 100) * dur;
-                    if (!isLessonVideoCompleted && targetSec > maxWatchedTime + 0.5) {
+                    if (!isForwardAllowed() && !isLessonVideoCompleted && targetSec > maxWatchedTime + 0.5) {
                         blockSkipAttempt(dur);
                         return;
                     }
@@ -1988,10 +2280,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     const pct = parseFloat(customScrubSlider.value);
                     const targetSec = (pct / 100) * dur;
 
-                    if (!isLessonVideoCompleted && targetSec > maxWatchedTime + 0.5) {
+                    if (!isForwardAllowed() && !isLessonVideoCompleted && targetSec > maxWatchedTime + 0.5) {
                         blockSkipAttempt(dur);
                     } else {
                         latestYtCurrentTime = targetSec;
+                        if (isForwardAllowed()) {
+                            maxWatchedTime = Math.max(maxWatchedTime, targetSec);
+                        }
+                        lastSeekAtMs = Date.now();
                         triggerTopBarShield(4200);
                         sendYTCommand('seekTo', [targetSec, true]);
                     }
@@ -2003,40 +2299,26 @@ document.addEventListener('DOMContentLoaded', () => {
             customScrubSlider.addEventListener('change', commitSeek);
         }
 
-        // Background App / External Website Opening Block + Anti-Inspect while watching course videos
+        // Route external URLs inside in-app player when Play Any URL Inside Portal is enabled
         document.addEventListener('click', (e) => {
-            if (!playerModal || !playerModal.classList.contains('active')) return;
-            if (!activeLesson || (activeLesson.type || 'video') !== 'video' || hasPlayerError) return;
+            if (!isPlayUrlsInsideEnabled()) return;
             const anchor = e.target && e.target.closest ? e.target.closest('a') : null;
             if (!anchor) return;
+            if (anchor.id === 'watchOnYtBtn' || anchor.id === 'openEmbedExternalBtn' || anchor.id === 'inAppUrlExternalLink') {
+                return;
+            }
             const href = (anchor.getAttribute('href') || '').trim();
-            if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+            if (/^https?:\/\//i.test(href)) {
                 e.preventDefault();
                 e.stopPropagation();
-                handleBackgroundSwitchViolation('Opening another website while watching a course video is blocked.');
+                openInAppUrlModal(href);
             }
         }, true);
 
+        // Accurate "Another Tab Opened" pause & notice (replaces noisy mobile/laptop window.blur)
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden && isCurrentlyPlaying) {
-                handleBackgroundSwitchViolation('Switched to another browser tab or minimized window.');
-            }
-        });
-
-        window.addEventListener('blur', () => {
-            setTimeout(() => {
-                if (!isCurrentlyPlaying) return;
-                const now = Date.now();
-                if (now - lastFullscreenToggleMs < 1200 || now - lastPlayClickMs < 1000) return;
-                const activeEl = document.activeElement;
-                if (activeEl && activeEl.tagName === 'IFRAME') return;
-                handleBackgroundSwitchViolation('Switched to another application or external website.');
-            }, 120);
-        });
-
-        document.addEventListener('contextmenu', (e) => {
-            if (playerModal && playerModal.classList.contains('active') && activeLesson && (activeLesson.type || 'video') === 'video') {
-                e.preventDefault();
+            if (document.hidden && isCurrentlyPlaying && isTabNoticeEnabled()) {
+                handleAnotherTabOpened('Another browser tab or window was opened.');
             }
         });
 
@@ -2044,28 +2326,35 @@ document.addEventListener('DOMContentLoaded', () => {
             const tag = e.target?.tagName?.toLowerCase();
             if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
 
+            if (e.key === 'Escape' && inAppUrlModal && inAppUrlModal.classList.contains('active')) {
+                closeInAppUrlModal();
+                return;
+            }
+
             if (playerModal && playerModal.classList.contains('active')) {
                 const upperKey = (e.key || '').toUpperCase();
-                if ((e.ctrlKey || e.metaKey) && ['T', 'N', 'L'].includes(upperKey)) {
-                    e.preventDefault();
-                    handleBackgroundSwitchViolation('Opening a new browser tab or external website is blocked during video playback.');
-                    return;
-                }
-                if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(upperKey)) || (e.ctrlKey && upperKey === 'U')) {
-                    e.preventDefault();
-                    showToast('🚫 Developer tools blocked during course playback.', 'warning');
-                    return;
-                }
                 if (e.code === 'Space' || e.key === ' ' || e.key === 'k' || e.key === 'K') {
                     e.preventDefault();
                     togglePlayPause();
                 } else if (e.key === 'ArrowLeft') {
                     e.preventDefault();
                     rewind10Seconds();
-                } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === 'End' || upperKey === 'L' || (/^[0-9]$/.test(e.key || ''))) {
+                } else if (e.key === 'ArrowRight' || upperKey === 'L') {
                     e.preventDefault();
-                    if (!isLessonVideoCompleted) {
-                        blockSkipAttempt(getYTDuration());
+                    forward10Seconds();
+                } else if (/^[0-9]$/.test(e.key || '')) {
+                    e.preventDefault();
+                    const dur = getYTDuration();
+                    if (dur > 0) {
+                        const targetSec = (parseInt(e.key, 10) / 10) * dur;
+                        if (!isForwardAllowed() && !isLessonVideoCompleted && targetSec > maxWatchedTime + 0.5) {
+                            blockSkipAttempt(dur);
+                        } else {
+                            latestYtCurrentTime = targetSec;
+                            if (isForwardAllowed()) maxWatchedTime = Math.max(maxWatchedTime, targetSec);
+                            lastSeekAtMs = Date.now();
+                            sendYTCommand('seekTo', [targetSec, true]);
+                        }
                     }
                 } else if (e.key === 'm' || e.key === 'M') {
                     e.preventDefault();
@@ -2253,6 +2542,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 activeNoItemAnim = null;
             }
 
+            const stillLoading = !searchQuery &&
+                activeCategory === 'all' &&
+                window.UseasStore &&
+                typeof window.UseasStore.hasLoadedCourses === 'function' &&
+                !window.UseasStore.hasLoadedCourses();
+
+            if (stillLoading) {
+                coursesGrid.innerHTML = `
+                    <div class="courses-loading-card">
+                        <i class="fa-solid fa-spinner fa-spin"></i>
+                        <span>Loading courses...</span>
+                    </div>
+                `;
+                return;
+            }
+
             coursesGrid.innerHTML = `
                 <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: 3rem 1rem;">
                     <div id="lottieNoItemWrap" style="width: 280px; height: 220px; margin: 0 auto; display: flex; align-items: center; justify-content: center;"></div>
@@ -2373,7 +2678,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!lockedModal) return;
 
         lockedModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        syncBodyScrollLock();
 
         if (activeLockedAnim) {
             try { activeLockedAnim.destroy(); } catch (e) {}
@@ -2407,7 +2712,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function closeLockedModal() {
         if (!lockedModal) return;
         lockedModal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+        syncBodyScrollLock();
         if (activeLockedAnim) {
             try { activeLockedAnim.destroy(); } catch (e) {}
             activeLockedAnim = null;
@@ -2495,7 +2800,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const authModal = document.getElementById('authModal');
                 if (authModal) {
                     authModal.classList.add('active');
-                    document.body.style.overflow = 'hidden';
+                    syncBodyScrollLock();
                 }
             }
         });
@@ -2531,14 +2836,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (courseRegisterModal) {
             courseRegisterModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncBodyScrollLock();
         }
     }
 
     function closeCourseRegistrationModal() {
         if (courseRegisterModal) {
             courseRegisterModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
+            syncBodyScrollLock();
         }
     }
 
@@ -2644,7 +2949,7 @@ document.addEventListener('DOMContentLoaded', () => {
         playlistRenderLimit = Math.max(PLAYLIST_CHUNK_SIZE, foundIdx + 40);
 
         playerModal.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        syncBodyScrollLock();
 
         const playerMainEl = playerModal.querySelector('.player-main');
         if (playerMainEl) playerMainEl.scrollTop = 0;
@@ -2670,6 +2975,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const textView = document.getElementById('textArticleView');
         const testView = document.getElementById('testOverviewView');
         const proctorPanel = document.getElementById('videoProctorPanel');
+        const openEmbedExternalBtn = document.getElementById('openEmbedExternalBtn');
+        const customScrubContainer = document.getElementById('customScrubContainer');
+        const controlsLeftGroup = document.querySelector('#customVideoControlsBar .controls-left-group');
 
         stopCustomTimeTracker();
         hideProctorGate();
@@ -2698,14 +3006,11 @@ document.addEventListener('DOMContentLoaded', () => {
             setYtPassthrough(false);
             const fallbackCard = document.getElementById('restrictedFallbackCard');
             const controlsBar = document.getElementById('customVideoControlsBar');
-            const bigCenterBtn = document.getElementById('bigCenterPlayBtn');
             if (fallbackCard) fallbackCard.style.display = 'none';
             if (controlsBar) controlsBar.style.display = 'flex';
-            if (bigCenterBtn) bigCenterBtn.style.display = 'flex';
 
             if (videoContainer) videoContainer.style.display = 'flex';
             if (videoWrap) videoWrap.style.display = 'block';
-            if (proctorPanel) proctorPanel.style.display = 'block';
             if (textView) textView.style.display = 'none';
             if (testView) testView.style.display = 'none';
 
@@ -2716,6 +3021,7 @@ document.addEventListener('DOMContentLoaded', () => {
             maxWatchedTime = isLessonDone ? 999999 : (savedTimestamp || 0);
             actualWatchedSeconds = isLessonDone ? 0 : (savedTimestamp || 0);
             lastWatchTickMs = Date.now();
+            lastSeekAtMs = Date.now();
             skipViolationCount = 0;
             lastSkipBlockedAlertMs = 0;
             backgroundViolationCount = 0;
@@ -2743,23 +3049,39 @@ document.addEventListener('DOMContentLoaded', () => {
             ytCurrentHost = 'https://www.youtube-nocookie.com';
             directFallbackMsgReceived = false;
 
+            const isEmbedSource = activeVideoSource === 'embed';
+            if (proctorPanel) proctorPanel.style.display = isEmbedSource ? 'none' : 'block';
+            if (customScrubContainer) customScrubContainer.style.display = isEmbedSource ? 'none' : 'flex';
+            if (controlsLeftGroup) controlsLeftGroup.style.display = isEmbedSource ? 'none' : 'flex';
+            if (openEmbedExternalBtn) {
+                const extHref = parsedVideo.rawUrl || lesson.videoUrl || '';
+                if (isEmbedSource && extHref) {
+                    openEmbedExternalBtn.href = extHref;
+                    openEmbedExternalBtn.style.display = 'inline-flex';
+                } else {
+                    openEmbedExternalBtn.style.display = 'none';
+                }
+            }
+
             clearPlayWatchdog();
             userPlayRequested = false;
             isCurrentlyPlaying = false;
             updatePlayPauseUI(false);
             updatePausedMask(false, activeVideoSource === 'youtube' ? 'Click Play to Start Lesson' : 'Ad-Free Course Video');
+            syncSiteSettingsAndAccess();
 
             if (activeVideoSource === 'direct') {
                 resetVideoIframeElement('none', 'div');
                 if (nativeCourseVideo) {
                     nativeCourseVideo.style.display = 'block';
-                    nativeCourseVideo.src = lesson.videoUrl || parsedVideo.videoUrl || '';
+                    nativeCourseVideo.src = parsedVideo.videoUrl || lesson.videoUrl || '';
                     nativeCourseVideo.load();
                     const playPromise = nativeCourseVideo.play();
                     if (playPromise && typeof playPromise.catch === 'function') {
                         playPromise.catch(() => {});
                     }
                 }
+                startCustomTimeTracker();
             } else if (activeVideoSource === 'vimeo') {
                 if (nativeCourseVideo) {
                     nativeCourseVideo.pause();
@@ -2771,6 +3093,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     const vimeoTimeHash = pendingResumeTimestamp > 2 ? `#t=${Math.floor(pendingResumeTimestamp)}s` : '';
                     freshIframe.src = `https://player.vimeo.com/video/${currentVideoId}?api=1&autoplay=1&dnt=1&title=0&byline=0&portrait=0${vimeoTimeHash}`;
                 }
+                startCustomTimeTracker();
+            } else if (activeVideoSource === 'embed') {
+                if (nativeCourseVideo) {
+                    nativeCourseVideo.pause();
+                    nativeCourseVideo.removeAttribute('src');
+                    nativeCourseVideo.style.display = 'none';
+                }
+                const freshIframe = resetVideoIframeElement('block', 'iframe');
+                if (freshIframe) {
+                    freshIframe.src = parsedVideo.videoUrl || lesson.videoUrl || '';
+                }
+                // Embedded web/Drive/Loom players are self-contained inside the iframe; mark complete so next step unlocks smoothly
+                if (!isLessonDone) {
+                    isLessonVideoCompleted = true;
+                    window.UseasStore.toggleLessonComplete(activeCourse.id, lesson.id, true);
+                }
             } else {
                 if (nativeCourseVideo) {
                     nativeCourseVideo.pause();
@@ -2778,9 +3116,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     nativeCourseVideo.style.display = 'none';
                 }
                 initYTPlayer(currentVideoId);
+                startCustomTimeTracker();
             }
-
-            startCustomTimeTracker();
         } else if (type === 'text') {
             if (videoContainer) videoContainer.style.display = 'none';
             if (proctorPanel) proctorPanel.style.display = 'none';
@@ -3253,7 +3590,7 @@ document.addEventListener('DOMContentLoaded', () => {
         userPlayRequested = false;
         isCurrentlyPlaying = false;
         resetVideoIframeElement('none', 'div');
-        document.body.style.overflow = 'auto';
+        syncBodyScrollLock();
         renderCourses();
     }
 
@@ -3340,7 +3677,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function openAuthModal(mode = 'login') {
             if (!authModal) return;
             authModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncBodyScrollLock();
             switchAuthTab(mode);
         }
 
@@ -3349,7 +3686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function closeAuthModal() {
             if (!authModal) return;
             authModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
+            syncBodyScrollLock();
             hideAuthError();
         }
 
@@ -3554,13 +3891,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             changePasswordModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            syncBodyScrollLock();
         }
 
         function closeChangePasswordModal() {
             if (!changePasswordModal) return;
             changePasswordModal.classList.remove('active');
-            document.body.style.overflow = 'auto';
+            syncBodyScrollLock();
             hideCpError();
         }
 
@@ -3667,8 +4004,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         syncAbhyasLoginVisibility();
+        syncSiteSettingsAndAccess();
         window.addEventListener('site-settings-updated', () => {
             syncAbhyasLoginVisibility();
+            syncSiteSettingsAndAccess();
             if (!isAbhyasLoginPublished() && abhyasFormContainer && abhyasFormContainer.style.display !== 'none') {
                 switchAuthTab('login');
             }
