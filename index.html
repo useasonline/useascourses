@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Superadmin Portal - useas Courses</title>
+    <title>useas - Best Courses For You | Free Learning Platform</title>
+    <meta name="description" content="Discover top video courses, master web development, programming, and design with interactive video player and progress tracking.">
     <link rel="stylesheet" href="styles.css">
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- EmailJS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 </head>
 <body>
 
@@ -14,1015 +17,810 @@
     <div class="ambient-orb-1"></div>
     <div class="ambient-orb-2"></div>
 
-    <!-- Superadmin Access Login Gate -->
-    <div id="adminLoginGate" class="modal-overlay active" style="z-index: 5000; background: rgba(15, 23, 42, 0.85);">
-        <div class="auth-card" style="max-width: 440px; padding: 2.5rem 2rem; text-align: center;">
-            <div class="brand-logo" style="width: 56px; height: 56px; font-size: 1.5rem; margin: 0 auto 1rem auto; background: linear-gradient(135deg, var(--accent-cyan), var(--primary));">
-                <i class="fa-solid fa-user-shield"></i>
-            </div>
-            <h2 class="auth-title" style="font-size: 1.6rem;">Superadmin Portal Access</h2>
-            <p class="auth-subtitle" style="margin-bottom: 1.5rem;">Sign in with superadmin credentials to manage courses and student accounts.</p>
-
-            <div id="adminLoginError" class="auth-error-box" style="display: none; text-align: left;"></div>
-
-            <form id="adminLoginForm" class="auth-form" style="text-align: left;" novalidate>
-                <div class="form-group">
-                    <label class="form-label" for="adminLoginEmailInput">
-                        <i class="fa-solid fa-envelope"></i> Superadmin Email
-                    </label>
-                    <input type="email" id="adminLoginEmailInput" class="form-input" placeholder="developers.ssr.in@gmail.com" autocomplete="username" required>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="adminLoginPasswordInput">
-                        <i class="fa-solid fa-lock"></i> Superadmin Password
-                    </label>
-                    <div style="position: relative; display: flex; align-items: center;">
-                        <input type="password" id="adminLoginPasswordInput" class="form-input" placeholder="Enter superadmin password" autocomplete="current-password" style="padding-right: 2.6rem;" required>
-                        <button type="button" id="adminLoginPasswordToggle" title="Show / Hide Password" aria-label="Show or hide password" style="position: absolute; right: 0.65rem; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem;">
-                            <i class="fa-solid fa-eye"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <button type="submit" id="adminLoginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
-                    <i class="fa-solid fa-right-to-bracket"></i> Unlock Superadmin Portal
-                </button>
-            </form>
-
-            <div class="auth-divider" style="margin: 1.15rem 0;">
-                <span>OR</span>
-            </div>
-
-            <button type="button" id="adminGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
-                <i class="fa-brands fa-google"></i> Sign In with Google (Superadmin)
-            </button>
-
-            <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
-                <a href="index.html" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
-                    <i class="fa-solid fa-arrow-left"></i> Back to User Course Portal
-                </a>
-            </div>
-        </div>
-    </div>
-
     <!-- Header / Navigation -->
-    <header class="navbar">
+    <header class="navbar" id="mainNavbar">
         <div class="nav-container">
-            <a href="admin.html" class="brand">
-                <div class="brand-logo" style="background: linear-gradient(135deg, var(--accent-cyan), var(--primary));">
-                    <i class="fa-solid fa-user-shield"></i>
+            <a href="index.html" class="brand" title="useas - Best Courses For You">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
                 </div>
                 <div class="brand-text-group">
                     <div class="brand-text">useas</div>
-                    <div class="brand-subtext"><span class="subtext-dot"></span> SUPERADMIN PORTAL</div>
+                    <div class="brand-subtext">BEST COURSES FOR YOU</div>
                 </div>
             </a>
-            
-            <div class="nav-actions" style="gap: 0.75rem; flex-wrap: wrap;">
-                <button type="button" id="directSyncBadge" class="direct-sync-pill" title="Direct real-time sync active across all devices — click to refresh now">
-                    <i class="fa-solid fa-bolt"></i> <span>Direct Live Sync</span>
-                </button>
 
-                <!-- Superadmin Profile & Settings Button -->
-                <button id="openAdminSettingsBtn" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem 0.35rem 0.45rem; border-radius: var(--radius-full);">
-                    <img id="navAdminPhoto" src="" alt="Superadmin" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: none; border: 1.5px solid var(--primary);">
-                    <div id="navAdminAvatarFallback" style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #fff; font-size: 0.78rem; font-weight: 800; display: flex; align-items: center; justify-content: center;">S</div>
-                    <span id="navAdminNameText" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Superadmin Settings</span>
-                    <i class="fa-solid fa-gear" style="font-size: 0.8rem; opacity: 0.75;"></i>
-                </button>
-
-                <a href="index.html" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-graduation-cap"></i> User Course Portal
+            <!-- Center Navigation Links -->
+            <nav class="nav-menu">
+                <a href="#mainNavbar" id="navExploreCourses" class="nav-link active">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Explore Courses</span>
                 </a>
+                <a href="#topCoursesSection" id="navTopCourses" class="nav-link">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
+                    <span>Top Courses</span>
+                </a>
+            </nav>
 
-                <button id="adminLogoutBtn" class="btn btn-danger btn-sm" title="Lock Superadmin Portal">
-                    <i class="fa-solid fa-right-from-bracket"></i>
+            <div class="nav-actions">
+                <button id="authOpenBtn" class="btn btn-primary btn-sm nav-cta-btn" type="button">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Student Login / Signup</span>
                 </button>
+                <div id="userHeaderProfile" class="user-profile-wrap" style="display: none;">
+                    <button id="profileAvatarBtn" class="profile-avatar-btn" title="View Profile" type="button" aria-expanded="false">
+                        <span id="navAvatarLetter" class="avatar-letter">S</span>
+                    </button>
+
+                    <!-- Profile Dropdown Card -->
+                    <div id="profileDropdown" class="profile-dropdown">
+                        <div class="profile-dropdown-header">
+                            <div class="profile-dropdown-avatar">
+                                <span id="dropdownAvatarLetter" class="avatar-letter">S</span>
+                            </div>
+                            <div class="profile-dropdown-info">
+                                <h4 id="dropdownStudentName" class="profile-dropdown-name">Student Name</h4>
+                                <p id="dropdownStudentEmail" class="profile-dropdown-email">student@example.com</p>
+                                <span id="dropdownSucBadge" class="suc-pill">SUC10045</span>
+                            </div>
+                        </div>
+                        <div class="profile-dropdown-divider"></div>
+                        <div class="profile-dropdown-actions">
+                            <button id="openChangePasswordBtn" class="btn dropdown-action-btn" type="button">
+                                <i class="fa-solid fa-key"></i> Change Password
+                            </button>
+                            <button id="logoutBtn" class="btn btn-danger dropdown-logout-btn" type="button">
+                                <i class="fa-solid fa-right-from-bracket"></i> Log Out
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
-    <!-- Main Superadmin Container -->
-    <main id="adminMainContent" class="container" style="display: none;">
-        <!-- Compact Medium Superadmin Hero Header -->
-        <section class="hero admin-hero-compact">
-            <div>
-                <div class="hero-badge" style="margin-bottom: 0.35rem;">
-                    <i class="fa-solid fa-shield-halved"></i> Superadmin Workspace
-                </div>
-                <h1 class="hero-title admin-hero-title">Superadmin <span>Control &amp; Management Portal</span></h1>
-                <p class="hero-subtitle admin-hero-subtitle">
-                    Create courses, publish photos &amp; videos directly, and manage all student accounts.
-                </p>
-            </div>
-        </section>
-
-        <!-- Analytics Stat Cards -->
-        <section class="admin-stats-grid">
-            <div class="stat-card">
-                <div class="stat-icon">
-                    <i class="fa-solid fa-book-bookmark"></i>
-                </div>
-                <div>
-                    <div id="statTotalCourses" class="stat-val">0</div>
-                    <div class="stat-label">Total Courses</div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);">
-                    <i class="fa-solid fa-video"></i>
-                </div>
-                <div>
-                    <div id="statTotalLessons" class="stat-val">0</div>
-                    <div class="stat-label">Total Lessons</div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-green);">
-                    <i class="fa-solid fa-tags"></i>
-                </div>
-                <div>
-                    <div id="statTotalCategories" class="stat-val">0</div>
-                    <div class="stat-label">Active Categories</div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;">
-                    <i class="fa-solid fa-users"></i>
-                </div>
-                <div>
-                    <div id="statTotalRegistrations" class="stat-val">0</div>
-                    <div class="stat-label">Student Accounts</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Global Smooth Playback, Skip Blocking, Another Tab, URL & Device Access Controls -->
-        <section class="admin-toggles-grid">
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon">
-                        <i class="fa-solid fa-id-badge"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Abhyas SUC Login Button</div>
-                        <div id="adminAbhyasLoginStatusText" class="admin-abhyas-publish-sub">
-                            Hidden from customer login &amp; sign up screens.
-                        </div>
-                    </div>
-                </div>
-                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                    <button type="button" id="adminOpenAbhyasUrlToolBtn" class="btn btn-secondary btn-sm" title="Encode or Decode Abhyas SUC URL Link">
-                        <i class="fa-solid fa-link"></i> Encode / Decode URL
-                    </button>
-                    <button type="button" id="adminToggleAbhyasLoginBtn" class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-globe"></i> Publish to Customer
-                    </button>
-                </div>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
-                        <i class="fa-solid fa-id-card"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Student SUC Code Field</div>
-                        <div id="adminSucFieldStatusText" class="admin-abhyas-publish-sub">
-                            Hidden — Students use Email or Name &amp; Password.
-                        </div>
-                    </div>
-                </div>
-                <button type="button" id="adminToggleSucFieldBtn" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-eye"></i> Show SUC Code
-                </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
-                        <i class="fa-solid fa-sliders"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Smooth, Video Skip &amp; Another Tab</div>
-                        <div id="adminSmoothSuiteStatusText" class="admin-abhyas-publish-sub">
-                            All Active — Smooth scroll, skip protection &amp; another-tab alert enabled.
-                        </div>
-                    </div>
-                </div>
-                <button type="button" id="adminToggleSmoothSuiteBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-shield-halved"></i> All Protection On
-                </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(239, 68, 68, 0.12); color: #dc2626;">
-                        <i class="fa-solid fa-ban"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Video Skip Blocking</div>
-                        <div id="adminVideoForwardStatusText" class="admin-abhyas-publish-sub">
-                            Strict Mode — Forward skipping is blocked until video is watched.
-                        </div>
-                    </div>
-                </div>
-                <button type="button" id="adminToggleVideoForwardBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-lock"></i> Skip Blocked
-                </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
-                        <i class="fa-solid fa-mobile-screen-button"></i>
-                    </div>
-                    <div>
-                        <div class="admin-abhyas-publish-title">Mobile &amp; Laptop Access</div>
-                        <div id="adminDeviceAccessStatusText" class="admin-abhyas-publish-sub">
-                            Enabled — Both mobile phone &amp; laptop/desktop access active.
-                        </div>
-                    </div>
-                </div>
-                <button type="button" id="adminToggleDeviceAccessBtn" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-check"></i> Mobile &amp; Laptop On
-                </button>
-            </div>
-
-            <div class="admin-abhyas-publish-bar">
-                <div class="admin-abhyas-publish-info">
-                    <div class="admin-abhyas-publish-icon" style="background: rgba(168, 85, 247, 0.12); color: #9333ea;">
-                        <i class="fa-solid fa-globe"></i>
-                    </div>
-                    <div style="flex: 1; min-width: 0;">
-                        <div class="admin-abhyas-publish-title">
-                            Site Embed, Video &amp; Smooth Mode
-                            <a id="adminOpenUseasSiteLink" href="https://www.useas.online/" target="_blank" rel="noopener noreferrer" class="admin-inline-site-pill" title="Preview https://www.useas.online/ inside Admin">
-                                <i class="fa-solid fa-arrow-up-right-from-square"></i> https://www.useas.online/
-                            </a>
-                        </div>
-                        <div id="adminUseasSiteStatusText" class="admin-abhyas-publish-sub">
-                            Active — Loads cleanly under https://www.useas.online/ with smooth video &amp; scrolling.
-                        </div>
-                        <input type="url" id="adminPortalSiteUrlInput" class="admin-inline-site-input" value="https://www.useas.online/" placeholder="https://www.useas.online/" aria-label="Configured website URL">
-                    </div>
-                </div>
-                <button type="button" id="adminToggleUseasSiteBtn" class="btn btn-success btn-sm" title="One button to control site embed, video playing & smooth scrolling">
-                    <i class="fa-solid fa-check"></i> useas.online On
-                </button>
-            </div>
-        </section>
-
-        <!-- Superadmin Section Switcher -->
-        <section class="admin-view-switcher" role="tablist" aria-label="Superadmin Workspace Sections">
-            <button id="tabAllCoursesBtn" class="admin-view-tab active" type="button" role="tab" aria-selected="true" data-tab="courses">
-                <i class="fa-solid fa-book-open"></i>
-                <span>All Courses</span>
-                <span id="tabCoursesCount" class="admin-tab-count">0</span>
-            </button>
-            <button id="tabRegistrationsBtn" class="admin-view-tab" type="button" role="tab" aria-selected="false" data-tab="registrations">
-                <i class="fa-solid fa-id-card"></i>
-                <span>Student Accounts</span>
-                <span id="tabRegistrationsCount" class="admin-tab-count">0</span>
-            </button>
-        </section>
-
-        <!-- Courses Management Table Card -->
-        <section id="adminCoursesSection" class="admin-card">
-            <div class="table-header-row" style="flex-wrap: wrap; gap: 1rem;">
-                <div>
-                    <h2 style="font-family: var(--font-heading); font-size: 1.4rem;">All Courses</h2>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">Manage existing courses or add new video playlists — synced live to all devices.</p>
-                </div>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                    <button id="resetDemoBtn" class="btn btn-danger btn-sm" title="Clear all courses from Superadmin Portal">
-                        <i class="fa-solid fa-trash-can"></i> Clear All Courses
-                    </button>
-                    <button id="openAddCourseBtn" class="btn btn-primary">
-                        <i class="fa-solid fa-plus"></i> Add New Course
-                    </button>
-                </div>
-            </div>
-
-            <!-- Table -->
-            <div class="table-responsive">
-                <table class="custom-table">
-                    <thead>
-                        <tr>
-                            <th>Thumbnail</th>
-                            <th>Course Name</th>
-                            <th>Category</th>
-                            <th>Level</th>
-                            <th>Videos</th>
-                            <th>Display Setup</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminCoursesTableBody">
-                        <!-- Populated by admin.js -->
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Student Course Registrations & Abhyas Lookup Card -->
-        <section id="adminRegistrationsSection" class="admin-card" style="display: none;">
-            <!-- Admin Abhyas Student Lookup (Name, SUC Code, Email ID, Group) -->
-            <div class="admin-abhyas-lookup-card">
-                <div class="admin-abhyas-lookup-head">
-                    <div>
-                        <h3 style="font-family: var(--font-heading); font-size: 1.1rem; margin: 0;">
-                            <i class="fa-solid fa-magnifying-glass" style="color: var(--primary);"></i> Abhyas Student Details Lookup
-                        </h3>
-                        <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.2rem 0 0;">
-                            Enter a 10-digit Abhyas SUC code to fetch Name, SUC Code, Email ID, and Group.
-                        </p>
-                    </div>
-                    <form id="adminAbhyasLookupForm" class="admin-abhyas-lookup-form">
-                        <input type="text" id="adminAbhyasSucInput" class="form-control" inputmode="numeric" placeholder="10-digit SUC code (e.g. 2546640496)" required>
-                        <button type="submit" id="adminAbhyasFetchBtn" class="btn btn-primary btn-sm" style="white-space: nowrap;">
-                            <i class="fa-solid fa-search"></i> Fetch Details
-                        </button>
-                    </form>
-                </div>
-
-                <div id="adminAbhyasErrorBox" class="auth-error-box" style="display: none; margin-top: 0.85rem; margin-bottom: 0;"></div>
-
-                <div id="adminAbhyasResultCard" class="admin-abhyas-result-grid" style="display: none;">
-                    <div class="admin-abhyas-field">
-                        <span class="detail-label">Name</span>
-                        <strong id="adminAbhyasName" class="detail-value">-</strong>
-                    </div>
-                    <div class="admin-abhyas-field">
-                        <span class="detail-label">SUC Code</span>
-                        <strong id="adminAbhyasSuc" class="detail-value-highlight">-</strong>
-                    </div>
-                    <div class="admin-abhyas-field">
-                        <span class="detail-label">Email ID</span>
-                        <strong id="adminAbhyasEmail" class="detail-value">-</strong>
-                    </div>
-                    <div class="admin-abhyas-field">
-                        <span class="detail-label">Group</span>
-                        <strong id="adminAbhyasGroup" class="detail-value">-</strong>
-                    </div>
-                </div>
-            </div>
-
-            <div class="table-header-row" style="flex-wrap: wrap; gap: 0.85rem; margin-top: 1.15rem;">
-                <div>
-                    <h2 style="font-family: var(--font-heading); font-size: 1.2rem; margin: 0;">
-                        <i class="fa-solid fa-id-card" style="color: var(--primary);"></i> Student Accounts &amp; Registered Courses
-                    </h2>
-                    <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.15rem 0 0;">
-                        All user accounts created on any device or by Superadmin appear here live. Click courses badge to inspect, or Edit / Delete.
+    <!-- Main Content Area -->
+    <main class="container">
+        <!-- Hero Showcase -->
+        <section class="hero-showcase">
+            <div class="hero-header-row">
+                <div class="hero-copy">
+                    <div class="hero-kicker">Interactive Video Learning Studio</div>
+                    <h1 class="hero-title">Master New Skills With <span>Best Courses For You</span></h1>
+                    <p class="hero-subtitle">
+                        Learn through focused video lessons, timed study notes, and verified exams built to track every second of progress.
                     </p>
                 </div>
-                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-                    <input type="text" id="adminRegSearchInput" class="form-control" style="max-width: 260px; padding: 0.52rem 0.85rem; font-size: 0.84rem;" placeholder="Search Name, SUC, Email, Course...">
-                    <button type="button" id="openAddStudentModalBtn" class="btn btn-primary btn-sm" style="white-space: nowrap;">
-                        <i class="fa-solid fa-user-plus"></i> Add User Account
-                    </button>
+                <div class="hero-cta-row">
+                    <a href="#topCoursesSection" id="heroBrowseBtn" class="btn btn-primary hero-primary-btn">
+                        <span>Browse All Courses</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
                 </div>
             </div>
+            <div class="hero-carousel-panel" aria-label="Top Courses Scrolling Showcase">
+                <div class="hero-carousel-head">
+                    <span class="hero-carousel-label"><i class="fa-solid fa-fire"></i> Top Courses</span>
+                    <span class="hero-carousel-hint">Hover to pause · Click to open</span>
+                </div>
+                <div class="hero-carousel-viewport">
+                    <div id="heroCoursesTrack" class="hero-carousel-track">
+                        <!-- Dynamically populated by app.js -->
+                    </div>
+                </div>
+            </div>
+        </section>
 
-            <!-- Registrations Table -->
-            <div class="table-responsive">
-                <table class="custom-table admin-reg-table">
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>SUC Code</th>
-                            <th>College</th>
-                            <th>Email ID</th>
-                            <th>Group / Study</th>
-                            <th>Registered Courses</th>
-                            <th style="text-align: right;">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminRegistrationsTableBody">
-                        <!-- Populated by admin.js -->
-                    </tbody>
-                </table>
+        <!-- Search & Category Filter Controls -->
+        <section id="catalogControls" class="filter-bar">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="searchInput" placeholder="Search courses or topics...">
+            </div>
+            <div id="categoryContainer" class="category-tags" aria-label="Course Categories"></div>
+        </section>
+
+        <!-- Course Cards Grid -->
+        <section id="topCoursesSection" class="courses-section">
+            <div class="section-heading-row">
+                <h2 class="section-heading">Top Courses</h2>
+                <span id="coursesCountLabel" class="section-count-text">0 courses</span>
+            </div>
+            <div id="coursesGrid" class="courses-grid">
+                <!-- Dynamically populated by app.js -->
             </div>
         </section>
     </main>
 
-    <!-- Superadmin Profile, Photo & Password Settings Modal -->
-    <div id="adminSettingsModal" class="modal-overlay">
-        <div class="form-modal-content" style="max-width: 500px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
-                <h3 style="font-family: var(--font-heading); font-size: 1.35rem;">
-                    <i class="fa-solid fa-user-gear" style="color: var(--primary);"></i> Superadmin Profile &amp; Security
-                </h3>
-                <button id="closeAdminSettingsBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <form id="adminSettingsForm">
-                <!-- Profile Photo Upload & Preview -->
-                <div style="display: flex; align-items: center; gap: 1.25rem; background: #f8fafc; padding: 1rem; border-radius: 16px; border: 1px solid rgba(99, 102, 241, 0.15); margin-bottom: 1.25rem;">
-                    <div style="position: relative; width: 68px; height: 68px; flex-shrink: 0;">
-                        <img id="settingsAdminPhotoPreview" src="" alt="Admin Photo" style="width: 68px; height: 68px; border-radius: 50%; object-fit: cover; display: none; border: 2px solid var(--primary);">
-                        <div id="settingsAdminAvatarFallback" style="width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #fff; font-size: 1.6rem; font-weight: 800; display: flex; align-items: center; justify-content: center;">A</div>
-                    </div>
-                    <div style="flex: 1;">
-                        <label style="font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 0.35rem;">Admin Profile Photo</label>
-                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                            <label for="adminPhotoFileInput" class="btn btn-secondary btn-sm" style="cursor: pointer; margin: 0;">
-                                <i class="fa-solid fa-camera"></i> Upload Photo
-                            </label>
-                            <input type="file" id="adminPhotoFileInput" accept="image/*" style="display: none;">
-                            <button type="button" id="removeAdminPhotoBtn" class="btn btn-danger btn-sm" style="display: none;">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                        <input type="url" id="adminPhotoUrlInput" class="form-control" placeholder="Or paste image URL..." style="margin-top: 0.5rem; padding: 0.45rem 0.75rem; font-size: 0.82rem;">
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="adminEmailSettingInput"><i class="fa-solid fa-envelope"></i> Admin Login Email / Username *</label>
-                    <input type="text" id="adminEmailSettingInput" class="form-control" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="adminNameSettingInput"><i class="fa-solid fa-id-badge"></i> Admin Display Name *</label>
-                    <input type="text" id="adminNameSettingInput" class="form-control" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="adminNewPasswordInput"><i class="fa-solid fa-key"></i> New Admin Password (leave blank to keep current)</label>
-                    <input type="password" id="adminNewPasswordInput" class="form-control" placeholder="Enter new password">
-                </div>
-
-                <div class="form-group">
-                    <label for="adminConfirmPasswordInput"><i class="fa-solid fa-shield-check"></i> Confirm New Password</label>
-                    <input type="password" id="adminConfirmPasswordInput" class="form-control" placeholder="Re-enter new password">
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
-                    <button type="button" id="cancelAdminSettingsBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-floppy-disk"></i> Save Changes
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Create/Edit Course Modal -->
-    <div id="courseModal" class="modal-overlay">
-        <div class="form-modal-content">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
-                <h3 id="courseModalTitle" style="font-family: var(--font-heading); font-size: 1.35rem;">Add New Course</h3>
-                <button id="closeCourseModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <form id="courseForm">
-                <input type="hidden" id="courseIdInput">
-
-                <div class="form-group">
-                    <label for="courseTitleInput">Course Title *</label>
-                    <input type="text" id="courseTitleInput" class="form-control" placeholder="e.g. Master React & Tailwind" required>
-                </div>
-
-                <div class="admin-form-grid-2">
-                    <div class="form-group">
-                        <label for="courseCategoryInput">Category *</label>
-                        <input type="text" id="courseCategoryInput" class="form-control" placeholder="e.g. Web Development" required list="categoryList">
-                        <datalist id="categoryList">
-                            <option value="Web Development"></option>
-                            <option value="Programming"></option>
-                            <option value="Design & Frontend"></option>
-                            <option value="Data Science"></option>
-                        </datalist>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="courseLevelInput">Skill Level</label>
-                        <select id="courseLevelInput" class="form-control">
-                            <option value="Beginner">Beginner</option>
-                            <option value="Intermediate">Intermediate</option>
-                            <option value="Advanced">Advanced</option>
-                            <option value="All Levels" selected>All Levels</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="courseThumbInput">Course Thumbnail Image (Upload from Device or Paste Image URL)</label>
-                    <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
-                        <input type="text" id="courseThumbInput" class="form-control" style="flex: 1; min-width: 220px;" placeholder="https://... or upload an image file">
-                        <input type="file" id="courseThumbFileInput" accept="image/*" style="display: none;">
-                        <button type="button" id="courseThumbUploadBtn" class="btn btn-secondary btn-sm" style="white-space: nowrap;">
-                            <i class="fa-solid fa-cloud-arrow-up"></i> Upload Image
-                        </button>
-                        <button type="button" id="courseThumbClearBtn" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
-                            <i class="fa-solid fa-xmark"></i> Clear
-                        </button>
-                    </div>
-                    <div id="courseThumbPreviewWrap" style="margin-top: 0.65rem; display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
-                        <img id="courseThumbPreview" src="" alt="Thumbnail Preview" referrerpolicy="no-referrer" style="width: 112px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(15, 23, 42, 0.1); background: #e2e8f0; flex-shrink: 0;">
-                        <div style="min-width: 0;">
-                            <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-main);">Live Course Card Preview</div>
-                            <div id="courseThumbStatusText" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.15rem;">
-                                Supports uploaded JPG/PNG/WebP images, direct image URLs, Google Drive links, or YouTube links.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="courseDescInput">Course Description *</label>
-                    <textarea id="courseDescInput" class="form-control" placeholder="Provide a brief summary of what students will learn..." required></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label><i class="fa-solid fa-sliders"></i> Homepage Display Setup</label>
-                    <div class="admin-modal-toggles">
-                        <label class="admin-toggle-option" for="courseIsTopInput">
-                            <input type="checkbox" id="courseIsTopInput">
-                            <div>
-                                <span class="admin-toggle-title"><i class="fa-solid fa-fire"></i> Set as Top Course</span>
-                                <span class="admin-toggle-sub">Pins this course first in the Top Courses catalog</span>
-                            </div>
-                        </label>
-                        <label class="admin-toggle-option" for="courseIsScrollingInput">
-                            <input type="checkbox" id="courseIsScrollingInput" checked>
-                            <div>
-                                <span class="admin-toggle-title"><i class="fa-solid fa-film"></i> Show in Scrolling Banner</span>
-                                <span class="admin-toggle-sub">Includes this course in the top auto-scrolling strip</span>
-                            </div>
-                        </label>
-                        <label class="admin-toggle-option" for="courseIsPublishedInput" style="grid-column: 1 / -1;">
-                            <input type="checkbox" id="courseIsPublishedInput" checked>
-                            <div>
-                                <span class="admin-toggle-title"><i class="fa-solid fa-globe"></i> Publish Course to Users (Abhyas Login)</span>
-                                <span class="admin-toggle-sub">Makes this course live on the student portal with Abhyas SUC access</span>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="form-group" id="initialVideoGroup" style="background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.25); padding: 1rem; border-radius: var(--radius-md); margin-top: 1rem;">
-                    <label for="initialVideoUrlInput" style="color: var(--primary-dark);">
-                        <i class="fa-solid fa-video"></i> First Course Video URL (Direct MP4/WebM, Vimeo, or YouTube — Optional)
-                    </label>
-                    <input type="text" id="initialVideoUrlInput" class="form-control" placeholder="https://.../lesson.mp4 or Vimeo / YouTube URL (Optional)">
-                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem;">
-                        For 100% ad-free playback, use a Direct MP4/WebM URL or Vimeo link. YouTube links may show YouTube's own ads.
-                    </div>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
-                    <button type="button" id="cancelCourseBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save & Manage Videos</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Manage Videos / Lessons Modal -->
-    <div id="lessonsModal" class="modal-overlay">
-        <div class="form-modal-content" style="max-width: 840px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
-                <div>
-                    <h3 id="manageCourseTitle" style="font-family: var(--font-heading); font-size: 1.35rem;">Manage Course Content & Lessons</h3>
-                    <span id="manageCourseCategory" class="badge-category" style="position: static; display: inline-block; margin-top: 0.25rem;">Category</span>
-                </div>
-                <button id="closeLessonsModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <!-- Add / Edit Lesson Container -->
-            <div style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.18); padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
-                <h4 style="font-size: 1rem; margin-bottom: 1rem; color: var(--primary-dark); display: flex; align-items: center; justify-content: space-between;">
-                    <span><i class="fa-solid fa-layer-group"></i> Add / Edit Step Lesson</span>
-                    <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">Step 1: Video ➔ Step 2: Test ➔ Step 3: Article</span>
-                </h4>
-
-                <!-- Lesson Type Selector Tabs -->
-                <div class="lesson-type-tabs" style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; background: rgba(0,0,0,0.04); padding: 0.35rem; border-radius: var(--radius-sm);">
-                    <button type="button" class="lesson-type-btn active" data-type="video" style="flex: 1; padding: 0.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: var(--transition);">
-                        <i class="fa-solid fa-video"></i> Course Video
-                    </button>
-                    <button type="button" class="lesson-type-btn" data-type="text" style="flex: 1; padding: 0.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: var(--transition);">
-                        <i class="fa-solid fa-file-lines"></i> Plain Text Page
-                    </button>
-                    <button type="button" class="lesson-type-btn" data-type="test" style="flex: 1; padding: 0.5rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.4rem; transition: var(--transition);">
-                        <i class="fa-solid fa-clipboard-check"></i> Proctored Test / Exam
+    <!-- Video Player Modal Overlay -->
+    <div id="playerModal" class="modal-overlay">
+        <div class="player-modal">
+            <!-- Left Side: YouTube Embed & Lesson Controls -->
+            <div class="player-main">
+                <div class="player-header">
+                    <div id="modalCourseTitle" class="player-course-title">Course Title</div>
+                    <button id="closeModalBtn" class="close-modal-btn" title="Close Player">
+                        <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
 
-                <form id="lessonForm">
-                    <input type="hidden" id="lessonIdInput">
-                    <input type="hidden" id="lessonTypeInput" value="video">
+                <!-- Video Player Container -->
+                <div id="videoContainer" class="video-container-wrapper">
 
-                    <!-- Common Fields -->
-                    <div class="admin-form-grid-2-wide" style="margin-bottom: 1rem;">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="lessonTitleInput">Step Title *</label>
-                            <input type="text" id="lessonTitleInput" class="form-control" placeholder="e.g. 1. Introduction to Web Semantics" required>
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="lessonDurationInput">Estimated Duration</label>
-                            <input type="text" id="lessonDurationInput" class="form-control" placeholder="e.g. 15 mins">
-                        </div>
-                    </div>
+                    <!-- Video Wrapper -->
+                    <div class="video-wrapper" id="videoWrapper">
+                        <div id="youtubeIframe"></div>
+                        <video id="nativeCourseVideo" class="native-course-video" playsinline preload="metadata" style="display: none;"></video>
 
-                    <!-- Type Specific: VIDEO -->
-                    <div id="videoFieldsGroup">
-                        <div class="form-group">
-                            <label for="lessonUrlInput">Video / Content URL (YouTube, Vimeo, MP4, Google Drive, Loom, or Web URL) *</label>
-                            <input type="text" id="lessonUrlInput" class="form-control" placeholder="https://.../video.mp4, Vimeo, YouTube, Drive, or any URL">
-                            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.3rem;">
-                                <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
-                                Supports <strong>Direct MP4/WebM</strong>, <strong>Vimeo</strong>, <strong>YouTube</strong>, <strong>Google Drive</strong>, <strong>Loom</strong>, or any embeddable URL inside the player.
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="lessonDescInput">Video Summary / Student Notes</label>
-                            <textarea id="lessonDescInput" class="form-control" style="min-height: 60px;" placeholder="Optional notes for students..."></textarea>
-                        </div>
-                        <!-- Video Live Preview -->
-                        <div id="videoPreviewWrap" style="display: none; margin: 0 auto 1rem auto; max-width: 480px;">
-                            <label id="videoPreviewLabel" style="font-size: 0.8rem; color: var(--accent-cyan); display: block; margin-bottom: 0.4rem;">
-                                <i class="fa-solid fa-eye"></i> Video Preview:
-                            </label>
-                            <div class="video-wrapper" style="border-radius: var(--radius-md); overflow: hidden;">
-                                <iframe id="previewIframe" src="" allowfullscreen></iframe>
-                                <video id="previewDirectVideo" controls playsinline style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000;"></video>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Type Specific: TEXT PAGE -->
-                    <div id="textFieldsGroup" style="display: none;">
-                        <div class="form-group">
-                            <label for="lessonTextInput">Article Content / Plain Text Body *</label>
-                            <textarea id="lessonTextInput" class="form-control" style="min-height: 140px;" placeholder="Enter plain text or article notes for students to read..."></textarea>
-                        </div>
-                    </div>
-
-                    <!-- Type Specific: EXAM / TEST BUILDER -->
-                    <div id="examFieldsGroup" style="display: none;">
-                        <div class="admin-form-grid-3" style="margin-bottom: 0.9rem;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="examModeInput"><i class="fa-solid fa-sliders"></i> Exam Format</label>
-                                <select id="examModeInput" class="form-control">
-                                    <option value="combined">MCQ + Compiler (Combined)</option>
-                                    <option value="mcq">Multiple Choice Only</option>
-                                    <option value="compiler">Coding Compiler Only</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="examPassPctInput"><i class="fa-solid fa-percent"></i> Pass Score %</label>
-                                <input type="number" id="examPassPctInput" class="form-control" min="1" max="100" value="60">
-                            </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="examCompilerLangInput"><i class="fa-solid fa-code"></i> Compiler Language</label>
-                                <select id="examCompilerLangInput" class="form-control">
-                                    <option value="python" selected>Python</option>
-                                    <option value="java">Java</option>
-                                    <option value="c">C</option>
-                                    <option value="cpp">C++</option>
-                                    <option value="javascript">JavaScript</option>
-                                    <option value="html">HTML / CSS / JS</option>
-                                    <option value="mysql">MySQL</option>
-                                    <option value="php">PHP</option>
-                                    <option value="csharp">C#</option>
-                                    <option value="nodejs">Node.js</option>
-                                    <option value="react">React</option>
-                                    <option value="postgresql">PostgreSQL</option>
-                                    <option value="mongodb">MongoDB</option>
-                                    <option value="ruby">Ruby</option>
-                                    <option value="lua">Lua</option>
-                                    <option value="plsql">PL/SQL</option>
-                                    <option value="groovy">Groovy</option>
-                                    <option value="assembly">Assembly</option>
-                                </select>
+                        <!-- Clean Dark Mask hiding video during load, pause, end, or silent ad-block -->
+                        <div id="videoPausedMask" class="video-paused-mask instant" style="display: flex;">
+                            <div id="videoMaskCaption" class="video-mask-caption">
+                                <i class="fa-solid fa-play"></i>
+                                <span>Click Play to Start Lesson</span>
                             </div>
                         </div>
 
-                        <div id="examCompilerConfigBox" style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); padding: 0.85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 0.9rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
-                                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 0.85rem; color: #065f46; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="examUseCompilerInput" checked style="width: 16px; height: 16px; accent-color: #059669;">
-                                    <span>Enable Embedded Live Compiler inside Exam</span>
-                                </label>
-                                <a id="examCompilerTestLink" href="https://saisandeep647.github.io/compiler/#python" target="_blank" rel="noopener noreferrer" style="font-size: 0.76rem; font-weight: 700; color: var(--primary-dark);">
-                                    <i class="fa-solid fa-up-right-from-square"></i> Preview Compiler
+                        <!-- Big Center Play/Pause Overlay Button -->
+                        <div id="bigCenterPlayBtn" class="big-center-play-btn" title="Click to Play / Pause Video">
+                            <i id="bigCenterPlayIcon" class="fa-solid fa-play"></i>
+                        </div>
+
+                        <!-- Embed Restricted Video Fallback Card -->
+                        <div id="restrictedFallbackCard" class="restricted-fallback-card" style="display: none;">
+                            <div class="restricted-icon-wrap">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div class="restricted-text">
+                                <h3 class="restricted-title">Video Embedding Restricted by Owner</h3>
+                                <p class="restricted-desc">This course video cannot play inside embedded frames due to owner settings.</p>
+                            </div>
+                            <div class="restricted-actions">
+                                <a id="watchOnYtBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                                    <span>Open External Player</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                 </a>
                             </div>
-                            <div class="form-group" style="margin-bottom: 0.65rem;">
-                                <label for="examCompilerUrlInput" style="font-size: 0.78rem;">Compiler Embed URL</label>
-                                <input type="url" id="examCompilerUrlInput" class="form-control" value="https://saisandeep647.github.io/compiler/#python" placeholder="https://saisandeep647.github.io/compiler/#python" style="font-size: 0.82rem; padding: 0.5rem 0.75rem;">
+                        </div>
+
+                        <!-- Proctoring / Background Block Overlay -->
+                        <div id="proctorGateOverlay" class="proctor-gate-overlay" style="display: none;">
+                            <div id="proctorGateIcon" class="proctor-gate-icon">
+                                <i class="fa-solid fa-ban"></i>
                             </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="examCodingPromptInput" style="font-size: 0.78rem;">Coding Task / Problem Statement (Shown alongside compiler)</label>
-                                <textarea id="examCodingPromptInput" class="form-control" style="min-height: 68px; font-size: 0.84rem;" placeholder="e.g. Write a Python program to check if a number is prime and print the result..."></textarea>
+                            <h3 id="proctorGateTitle" class="proctor-gate-title">Playback Paused</h3>
+                            <p id="proctorGateDesc" class="proctor-gate-desc">
+                                Switching tabs or opening background apps pauses the video. Stay on this window to continue watching.
+                            </p>
+                            <div class="proctor-gate-actions">
+                                <button id="proctorGateActionBtn" type="button" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-play"></i> Resume Video
+                                </button>
                             </div>
                         </div>
 
-                        <div class="form-group">
-                            <label for="examInstructionsInput">Exam Anti-Cheating Guidelines &amp; Instructions</label>
-                            <textarea id="examInstructionsInput" class="form-control" style="min-height: 58px;" placeholder="No cheating allowed. Camera & microphone MUST be on. Switching tabs is strictly monitored."></textarea>
-                        </div>
-
-                        <!-- Question Builder Container + .txt Upload -->
-                        <div style="background: rgba(255,255,255,0.8); border: 1px solid var(--border-color); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
-                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
-                                <strong style="font-size: 0.9rem; color: var(--primary-dark);"><i class="fa-solid fa-list-ol"></i> Exam Questions Builder (MCQ + Code Questions)</strong>
-                                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-                                    <input type="file" id="examTxtUploadInput" accept=".txt,text/plain" style="display: none;">
-                                    <label for="examTxtUploadInput" class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer;">
-                                        <i class="fa-solid fa-file-arrow-up"></i> Upload .txt Questions
-                                    </label>
-                                    <button type="button" id="downloadSampleTxtBtn" class="btn btn-secondary btn-sm" title="Download sample .txt format with code blocks & MCQs">
-                                        <i class="fa-solid fa-download"></i> Sample .txt
-                                    </button>
-                                    <button type="button" id="addQuestionBtn" class="btn btn-secondary btn-sm">
-                                        <i class="fa-solid fa-plus"></i> Add Question
-                                    </button>
-                                </div>
-                            </div>
-                            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem; background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px dashed #cbd5e1;">
-                                <strong>.txt Upload Format:</strong> Start questions with <code>Q1:</code> or <code>1.</code>, optional code inside <code>``` ... ```</code>, options <code>A) B) C) D)</code>, and <code>Answer: A</code> (or mark <code>*A)</code>).
-                            </div>
-                            <div id="questionsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;">
-                                <!-- Dynamic questions rendered here -->
+                        <!-- Click Overlay for Code Play/Pause Control & External Link Protection -->
+                        <div id="videoClickOverlay" class="video-click-overlay" title="Click to Play / Pause (Double-click for Fullscreen)">
+                            <div id="playPauseIconWrap" class="play-pause-icon-wrap">
+                                <i id="playPauseIcon" class="fa-solid fa-play"></i>
                             </div>
                         </div>
                     </div>
 
-                    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem;">
-                        <button type="button" id="previewBtn" class="btn btn-secondary btn-sm">
-                            <i class="fa-solid fa-circle-play"></i> Test Video Preview
+                    <!-- Custom Video Controls Bar -->
+                    <div id="customVideoControlsBar" class="custom-video-controls-bar">
+                        <!-- Scrub / Progress Bar -->
+                        <div id="customScrubContainer" class="custom-scrub-container">
+                            <input type="range" id="customScrubSlider" min="0" max="100" value="0" step="0.1" class="custom-scrub-slider" title="Rewind allowed · Forward skipping blocked">
+                            <div id="customScrubWatched" class="custom-scrub-watched"></div>
+                            <div id="customScrubFill" class="custom-scrub-fill"></div>
+                        </div>
+
+                        <!-- Controls Row -->
+                        <div class="controls-row">
+                            <!-- Left Group -->
+                            <div class="controls-left-group">
+                                <button id="customPlayPauseBtn" type="button" class="ctrl-btn" title="Play / Pause">
+                                    <i id="customPlayIcon" class="fa-solid fa-play"></i>
+                                </button>
+
+                                <div class="volume-group">
+                                    <button id="customMuteBtn" type="button" class="ctrl-btn" title="Mute / Unmute">
+                                        <i id="customMuteIcon" class="fa-solid fa-volume-high"></i>
+                                    </button>
+                                    <input type="range" id="customVolumeSlider" min="0" max="1" step="0.05" value="1" class="volume-slider" aria-label="Volume">
+                                </div>
+
+                                <button id="customRewind10Btn" type="button" class="ctrl-btn-text" title="Rewind 10 Seconds">
+                                    <i class="fa-solid fa-rotate-left"></i> 10s
+                                </button>
+
+                                <span id="customTimeDisplay" class="custom-time-display">0:00 / 0:00</span>
+                                <span id="customRemainingDisplay" class="custom-remaining-display" title="Remaining video time">0:00 left</span>
+                            </div>
+
+                            <!-- Right Group: Notes, Fullscreen -->
+                            <div class="controls-right-group">
+                                <a id="openEmbedExternalBtn" href="#" target="_blank" rel="noopener noreferrer" class="ctrl-btn-text" style="display: none;" title="Open embedded link in a separate tab if blocked">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    <span>External</span>
+                                </a>
+
+                                <button id="toggleNotesBtn" type="button" class="ctrl-btn-text notes-ctrl-btn" title="Write Lesson Notes">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>Notes</span>
+                                </button>
+
+                                <button id="fullscreenBtn" type="button" class="ctrl-btn-text fullscreen-ctrl-btn" title="Toggle Fullscreen (F)">
+                                    <i id="fullscreenIcon" class="fa-solid fa-expand"></i>
+                                    <span id="fullscreenLabel">Fullscreen</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Text Article View Container -->
+                <div id="textArticleView" class="article-reader-container" style="display: none; background: #fff; padding: 2rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); max-height: 440px; overflow-y: auto;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; color: var(--accent-green);">
+                        <i class="fa-solid fa-file-lines" style="font-size: 1.25rem;"></i>
+                        <span style="font-weight: 700; font-size: 0.9rem;">Reading Lesson Step</span>
+                    </div>
+                    <h2 id="articleTitle" style="font-size: 1.4rem; margin-bottom: 1rem; color: var(--text-main);">Article Title</h2>
+                    <div id="articleBody" style="font-size: 0.95rem; line-height: 1.7; color: var(--text-muted); white-space: pre-line; margin-bottom: 1.5rem;">
+                        Article content body...
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button id="completeArticleBtn" class="btn btn-success">
+                            <i class="fa-solid fa-circle-check"></i> Complete Reading & Continue
                         </button>
-                        <button type="submit" class="btn btn-success btn-sm">
-                            <i class="fa-solid fa-plus"></i> Save Step to Course
+                    </div>
+                </div>
+
+                <!-- Test / Exam Overview View Container -->
+                <div id="testOverviewView" class="test-overview-container" style="display: none; background: linear-gradient(135deg, rgba(99,102,241,0.06), rgba(168,85,247,0.06)); padding: 2rem; border-radius: var(--radius-md); border: 1px solid rgba(99,102,241,0.2); text-align: center;">
+                    <div style="width: 56px; height: 56px; background: rgba(168,85,247,0.15); color: var(--secondary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem auto;">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <h2 id="testOverviewTitle" style="font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--text-main);">Proctored Online Examination</h2>
+                    <p id="testOverviewDesc" style="color: var(--text-muted); font-size: 0.9rem; max-width: 520px; margin: 0 auto 1.25rem auto;">
+                        This step requires taking a proctored examination. You must complete this test with a passing mark of 60% or higher.
+                    </p>
+
+                    <!-- Exam Config & Compiler Badges -->
+                    <div id="testExamMetaBadges" style="display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem;"></div>
+
+                    <!-- Anti-Cheating Badges -->
+                    <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+                        <span class="badge-category" style="position: static; background: rgba(16,185,129,0.12); color: var(--accent-green);">
+                            <i class="fa-solid fa-camera"></i> Live Camera Active
+                        </span>
+                        <span class="badge-category" style="position: static; background: rgba(2,132,199,0.12); color: var(--accent-cyan);">
+                            <i class="fa-solid fa-microphone"></i> Microphone Active
+                        </span>
+                        <span class="badge-category" style="position: static; background: rgba(239,68,68,0.12); color: var(--accent-red);">
+                            <i class="fa-solid fa-ban"></i> No Tab Switch / Anti-Cheat
+                        </span>
+                    </div>
+
+                    <!-- Exam Status Box -->
+                    <div id="examStatusBox" style="margin-bottom: 1.5rem;"></div>
+
+                    <button id="openExamPrecheckBtn" class="btn btn-primary btn-lg" style="padding: 0.85rem 2rem; font-size: 1rem; border-radius: var(--radius-full);">
+                        <i class="fa-solid fa-circle-play"></i> Start Proctored Exam
+                    </button>
+                </div>
+
+                <!-- Controls & Info -->
+                <div class="player-controls-panel">
+                    <div class="lesson-info-box">
+                        <div>
+                            <h2 id="modalLessonTitle" class="lesson-current-title">Lesson Title</h2>
+                            <p id="modalLessonDesc" style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Lesson description...</p>
+                        </div>
+                        <div class="lesson-info-actions">
+                            <button id="inlineOpenNotesBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Jump to Lesson Notes">
+                                <i class="fa-solid fa-pen-to-square"></i> Write Notes
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- My Lesson Notes Card -->
+                    <div id="lessonNotesCard" class="lesson-notes-card">
+                        <div class="lesson-notes-header">
+                            <div class="lesson-notes-title-wrap">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                                <span>My Lesson Notes</span>
+                                <span id="notesSaveStatus" class="notes-save-status">Saved</span>
+                            </div>
+                            <div class="lesson-notes-actions">
+                                <button id="insertNoteTimestampBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Insert current video timestamp">
+                                    <i class="fa-regular fa-clock"></i> + Time
+                                </button>
+                                <button id="saveLessonNotesBtn" type="button" class="btn btn-primary btn-sm proctor-mini-btn">
+                                    <i class="fa-solid fa-floppy-disk"></i> Save
+                                </button>
+                                <button id="downloadLessonNotesBtn" type="button" class="btn btn-secondary btn-sm proctor-mini-btn" title="Download notes as text file">
+                                    <i class="fa-solid fa-download"></i> .txt
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="lessonNotesInput" class="lesson-notes-textarea" rows="3" placeholder="Write your study notes here while watching the video..."></textarea>
+                    </div>
+
+                    <!-- Watch Time Analysis Panel -->
+                    <div id="videoProctorPanel" class="video-proctor-panel">
+                        <div class="proctor-analysis-grid">
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Total Time</span>
+                                <strong id="analysisTotalTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Listened</span>
+                                <strong id="analysisWatchedTime" class="analysis-val">0:00 · 0s (0%)</strong>
+                            </div>
+                            <div class="analysis-stat">
+                                <span class="analysis-label">Remaining</span>
+                                <strong id="analysisRemainingTime" class="analysis-val">0:00 (0s)</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Course Completion Progress Sub-panel -->
+                    <div class="progress-section" style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.12); padding: 1rem; border-radius: var(--radius-md);">
+                        <div class="progress-header">
+                            <span><i class="fa-solid fa-chart-line"></i> Overall Course Completion</span>
+                            <span id="modalProgressPct" class="progress-pct">0%</span>
+                        </div>
+                        <div class="progress-bar-bg" style="height: 10px; margin-top: 0.4rem;">
+                            <div id="modalProgressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Navigation Next/Prev buttons -->
+                    <div class="nav-lessons-bar">
+                        <button id="prevLessonBtn" class="btn btn-secondary btn-sm">
+                            <i class="fa-solid fa-arrow-left"></i> Previous Video
                         </button>
+                        <span id="modalLessonCounter" style="font-size: 0.85rem; color: var(--text-dim);">Lesson 1 of 4</span>
+                        <button id="nextLessonBtn" class="btn btn-primary btn-sm">
+                            Next Video <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Lessons Playlist Drawer -->
+            <div class="player-sidebar">
+                <div class="sidebar-head">
+                    <div class="sidebar-title">Course Content</div>
+                    <div id="sidebarProgressCount" style="font-size: 0.8rem; color: var(--text-muted);">0 / 0 Lessons Completed</div>
+                </div>
+                <ul id="lessonsList" class="lessons-list">
+                    <!-- Lessons items rendered dynamically -->
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Authentication Modal (Login / Sign Up) -->
+    <div id="authModal" class="modal-overlay">
+        <div class="auth-card">
+            <button id="closeAuthBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 48px; height: 48px; font-size: 1.3rem; margin: 0 auto 0.75rem auto;">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h2 id="authModalTitle" class="auth-title">Student Portal Login</h2>
+                <p class="auth-subtitle">Access your courses and track your live progress.</p>
+            </div>
+
+            <!-- Tab Switcher -->
+            <div class="auth-tabs">
+                <button id="tabLoginBtn" class="auth-tab-btn active" type="button">Log In</button>
+                <button id="tabSignupBtn" class="auth-tab-btn" type="button">Create Account</button>
+            </div>
+
+            <!-- Form Error Message Box -->
+            <div id="authErrorBox" class="auth-error-box" style="display: none;"></div>
+
+            <!-- Log In Form -->
+            <form id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label id="loginIdLabel" class="form-label" for="loginIdInput"><i class="fa-solid fa-envelope"></i> Registered Email</label>
+                    <input type="email" id="loginIdInput" class="form-input" placeholder="Enter Registered Email" required>
+                </div>
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="loginPasswordInput"><i class="fa-solid fa-lock"></i> Account Password</label>
+                        <button type="button" id="openLoginChangePwBtn" class="inline-text-link-btn">Change / Reset Password?</button>
+                    </div>
+                    <input type="password" id="loginPasswordInput" class="form-input" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Log In to Portal
+                </button>
+
+                <div class="auth-divider">
+                    <span>OR</span>
+                </div>
+                <button type="button" id="studentGoogleLoginBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                    <i class="fa-brands fa-google"></i> Continue with Google
+                </button>
+
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR CONTINUE WITH</span>
+                    </div>
+
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Login with Abhyas SUC</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Sign Up Form (hidden by default) -->
+            <form id="signupForm" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-user"></i> Student Full Name</label>
+                    <input type="text" id="signupNameInput" class="form-input" placeholder="e.g. John Doe" required>
+                </div>
+                <div id="signupSucGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="signupSucInput"><i class="fa-solid fa-id-card"></i> Student SUC Code</label>
+                    <input type="text" id="signupSucInput" class="form-input" placeholder="e.g. SUC10045">
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-envelope"></i> Student Email</label>
+                    <input type="email" id="signupEmailInput" class="form-input" placeholder="student@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-lock"></i> Set Password</label>
+                    <input type="password" id="signupPasswordInput" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-shield-halved"></i> Confirm Password</label>
+                    <input type="password" id="signupConfirmPasswordInput" class="form-input" placeholder="Re-enter password to check" minlength="6" required>
+                </div>
+                <button type="submit" id="signupSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                    <i class="fa-solid fa-user-plus"></i> Create Account & Login
+                </button>
+
+                <div class="auth-divider">
+                    <span>OR</span>
+                </div>
+                <button type="button" id="studentGoogleSignupBtn" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                    <i class="fa-brands fa-google"></i> Sign Up with Google
+                </button>
+
+                <div class="abhyas-auth-option-wrap" style="display: none; flex-direction: column; gap: 1.15rem;">
+                    <div class="auth-divider">
+                        <span>OR SIGN UP WITH</span>
+                    </div>
+
+                    <button type="button" class="btn-abhyas-option abhyasTriggerBtn">
+                        <img src="abhyas-logo.png" alt="Abhyas" class="abhyas-btn-logo">
+                        <span>Sign Up with Abhyas SUC</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Abhyas Flow Container (10-digit SUC lookup showing Name, SUC Code, Email ID, Group) -->
+            <div id="abhyasFormContainer" class="auth-form" style="display: none;">
+                <div class="abhyas-header-card">
+                    <img src="abhyas-logo.png" alt="Abhyas Portal" class="abhyas-card-logo">
+                    <span class="abhyas-tagline">Student Verification Portal</span>
+                </div>
+
+                <!-- 10-Digit SUC Input or Encoded Abhyas URL Link -->
+                <form id="abhyasSucForm" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label" for="abhyasSucInput"><i class="fa-solid fa-hashtag"></i> 10-Digit Abhyas SUC Code or URL Link</label>
+                        <input type="text" id="abhyasSucInput" class="form-input abhyas-suc-input" 
+                               placeholder="Enter 10-digit SUC (e.g. 2546640496) or paste encoded URL link" 
+                               required>
+                        <span class="input-help-text">Supports your 10-digit SUC number or an encoded/decoded Abhyas login URL link.</span>
+                    </div>
+
+                    <button type="submit" id="abhyasSucSubmitBtn" class="btn btn-abhyas-primary">
+                        <i class="fa-solid fa-magnifying-glass"></i> Fetch Student Details
+                    </button>
+
+                    <div id="abhyasConfiguredUrlWrap" style="display: none;">
+                        <button type="button" id="abhyasConfiguredUrlBtn" class="btn btn-secondary btn-sm" style="width: 100%;">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Configured Abhyas Link Inside
+                        </button>
+                    </div>
+
+                    <div class="abhyas-link-tool-wrap">
+                        <button type="button" id="toggleAbhyasLinkToolBtn" class="inline-text-link-btn">
+                            <i class="fa-solid fa-code"></i> Encode / Decode Abhyas URL Link
+                        </button>
+                        <div id="abhyasLinkToolBox" class="abhyas-link-tool-box" style="display: none;">
+                            <input type="text" id="abhyasLinkToolInput" class="form-input" placeholder="Paste Abhyas URL, encoded link, or 10-digit SUC...">
+                            <div class="abhyas-link-tool-actions">
+                                <button type="button" id="abhyasClientEncodeBtn" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-lock"></i> Encode
+                                </button>
+                                <button type="button" id="abhyasClientDecodeBtn" class="btn btn-secondary btn-sm">
+                                    <i class="fa-solid fa-unlock"></i> Decode
+                                </button>
+                                <button type="button" id="abhyasClientCopyBtn" class="btn btn-secondary btn-sm" style="display: none;">
+                                    <i class="fa-regular fa-copy"></i> Copy
+                                </button>
+                                <button type="button" id="abhyasClientApplyBtn" class="btn btn-success btn-sm" style="display: none;">
+                                    <i class="fa-solid fa-check"></i> Use SUC
+                                </button>
+                            </div>
+                            <textarea id="abhyasLinkToolOutput" class="form-input abhyas-url-output" rows="2" readonly style="display: none;"></textarea>
+                        </div>
                     </div>
                 </form>
+
+                <!-- Fetched 4 Student Details Card (Name, SUC Code, Email ID, Group) -->
+                <div id="abhyasDetailsCard" class="abhyas-details-card" style="display: none;">
+                    <div class="abhyas-details-header">
+                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+                        <span>Verified Student Details</span>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Name</span>
+                        <strong id="abhyasStudentName" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">SUC Code</span>
+                        <strong id="abhyasStudentSuc" class="detail-value-highlight">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Email ID</span>
+                        <strong id="abhyasStudentEmail" class="detail-value">-</strong>
+                    </div>
+                    <div class="abhyas-detail-row">
+                        <span class="detail-label">Group</span>
+                        <strong id="abhyasStudentGroup" class="detail-value">-</strong>
+                    </div>
+
+                    <div class="abhyas-actions-row">
+                        <button type="button" id="abhyasBackBtn" class="btn btn-secondary" style="flex: 1;">
+                            <i class="fa-solid fa-arrow-left"></i> Change
+                        </button>
+                        <button type="button" id="abhyasConfirmLoginBtn" class="btn btn-abhyas-primary" style="flex: 2; margin-top: 0;">
+                            <i class="fa-solid fa-right-to-bracket"></i> Confirm &amp; Access Courses
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <!-- Bulk Upload Multiple Video Links -->
-            <div style="background: rgba(16, 185, 129, 0.05); border: 1px dashed rgba(16, 185, 129, 0.35); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                    <h4 style="font-size: 0.96rem; margin: 0; color: #047857; display: flex; align-items: center; gap: 0.45rem;">
-                        <i class="fa-solid fa-layer-group"></i> Bulk Upload Video Links (100+ Links at Once)
-                    </h4>
-                    <span style="font-size: 0.76rem; color: var(--text-muted);">Paste one URL per line or <code>Title | URL</code></span>
-                </div>
-                <div class="admin-form-grid-2-wide" style="margin-bottom: 0.75rem;">
-                    <input type="text" id="bulkTitlePrefixInput" class="form-control" placeholder="Default title prefix (e.g. Video Lesson)" value="Video Lesson">
-                    <input type="text" id="bulkDurationInput" class="form-control" placeholder="Default duration (e.g. 10 mins)" value="10 mins">
-                </div>
-                <textarea id="bulkVideoLinksInput" class="form-control" style="min-height: 92px; font-family: monospace; font-size: 0.82rem;" placeholder="https://example.com/lesson1.mp4&#10;Day 2 Arrays | https://vimeo.com/123456789&#10;https://www.youtube.com/watch?v=..."></textarea>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.65rem;">
-                    <span id="bulkUploadCountHint" style="font-size: 0.78rem; color: var(--text-muted);">Supports Direct MP4/WebM, Vimeo &amp; YouTube links</span>
-                    <button type="button" id="bulkAddLinksBtn" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-bolt"></i> Add All Video Links
-                    </button>
-                </div>
-            </div>
-
-            <!-- Existing Lessons List -->
-            <div>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-                    <h4 id="lessonsSequenceHeading" style="font-size: 1rem; margin: 0;">Course Lessons & Steps Sequence</h4>
-                    <input type="search" id="adminLessonSearchInput" class="form-control" style="max-width: 250px; padding: 0.42rem 0.75rem; font-size: 0.82rem;" placeholder="Filter lessons...">
-                </div>
-                <div id="lessonsTableContainer" class="admin-lessons-scroll-wrap">
-                    <!-- Populated dynamically -->
-                </div>
+            <div class="auth-footer">
+                <span id="authSwitchPrompt">Don't have an account? <a href="#" id="authSwitchLink" style="color: var(--primary-dark); font-weight: 700;">Sign Up here</a></span>
             </div>
         </div>
     </div>
 
-    <!-- Student Registered Courses Modal -->
-    <div id="studentCoursesModal" class="modal-overlay">
-        <div class="form-modal-content" style="max-width: 640px;">
-            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;">
-                <div>
-                    <h3 id="studentCoursesModalName" style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">Student Account</h3>
-                    <p id="studentCoursesModalMeta" style="color: var(--text-muted); font-size: 0.84rem; margin: 0.25rem 0 0;">SUC · Email · College</p>
+    <!-- Change Password Modal -->
+    <div id="changePasswordModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 440px;">
+            <button id="closeChangePasswordBtn" class="close-modal-btn auth-close-btn" title="Close" type="button">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 48px; height: 48px; font-size: 1.25rem; margin: 0 auto 0.75rem auto;">
+                    <i class="fa-solid fa-key"></i>
                 </div>
-                <button id="closeStudentCoursesModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+                <h2 class="auth-title">Change Password</h2>
+                <p id="cpAccountSubtitle" class="auth-subtitle">Update your student account password securely.</p>
             </div>
 
-            <div id="studentCoursesListWrap" style="display: flex; flex-direction: column; gap: 0.65rem; max-height: 360px; overflow-y: auto; margin-bottom: 1.25rem;">
-                <!-- Populated by admin.js -->
-            </div>
+            <div id="cpErrorBox" class="auth-error-box" style="display: none;"></div>
 
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.85rem; border-top: 1px solid #e2e8f0;">
-                <div style="display: flex; gap: 0.5rem;">
-                    <button type="button" id="modalEditStudentBtn" class="btn btn-secondary btn-sm">
-                        <i class="fa-solid fa-pen"></i> Edit Account
-                    </button>
-                    <button type="button" id="modalDeleteStudentBtn" class="btn btn-danger btn-sm">
-                        <i class="fa-solid fa-trash-can"></i> Delete Account
-                    </button>
+            <form id="changePasswordForm" class="auth-form">
+                <div id="cpIdentifierGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="cpIdentifierInput"><i class="fa-solid fa-envelope"></i> Registered Email Address</label>
+                    <input type="email" id="cpIdentifierInput" class="form-input" placeholder="Enter your registered Email">
                 </div>
-                <button type="button" id="doneStudentCoursesModalBtn" class="btn btn-primary btn-sm">Done</button>
-            </div>
-        </div>
-    </div>
 
-    <!-- Edit Student Account Modal -->
-    <div id="editStudentModal" class="modal-overlay">
-        <div class="form-modal-content" style="max-width: 500px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.15rem;">
-                <h3 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
-                    <i class="fa-solid fa-user-pen" style="color: var(--primary);"></i> Edit Student Account
-                </h3>
-                <button id="closeEditStudentModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <form id="editStudentForm">
-                <input type="hidden" id="editStudentOrigId">
-                <input type="hidden" id="editStudentOrigSuc">
-                <input type="hidden" id="editStudentOrigEmail">
-
-                <div class="form-group">
-                    <label for="editStudentNameInput">Student Full Name *</label>
-                    <input type="text" id="editStudentNameInput" class="form-control" required>
-                </div>
-                <div class="admin-form-grid-2">
-                    <div class="form-group">
-                        <label for="editStudentSucInput">SUC Code</label>
-                        <input type="text" id="editStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
-                    </div>
-                    <div class="form-group">
-                        <label for="editStudentGroupInput">Group / Present Study</label>
-                        <input type="text" id="editStudentGroupInput" class="form-control" placeholder="e.g. B.Sc Data Science">
+                <div id="cpCurrentPasswordGroup" class="form-group">
+                    <label class="form-label" for="cpCurrentPasswordInput"><i class="fa-solid fa-lock"></i> Current Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpCurrentPasswordInput" class="form-input" placeholder="Enter current password">
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpCurrentPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
                     </div>
                 </div>
+
                 <div class="form-group">
-                    <label for="editStudentEmailInput">Email ID</label>
-                    <input type="email" id="editStudentEmailInput" class="form-control" placeholder="student@example.com">
-                </div>
-                <div class="form-group">
-                    <label for="editStudentCollegeInput">College Name</label>
-                    <input type="text" id="editStudentCollegeInput" class="form-control" placeholder="College Name">
-                </div>
-                <div class="form-group">
-                    <label for="editStudentPasswordInput">Reset Password (optional)</label>
-                    <input type="password" id="editStudentPasswordInput" class="form-control" placeholder="Leave blank to keep existing password">
+                    <label class="form-label" for="cpNewPasswordInput"><i class="fa-solid fa-shield-halved"></i> New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpNewPasswordInput" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpNewPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.15rem;">
-                    <button type="button" id="cancelEditStudentBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-floppy-disk"></i> Save Account Changes
+                <div class="form-group">
+                    <label class="form-label" for="cpConfirmPasswordInput"><i class="fa-solid fa-circle-check"></i> Confirm New Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="cpConfirmPasswordInput" class="form-input" placeholder="Re-enter new password" minlength="6" required>
+                        <button type="button" class="toggle-pw-vis-btn" data-target="cpConfirmPasswordInput" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.65rem; margin-top: 0.4rem;">
+                    <button type="button" id="cancelChangePasswordBtn" class="btn btn-secondary" style="flex: 1;">Cancel</button>
+                    <button type="submit" id="saveChangePasswordBtn" class="btn btn-primary" style="flex: 2;">
+                        <i class="fa-solid fa-floppy-disk"></i> Update Password
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Add New User Account Modal (Superadmin) -->
-    <div id="addStudentModal" class="modal-overlay">
-        <div class="form-modal-content" style="max-width: 500px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.15rem;">
-                <h3 style="font-family: var(--font-heading); font-size: 1.25rem; margin: 0;">
-                    <i class="fa-solid fa-user-plus" style="color: var(--primary);"></i> Add User Account
-                </h3>
-                <button id="closeAddStudentModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+    <!-- Course Locked Modal Overlay -->
+    <div id="lockedModal" class="modal-overlay">
+        <div class="auth-card" style="text-align: center; max-width: 420px; padding: 2.5rem 2rem; position: relative;">
+            <button id="closeLockedBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div id="lockedLottieWrap" style="width: 180px; height: 180px; margin: 0 auto;"></div>
+            <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin-top: 1rem; margin-bottom: 0.5rem;">
+                Course Locked
+            </h2>
+            <p id="lockedModalSubtitle" style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
+                Please log in to access this course and watch video lessons.
+            </p>
+            <button id="lockedLoginBtn" class="btn btn-primary" style="width: 100%; font-size: 1rem; padding: 0.85rem 1.25rem;">
+                <i class="fa-solid fa-right-to-bracket"></i> Log In to Access Course
+            </button>
+        </div>
+    </div>
+
+    <!-- Course Registration Modal -->
+    <div id="courseRegisterModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 480px; padding: 2.2rem 2rem; position: relative;">
+            <button id="closeRegisterBtn" class="close-modal-btn auth-close-btn" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="auth-header">
+                <div class="brand-logo" style="width: 46px; height: 46px; font-size: 1.25rem; margin: 0 auto 0.6rem auto; background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);">
+                    <i class="fa-solid fa-user-pen"></i>
+                </div>
+                <h2 class="auth-title" style="font-size: 1.5rem;">Course Registration</h2>
+                <p id="regCourseTitleSubtitle" class="auth-subtitle" style="font-weight: 700; color: var(--primary-dark);">Confirm details to join this course</p>
             </div>
 
-            <form id="addStudentForm">
+            <form id="courseRegisterForm" class="auth-form" style="margin-top: 1rem;">
+                <input type="hidden" id="regCourseIdInput">
+                
                 <div class="form-group">
-                    <label for="addStudentNameInput">Student Full Name *</label>
-                    <input type="text" id="addStudentNameInput" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                    <label class="form-label"><i class="fa-solid fa-user"></i> Student Full Name</label>
+                    <input type="text" id="regFullNameInput" class="form-input" placeholder="e.g. John Doe" required>
                 </div>
-                <div class="admin-form-grid-2">
-                    <div class="form-group">
-                        <label for="addStudentSucInput">SUC Code (Optional)</label>
-                        <input type="text" id="addStudentSucInput" class="form-control" placeholder="e.g. 2546640496">
-                    </div>
-                    <div class="form-group">
-                        <label for="addStudentGroupInput">Group / Present Study</label>
-                        <input type="text" id="addStudentGroupInput" class="form-control" placeholder="e.g. B.Tech CSE">
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="addStudentEmailInput">Email ID *</label>
-                    <input type="email" id="addStudentEmailInput" class="form-control" placeholder="student@example.com" required>
-                </div>
-                <div class="form-group">
-                    <label for="addStudentCollegeInput">College Name</label>
-                    <input type="text" id="addStudentCollegeInput" class="form-control" placeholder="College Name">
-                </div>
-                <div class="form-group">
-                    <label for="addStudentPasswordInput">Account Password *</label>
-                    <input type="password" id="addStudentPasswordInput" class="form-control" placeholder="Minimum 6 characters" minlength="6" required>
+                
+                <div id="regSucCodeGroup" class="form-group" style="display: none;">
+                    <label class="form-label" for="regSucCodeInput"><i class="fa-solid fa-id-card"></i> SUC Code</label>
+                    <input type="text" id="regSucCodeInput" class="form-input" placeholder="e.g. SUC10045">
                 </div>
 
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.15rem;">
-                    <button type="button" id="cancelAddStudentBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-user-check"></i> Create User Account
-                    </button>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-building-columns"></i> Name of College</label>
+                    <input type="text" id="regCollegeNameInput" class="form-input" placeholder="e.g. Engineering & Tech College" required>
                 </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-envelope"></i> Email Address</label>
+                    <input type="email" id="regEmailInput" class="form-input" placeholder="student@example.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label"><i class="fa-solid fa-graduation-cap"></i> Present Study / Year / Branch</label>
+                    <input type="text" id="regPresentStudyInput" class="form-input" placeholder="e.g. B.Tech CSE 3rd Year / Degree 2nd Year" required>
+                </div>
+
+                <button type="submit" id="regSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 0.75rem; padding: 0.85rem;">
+                    <i class="fa-solid fa-circle-check"></i> Register & Access Course
+                </button>
             </form>
         </div>
     </div>
 
-    <!-- Custom Admin Confirmation Modal -->
-    <div id="adminConfirmModal" class="modal-overlay" style="z-index: 6000;">
-        <div class="form-modal-content" style="max-width: 420px; text-align: center; padding: 1.75rem;">
-            <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(239, 68, 68, 0.12); color: var(--accent-red); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; margin: 0 auto 0.85rem auto;">
-                <i class="fa-solid fa-triangle-exclamation"></i>
+    <!-- Proctored Exam Pre-Check Modal -->
+    <div id="preExamModal" class="modal-overlay">
+        <div class="auth-card" style="max-width: 640px; padding: 2rem; border-radius: var(--radius-lg);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+                <h3 style="font-size: 1.3rem; color: var(--primary-dark); font-family: var(--font-heading); display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-shield-halved"></i> Exam Security & Camera Check
+                </h3>
+                <button id="closePreExamModalBtn" class="close-modal-btn"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <h3 id="adminConfirmTitle" style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 0.4rem;">Confirm Action</h3>
-            <p id="adminConfirmMessage" style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.35rem; line-height: 1.5;"></p>
-            <div style="display: flex; justify-content: center; gap: 0.75rem;">
-                <button type="button" id="adminConfirmCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
-                <button type="button" id="adminConfirmOkBtn" class="btn btn-danger btn-sm">Confirm</button>
+
+            <div style="background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem;">
+                <strong style="color: var(--accent-red); font-size: 0.9rem; display: block; margin-bottom: 0.4rem;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Mandatory Anti-Cheating Guidelines:
+                </strong>
+                <ul style="font-size: 0.85rem; color: var(--text-main); margin-left: 1.2rem; display: flex; flex-direction: column; gap: 0.3rem;">
+                    <li><strong>No Cheating Allowed:</strong> Your face and audio will be monitored live.</li>
+                    <li><strong>Camera & Mic Must Be ON:</strong> Web camera stream displays on the exam window.</li>
+                    <li><strong>No Tab Switching:</strong> Leaving or blurring the exam window generates cheating violations.</li>
+                    <li><strong>Developer Tools Disabled:</strong> DevTools, right-click context menu, and inspect shortcuts are blocked.</li>
+                </ul>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span><i class="fa-solid fa-camera" style="color: var(--accent-cyan);"></i> Live Camera & Microphone Test Preview</span>
+                    <span id="webcamStatusBadge" style="color: var(--accent-amber); font-weight: 600; font-size: 0.8rem;">Initializing camera...</span>
+                </label>
+
+                <div style="position: relative; width: 100%; height: 220px; background: #000; border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                    <video id="preExamWebcamFeed" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+                    <div id="camFallbackMsg" style="position: absolute; text-align: center; color: #fff; padding: 1rem;">
+                        <i class="fa-solid fa-camera-rotate" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--accent-cyan);"></i>
+                        <p style="font-size: 0.85rem;">Click "Enable Camera" to grant webcam access for your exam.</p>
+                        <button id="enableCamBtn" type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem; font-size: 0.8rem;">
+                            <i class="fa-solid fa-video"></i> Allow Camera Access
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelPreExamBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="launchExamTabBtn" class="btn btn-success btn-lg" style="padding: 0.75rem 1.5rem;">
+                    <i class="fa-solid fa-rocket"></i> Launch Exam in Secure Tab
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Admin In-App URL Player Modal -->
-    <div id="adminUrlPlayerModal" class="modal-overlay" style="z-index: 5900;">
+    <!-- In-App Smooth URL Player Modal -->
+    <div id="inAppUrlModal" class="modal-overlay">
         <div class="form-modal-content in-app-url-modal-card">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
                 <h3 style="font-family: var(--font-heading); font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
                     <i class="fa-solid fa-play-circle" style="color: var(--primary);"></i>
-                    <span>Play Any URL Inside Portal</span>
+                    <span id="inAppUrlModalTitle">Play URL Inside Player</span>
                 </h3>
-                <button type="button" id="closeAdminUrlPlayerBtn" class="close-modal-btn" title="Close">
+                <button type="button" id="closeInAppUrlModalBtn" class="close-modal-btn" title="Close">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <form id="adminUrlPlayerForm" class="in-app-url-bar">
-                <input type="url" id="adminUrlPlayerInput" class="form-input" placeholder="Paste YouTube, Vimeo, Google Drive, Loom, MP4, or Web URL..." required>
+            <form id="inAppUrlForm" class="in-app-url-bar">
+                <input type="url" id="inAppUrlInput" class="form-input" placeholder="Paste any YouTube, Vimeo, Google Drive, Loom, MP4, or Web URL..." required>
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;">
                     <i class="fa-solid fa-play"></i> Play Inside
                 </button>
-                <a id="adminUrlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
+                <a id="inAppUrlExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="display: none; white-space: nowrap;">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i> New Tab
                 </a>
             </form>
 
-            <div class="in-app-url-stage">
-                <div id="adminUrlEmptyHint" class="in-app-url-empty">
+            <div id="inAppUrlStage" class="in-app-url-stage">
+                <div id="inAppUrlEmptyHint" class="in-app-url-empty">
                     <i class="fa-solid fa-globe" style="font-size: 2rem; color: var(--primary); margin-bottom: 0.5rem;"></i>
-                    <p>Paste any video or website link above to test smooth inside-player playback and scrolling.</p>
+                    <p>Paste any video or website link above to play &amp; scroll smoothly inside this portal without leaving the page.</p>
                 </div>
-                <video id="adminUrlPlayerVideo" controls playsinline style="display: none; width: 100%; height: 100%; background: #000;"></video>
-                <iframe id="adminUrlPlayerIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen style="display: none; width: 100%; height: 100%; border: 0; background: #fff;"></iframe>
+                <video id="inAppUrlVideo" controls playsinline style="display: none; width: 100%; height: 100%; background: #000;"></video>
+                <iframe id="inAppUrlIframe" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen style="display: none; width: 100%; height: 100%; border: 0; background: #fff;"></iframe>
             </div>
         </div>
     </div>
 
-    <!-- Admin Abhyas SUC Login URL Encode / Decode Modal -->
-    <div id="adminAbhyasUrlModal" class="modal-overlay" style="z-index: 5950;">
-        <div class="form-modal-content" style="max-width: 580px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
-                <h3 style="font-family: var(--font-heading); font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
-                    <i class="fa-solid fa-code" style="color: var(--primary);"></i>
-                    <span>Abhyas SUC URL Link — Encode &amp; Decode</span>
-                </h3>
-                <button type="button" id="closeAdminAbhyasUrlModalBtn" class="close-modal-btn" title="Close">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
+    <!-- Device Access Notice Overlay (shown only if Admin restricts current device class) -->
+    <div id="deviceAccessOverlay" class="modal-overlay" style="z-index: 6500;">
+        <div class="auth-card" style="text-align: center; max-width: 440px; padding: 2.2rem 1.75rem;">
+            <div class="brand-logo" style="width: 56px; height: 56px; font-size: 1.5rem; margin: 0 auto 1rem auto; background: linear-gradient(135deg, #f59e0b, #ef4444);">
+                <i id="deviceAccessIcon" class="fa-solid fa-mobile-screen"></i>
             </div>
-
-            <div class="form-group">
-                <label for="adminAbhyasUrlInput">Abhyas URL Link, Encoded Link, or 10-Digit SUC Code</label>
-                <input type="text" id="adminAbhyasUrlInput" class="form-control" placeholder="e.g. https://analysis.aditya.ac.in/... or 2546640496 or ?abhyas=...">
-            </div>
-
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
-                <button type="button" id="adminAbhyasEncodeBtn" class="btn btn-primary btn-sm">
-                    <i class="fa-solid fa-lock"></i> Encode URL Link
-                </button>
-                <button type="button" id="adminAbhyasDecodeBtn" class="btn btn-secondary btn-sm">
-                    <i class="fa-solid fa-unlock"></i> Decode URL Link
-                </button>
-                <button type="button" id="adminAbhyasSaveUrlBtn" class="btn btn-success btn-sm" title="Save link to Abhyas SUC Login button">
-                    <i class="fa-solid fa-floppy-disk"></i> Save to Abhyas Button
-                </button>
-                <button type="button" id="adminAbhyasClearUrlBtn" class="btn btn-secondary btn-sm" title="Clear saved Abhyas URL">
-                    <i class="fa-solid fa-eraser"></i> Clear Saved
-                </button>
-            </div>
-
-            <div id="adminAbhyasUrlResultCard" class="abhyas-url-result-card" style="display: none;">
-                <div class="abhyas-url-result-row">
-                    <span id="adminAbhyasResultLabel" class="abhyas-url-result-label">Result</span>
-                    <button type="button" id="adminAbhyasCopyResultBtn" class="btn btn-secondary btn-sm" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
-                        <i class="fa-regular fa-copy"></i> Copy
-                    </button>
-                </div>
-                <textarea id="adminAbhyasResultOutput" class="form-control abhyas-url-output" rows="2" readonly></textarea>
-                <div id="adminAbhyasResultMeta" class="abhyas-url-result-meta"></div>
-            </div>
+            <h2 id="deviceAccessTitle" class="auth-title" style="font-size: 1.4rem;">Device Access Paused</h2>
+            <p id="deviceAccessDesc" class="auth-subtitle" style="margin-top: 0.5rem;">
+                Access from this device type is currently paused by the Superadmin.
+            </p>
         </div>
     </div>
 
@@ -1030,8 +828,12 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <!-- Scripts -->
+    <script src="lottie.min.js"></script>
+    <script src="animations/no-item-found.js"></script>
+    <script src="animations/locked.js"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
     <script type="module" src="firebase-config.js"></script>
     <script src="store.js"></script>
-    <script src="admin.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
