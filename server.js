@@ -15,6 +15,18 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 app.use(express.json({ limit: '15mb' }));
 
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.removeHeader('X-Frame-Options');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
 function createInitialStoreState() {
   return {
     courses: null,
@@ -36,6 +48,8 @@ function createInitialStoreState() {
       playUrlsInside: true,
       allowMobileAccess: true,
       allowLaptopAccess: true,
+      allowExternalSiteEmbed: true,
+      portalSiteUrl: 'https://www.useas.online/',
       abhyasLoginUrl: ''
     },
     updatedAt: 0
@@ -68,6 +82,8 @@ function loadStoreState() {
             playUrlsInside: true,
             allowMobileAccess: true,
             allowLaptopAccess: true,
+            allowExternalSiteEmbed: true,
+            portalSiteUrl: 'https://www.useas.online/',
             abhyasLoginUrl: '',
             ...(parsed.siteSettings && typeof parsed.siteSettings === 'object' ? parsed.siteSettings : {})
           }
